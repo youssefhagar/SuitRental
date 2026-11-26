@@ -63,34 +63,34 @@
                     <TextBlock Text="الحساب" Style="{StaticResource H2}"/>
                     <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Subtotal}" FontWeight="Bold" />
-    <TextBlock Text="قيمة القطع" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="قيمة القطع" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                     <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Discount}" FontWeight="Bold" />
-    <TextBlock Text="الخصم" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="الخصم" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                     <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Extra}" FontWeight="Bold" />
-    <TextBlock Text="رسوم إضافية" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="رسوم إضافية" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                     <TextBlock Text="{Binding ExtraNote}" Style="{StaticResource Muted}"/>
                     <Border Height="1" Background="{StaticResource LineStrong}" Margin="0,8"/>
                     <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontWeight="Bold" FontSize="20"/>
-    <TextBlock Text="إجمالي الحجز" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="إجمالي الحجز" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                     <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Deposit}" FontWeight="Bold" />
-    <TextBlock Text="منه عربون" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="منه عربون" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                     <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Collected}" FontWeight="Bold" />
-    <TextBlock Text="المحصل فعليًا" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="المحصل فعليًا" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                     <Border Background="{StaticResource GoldSoft}" CornerRadius="6" Padding="10,6" Margin="0,8">
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Remaining}" FontWeight="Bold" FontSize="20"/>
-    <TextBlock Text="المتبقي على العميل" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="المتبقي على العميل" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                     </Border>
                     <TextBlock Text="{Binding PaymentState}" FontWeight="SemiBold" HorizontalAlignment="Center"/>

@@ -40,47 +40,47 @@
                         </Button>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Category}" FontWeight="Bold" />
-    <TextBlock Text="التصنيف" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="التصنيف" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Model}" FontWeight="Bold" />
-    <TextBlock Text="الموديل" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="الموديل" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Size}" FontWeight="Bold" />
-    <TextBlock Text="المقاس" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="المقاس" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Color}" FontWeight="Bold" />
-    <TextBlock Text="اللون" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="اللون" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Kind}" FontWeight="Bold" />
-    <TextBlock Text="النوع" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="النوع" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Rent}" FontWeight="Bold" />
-    <TextBlock Text="سعر الإيجار" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="سعر الإيجار" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Sale}" FontWeight="Bold" />
-    <TextBlock Text="سعر البيع" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="سعر البيع" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Cost}" FontWeight="Bold" />
-    <TextBlock Text="تكلفة الشراء" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="تكلفة الشراء" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Quantity}" FontWeight="Bold" />
-    <TextBlock Text="الكمية" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="الكمية" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Condition}" FontWeight="Bold" />
-    <TextBlock Text="الجودة" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="الجودة" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <DockPanel Margin="0,3" >
     <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Care}" FontWeight="Bold" />
-    <TextBlock Text="العناية" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <TextBlock Text="العناية" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
 </DockPanel>
                         <TextBlock Text="{Binding Selected.Notes}" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
 

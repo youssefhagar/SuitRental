@@ -10,7 +10,7 @@
     <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Line" Color="#E5E9ED"/>
     <SolidColorBrush x:Key="LineStrong" Color="#CDD4DB"/>
-    <SolidColorBrush x:Key="Muted" Color="#667085"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#667085"/>
     <SolidColorBrush x:Key="Ink" Color="#172B3D"/>
     <SolidColorBrush x:Key="Hover" Color="#F0F3F6"/>
     <SolidColorBrush x:Key="Selected" Color="#E8EEF5"/>

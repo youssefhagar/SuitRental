@@ -47,7 +47,7 @@
                                 </StackPanel>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" FontSize="21" FontWeight="Bold" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Phone}" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock Text="{Binding Phone}" Foreground="{StaticResource MutedBrush}"/>
                                     <TextBlock Text="{Binding Address}" Style="{StaticResource Muted}" Visibility="{Binding Address, Converter={StaticResource Show}}"/>
                                 </StackPanel>
                             </DockPanel>
