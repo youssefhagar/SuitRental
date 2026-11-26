@@ -1,0 +1,191 @@
+namespace SuitRental.Domain;
+
+public abstract class Entity
+{
+    public int Id { get; set; }
+}
+
+public class Product : Entity
+{
+    public ProductKind Kind { get; set; } = ProductKind.Rental;
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string Size { get; set; } = "";
+    public string Color { get; set; } = "";
+    public decimal RentalPrice { get; set; }
+    public decimal SalePrice { get; set; }
+    public decimal PurchaseCost { get; set; }
+    /// <summary>Always 1 (or 0 once sold) for rental suits.</summary>
+    public int Quantity { get; set; } = 1;
+    public ProductCondition Condition { get; set; } = ProductCondition.Excellent;
+    public CareState Care { get; set; } = CareState.None;
+    public string Notes { get; set; } = "";
+    /// <summary>File name inside the images folder, never a full path.</summary>
+    public string? ImageFile { get; set; }
+    public bool IsArchived { get; set; }
+    public bool IsSample { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class Customer : Entity
+{
+    public string FullName { get; set; } = "";
+    public string Phone { get; set; } = "";
+    public string Address { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+    public bool IsSample { get; set; }
+    public List<Measurement> Measurements { get; set; } = new();
+
+    public Measurement? LatestMeasurement =>
+        Measurements.OrderByDescending(m => m.TakenAt).ThenByDescending(m => m.Id).FirstOrDefault();
+}
+
+/// <summary>Body measurements in centimetres. A new record is kept each time they are retaken.</summary>
+public class Measurement : Entity
+{
+    public int CustomerId { get; set; }
+    public DateTime TakenAt { get; set; }
+    public decimal? Shoulder { get; set; }
+    public decimal? Chest { get; set; }
+    public decimal? Waist { get; set; }
+    public decimal? Hips { get; set; }
+    public decimal? JacketLength { get; set; }
+    public decimal? SleeveLength { get; set; }
+    public decimal? TrouserLength { get; set; }
+    public decimal? Neck { get; set; }
+    public string Notes { get; set; } = "";
+
+    public bool IsEmpty =>
+        Shoulder is null && Chest is null && Waist is null && Hips is null && JacketLength is null &&
+        SleeveLength is null && TrouserLength is null && Neck is null && string.IsNullOrWhiteSpace(Notes);
+}
+
+public class Booking : Entity
+{
+    public int CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateOnly PickupDate { get; set; }
+    public DateOnly ReturnDate { get; set; }
+    public BookingStatus Status { get; set; } = BookingStatus.Reserved;
+    public decimal Discount { get; set; }
+    public decimal ExtraCharges { get; set; }
+    public string ExtraChargesNote { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public string CancelReason { get; set; } = "";
+    public DateTime? CancelledAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public DateTime? ReturnedAt { get; set; }
+    public bool IsSample { get; set; }
+    public List<BookingItem> Items { get; set; } = new();
+    public List<Payment> Payments { get; set; } = new();
+
+    public string Number => $"B-{Id:00000}";
+
+    public bool IsOpen => Status is not (BookingStatus.Returned or BookingStatus.Cancelled);
+
+    public decimal Subtotal => Items.Sum(i => i.Price);
+
+    public decimal Total => Money.Round(Math.Max(0, Subtotal - Discount + ExtraCharges));
+
+    public decimal DepositCollected => Payments.Where(p => p.Kind == PaymentKind.Deposit).Sum(p => p.Amount);
+
+    /// <summary>Money actually kept by the shop for this booking.</summary>
+    public decimal Collected => Payments.Sum(p => p.SignedAmount);
+
+    /// <summary>What the customer still owes. A cancelled booking owes nothing.</summary>
+    public decimal Remaining => Status == BookingStatus.Cancelled ? 0 : Math.Max(0, Total - Collected);
+
+    public PaymentState PaymentState =>
+        Collected <= 0 && Total > 0 ? PaymentState.Unpaid :
+        Collected < Total ? PaymentState.Partial : PaymentState.Paid;
+
+    public bool IsLatePickup(DateOnly today) =>
+        Status is BookingStatus.Reserved or BookingStatus.Preparing or BookingStatus.Ready && today > PickupDate;
+
+    public bool IsLateReturn(DateOnly today) => Status == BookingStatus.Delivered && today > ReturnDate;
+
+    public bool IsLate(DateOnly today) => IsLatePickup(today) || IsLateReturn(today);
+}
+
+public class BookingItem : Entity
+{
+    public int BookingId { get; set; }
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
+    public decimal Price { get; set; }
+    public string Notes { get; set; } = "";
+}
+
+public class Payment : Entity
+{
+    public int BookingId { get; set; }
+    public DateTime PaidAt { get; set; }
+    public PaymentKind Kind { get; set; }
+    public PaymentMethod Method { get; set; }
+    public decimal Amount { get; set; }
+    public string Note { get; set; } = "";
+
+    public decimal SignedAmount => Kind == PaymentKind.Refund ? -Amount : Amount;
+}
+
+/// <summary>A direct sale, paid in full at the counter.</summary>
+public class Sale : Entity
+{
+    public DateTime SoldAt { get; set; }
+    public int? CustomerId { get; set; }
+    public string CustomerName { get; set; } = "";
+    public decimal Discount { get; set; }
+    public PaymentMethod Method { get; set; }
+    public string Notes { get; set; } = "";
+    public bool IsVoided { get; set; }
+    public DateTime? VoidedAt { get; set; }
+    public bool IsSample { get; set; }
+    public List<SaleItem> Items { get; set; } = new();
+
+    public string Number => $"S-{Id:00000}";
+    public decimal Subtotal => Items.Sum(i => i.UnitPrice * i.Quantity);
+    public decimal Total => Money.Round(Math.Max(0, Subtotal - Discount));
+}
+
+public class SaleItem : Entity
+{
+    public int SaleId { get; set; }
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+}
+
+public class ActivityEntry : Entity
+{
+    public DateTime At { get; set; }
+    public ActivityKind Kind { get; set; }
+    public string Text { get; set; } = "";
+    public bool IsSample { get; set; }
+}
+
+public class ShopSettings : Entity
+{
+    public string ShopName { get; set; } = "محل البدل";
+    public string ShopPhone { get; set; } = "";
+    public bool SoundEnabled { get; set; } = true;
+    /// <summary>0 to 100.</summary>
+    public int SoundVolume { get; set; } = 25;
+    /// <summary>Days a suit stays blocked after its return date, for cleaning.</summary>
+    public int CleaningBufferDays { get; set; } = 1;
+}
+
+public static class Money
+{
+    public static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>A broken business rule. The message is Arabic and safe to show to the user.</summary>
+public class RuleException : Exception
+{
+    public RuleException(string message) : base(message) { }
+}

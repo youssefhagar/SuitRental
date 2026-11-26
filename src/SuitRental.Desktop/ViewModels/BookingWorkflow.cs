@@ -1,0 +1,91 @@
+using SuitRental.Application;
+using SuitRental.Domain;
+
+namespace SuitRental.Desktop.ViewModels;
+
+/// <summary>Booking actions offered on several screens, so each behaves the same everywhere.</summary>
+public sealed class BookingWorkflow
+{
+    private readonly Ui _ui;
+    private readonly BookingService _bookings;
+    private readonly CustomerService _customers;
+    private readonly InventoryService _inventory;
+    private readonly SettingsService _settings;
+    private readonly IImageStore _images;
+    private readonly IClock _clock;
+
+    public BookingWorkflow(Ui ui, BookingService bookings, CustomerService customers, InventoryService inventory,
+        SettingsService settings, IImageStore images, IClock clock)
+    {
+        _ui = ui; _bookings = bookings; _customers = customers; _inventory = inventory;
+        _settings = settings; _images = images; _clock = clock;
+    }
+
+    public DateOnly Today => _clock.Today;
+    public BookingRow Row(Booking b) => new(b, Today, _images);
+
+    public async Task NewAsync(int? customerId = null, int? productId = null)
+    {
+        var editor = new BookingEditorViewModel(_ui, _bookings, _customers, _inventory, _settings, _images, _clock);
+        await editor.InitializeAsync(null, customerId, productId);
+        if (await _ui.Dialogs.ShowAsync(editor)) _ui.Succeeded("تم تأكيد الحجز.");
+    }
+
+    public async Task EditAsync(int bookingId)
+    {
+        var editor = new BookingEditorViewModel(_ui, _bookings, _customers, _inventory, _settings, _images, _clock);
+        await editor.InitializeAsync(await _bookings.GetAsync(bookingId), null, null);
+        if (await _ui.Dialogs.ShowAsync(editor)) _ui.Succeeded("تم حفظ تعديلات الحجز.");
+    }
+
+    public async Task DetailsAsync(int bookingId)
+    {
+        var details = new BookingDetailsViewModel(_ui, this, _bookings, _images, _clock);
+        await details.LoadAsync(bookingId);
+        await _ui.Dialogs.ShowAsync(details);
+    }
+
+    /// <summary>Moves a booking one step along: prepare, ready, deliver, return.</summary>
+    public async Task NextStepAsync(int bookingId)
+    {
+        var b = await _bookings.GetAsync(bookingId);
+        switch (b.Status)
+        {
+            case BookingStatus.Reserved:
+                await _bookings.StartPreparingAsync(b.Id);
+                _ui.Succeeded($"{b.Number} أصبح تحت التجهيز.");
+                break;
+            case BookingStatus.Preparing:
+                var pending = b.Items.Where(i => i.Product is { Care: not CareState.None })
+                    .Select(i => $"• {i.Product!.Name} ({i.Product.Code}): {Ar.Care(i.Product.Care)}").ToList();
+                if (pending.Count > 0 && !await _ui.Dialogs.ConfirmAsync("تأكيد التجهيز",
+                        "هل انتهى العمل على القطع التالية؟\n" + string.Join("\n", pending), "نعم، جاهزة"))
+                    return;
+                await _bookings.MarkReadyAsync(b.Id);
+                _ui.Succeeded($"{b.Number} جاهز للاستلام.");
+                break;
+            case BookingStatus.Ready:
+                if (await _ui.Dialogs.ShowAsync(new DeliveryViewModel(_ui, _bookings, b, Today)))
+                    _ui.Succeeded($"تم تسليم {b.Number}.");
+                break;
+            case BookingStatus.Delivered:
+                if (await _ui.Dialogs.ShowAsync(new ReturnViewModel(_ui, _bookings, b, Today)))
+                    _ui.Succeeded($"تم استرجاع {b.Number}.");
+                break;
+        }
+    }
+
+    public async Task PaymentAsync(int bookingId, PaymentKind kind)
+    {
+        var b = await _bookings.GetAsync(bookingId);
+        if (await _ui.Dialogs.ShowAsync(new PaymentViewModel(_ui, _bookings, b, kind)))
+            _ui.Succeeded(kind == PaymentKind.Refund ? "تم تسجيل رد المبلغ." : "تم تسجيل الدفعة.");
+    }
+
+    public async Task CancelAsync(int bookingId)
+    {
+        var b = await _bookings.GetAsync(bookingId);
+        if (await _ui.Dialogs.ShowAsync(new CancelBookingViewModel(_ui, _bookings, b)))
+            _ui.Succeeded($"تم إلغاء {b.Number}.");
+    }
+}

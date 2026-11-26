@@ -1,0 +1,76 @@
+<UserControl x:Class="SuitRental.Desktop.Views.SaleEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <Grid Height="520">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
+        <DockPanel>
+            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Top" c:Ux.Hint="ابحث عن منتج" Margin="0,0,0,8"/>
+            <Grid>
+                <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding Products}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <c:ProductImage DockPanel.Dock="Right" Path="{Binding ImagePath}"/>
+                                <Button DockPanel.Dock="Left" Style="{StaticResource SmallNavy}" Content="إضافة"
+                                        Command="{Binding DataContext.AddCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0"/>
+                                <StackPanel Margin="10,0">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Style="{StaticResource Empty}" Text="لا توجد منتجات لها سعر بيع وكمية متاحة." Visibility="{Binding NoProducts, Converter={StaticResource Show}}"/>
+            </Grid>
+        </DockPanel>
+        <Border Grid.Column="2" Style="{StaticResource Panel}" Background="{StaticResource Background}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="العميل" Style="{StaticResource Label}"/><ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding Customer}"/>
+                    <StackPanel Visibility="{Binding IsWalkIn, Converter={StaticResource Show}}"><TextBlock Text="اسم المشتري (اختياري)" Style="{StaticResource Label}"/><TextBox Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                    <TextBlock Text="الفاتورة" Style="{StaticResource H2}" Margin="0,14,0,6"/>
+                    <ItemsControl ItemsSource="{Binding Lines}" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,6">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}"/>
+                                        <DockPanel Margin="0,4,0,0">
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource Link}" ToolTip="إزالة"
+                                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <c:Icon Data="{StaticResource Icon.X}" Foreground="{StaticResource Danger}" Width="15" Height="15"/>
+                                            </Button>
+                                            <TextBox Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Left" Width="90" Margin="6,0" ToolTip="سعر الوحدة"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource Small}" Content="+" Command="{Binding MoreCommand}" Width="32"/>
+                                                <TextBlock Text="{Binding Quantity}" Width="40" TextAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
+                                                <Button Style="{StaticResource Small}" Content="−" Command="{Binding LessCommand}" Width="32"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Empty}" Text="الفاتورة فارغة." Visibility="{Binding NoLines, Converter={StaticResource Show}}"/>
+                    <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="الخصم" Style="{StaticResource Label}"/><TextBox Text="{Binding Discount, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+    <StackPanel Grid.Column="2"><TextBlock Text="طريقة الدفع" Style="{StaticResource Label}"/><ComboBox ItemsSource="{Binding Methods}" SelectedItem="{Binding Method}"/></StackPanel>
+</Grid>
+                    <TextBlock Text="ملاحظات" Style="{StaticResource Label}"/><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
+                    <Border Background="{StaticResource GoldSoft}" CornerRadius="6" Padding="10,6" Margin="0,12,0,0">
+                        <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontWeight="Bold" FontSize="20"/>
+    <TextBlock Text="المطلوب دفعه" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

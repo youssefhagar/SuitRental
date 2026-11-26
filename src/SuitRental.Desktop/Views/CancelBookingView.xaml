@@ -1,0 +1,14 @@
+<UserControl x:Class="SuitRental.Desktop.Views.CancelBookingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <StackPanel>
+        <TextBlock Text="سبب الإلغاء (اختر أو اكتب)" Style="{StaticResource Label}"/><ComboBox IsEditable="True" ItemsSource="{Binding Reasons}" Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}"/>
+        <StackPanel Margin="0,12,0,0" Visibility="{Binding HasCollected, Converter={StaticResource Show}}">
+            <TextBlock Text="{Binding CollectedText}" TextWrapping="Wrap"/>
+            <TextBlock Text="المبلغ المردود" Style="{StaticResource Label}"/><TextBox Text="{Binding Refund, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="طريقة الرد" Style="{StaticResource Label}"/><ComboBox ItemsSource="{Binding Methods}" SelectedItem="{Binding Method}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

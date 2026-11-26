@@ -1,0 +1,52 @@
+<UserControl x:Class="SuitRental.Desktop.Views.ProductEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="240"/></Grid.ColumnDefinitions>
+        <StackPanel>
+            <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="النوع" Style="{StaticResource Label}"/><ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}"/></StackPanel>
+    <StackPanel Grid.Column="2"><TextBlock Text="الكود *" Style="{StaticResource Label}"/><TextBox Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight"/></StackPanel>
+</Grid>
+            <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="اسم القطعة *" Style="{StaticResource Label}"/><TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+    <StackPanel Grid.Column="2"><TextBlock Text="التصنيف *" Style="{StaticResource Label}"/><ComboBox IsEditable="True" ItemsSource="{Binding Categories}" Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+</Grid>
+            <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="الموديل / التصميم" Style="{StaticResource Label}"/><TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+    <StackPanel Grid.Column="2"><Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="المقاس" Style="{StaticResource Label}"/><TextBox Text="{Binding Size, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+    <StackPanel Grid.Column="2"><TextBlock Text="اللون" Style="{StaticResource Label}"/><TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+</Grid></StackPanel>
+</Grid>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid>
+                    <StackPanel Visibility="{Binding IsRental, Converter={StaticResource Show}}"><TextBlock Text="سعر الإيجار *" Style="{StaticResource Label}"/><TextBox Text="{Binding RentalPrice, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                    <StackPanel Visibility="{Binding IsRetail, Converter={StaticResource Show}}"><TextBlock Text="الكمية *" Style="{StaticResource Label}"/><TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                </Grid>
+                <StackPanel Grid.Column="2"><TextBlock Text="سعر البيع" Style="{StaticResource Label}"/><TextBox Text="{Binding SalePrice, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                <StackPanel Grid.Column="4"><TextBlock Text="تكلفة الشراء" Style="{StaticResource Label}"/><TextBox Text="{Binding PurchaseCost, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+            </Grid>
+            <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="جودة القطعة" Style="{StaticResource Label}"/><ComboBox ItemsSource="{Binding Conditions}" SelectedItem="{Binding Condition}"/></StackPanel>
+    <StackPanel Grid.Column="2"><StackPanel Visibility="{Binding IsRental, Converter={StaticResource Show}}"><TextBlock Text="حالة العناية" Style="{StaticResource Label}"/><ComboBox ItemsSource="{Binding CareStates}" SelectedItem="{Binding Care}"/></StackPanel></StackPanel>
+</Grid>
+            <TextBlock Text="ملاحظات" Style="{StaticResource Label}"/><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Multiline}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+            <TextBlock Text="صورة القطعة" Style="{StaticResource Label}"/>
+            <c:ProductImage Path="{Binding Preview}" DecodeWidth="480" Width="240" Height="300"/>
+            <Button Style="{StaticResource NavyButton}" Content="{Binding PickText}" Command="{Binding PickImageCommand}" Margin="0,10,0,0"/>
+            <Button Style="{StaticResource DangerOutline}" Content="إزالة الصورة" Command="{Binding RemoveImageCommand}" Margin="0,8,0,0" Visibility="{Binding HasImage, Converter={StaticResource Show}}"/>
+            <TextBlock Text="JPG أو PNG أو WebP، حتى 15 ميجابايت." Style="{StaticResource Muted}" Margin="0,8,0,0"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

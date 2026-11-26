@@ -1,0 +1,6 @@
+<UserControl x:Class="SuitRental.Desktop.Views.ConfirmView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="14.5" LineHeight="26"/>
+</UserControl>

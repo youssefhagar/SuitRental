@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SuitRental.Application/SuitRental.Application.csproj" />
+    <Project Path="src/SuitRental.Desktop/SuitRental.Desktop.csproj" />
+    <Project Path="src/SuitRental.Domain/SuitRental.Domain.csproj" />
+    <Project Path="src/SuitRental.Infrastructure/SuitRental.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SuitRental.Infrastructure.SmokeTests/SuitRental.Infrastructure.SmokeTests.csproj" />
+    <Project Path="tests/SuitRental.Tests/SuitRental.Tests.csproj" />
+  </Folder>
+</Solution>

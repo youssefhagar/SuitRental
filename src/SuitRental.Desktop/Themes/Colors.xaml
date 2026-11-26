@@ -1,0 +1,29 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <FontFamily x:Key="AppFont">pack://application:,,,/Assets/Fonts/#Cairo, Segoe UI</FontFamily>
+
+    <SolidColorBrush x:Key="Navy" Color="#203B53"/>
+    <SolidColorBrush x:Key="NavyDark" Color="#172B3D"/>
+    <SolidColorBrush x:Key="Gold" Color="#F4C84A"/>
+    <SolidColorBrush x:Key="GoldSoft" Color="#FDF5DC"/>
+    <SolidColorBrush x:Key="Background" Color="#F7F8FA"/>
+    <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Line" Color="#E5E9ED"/>
+    <SolidColorBrush x:Key="LineStrong" Color="#CDD4DB"/>
+    <SolidColorBrush x:Key="Muted" Color="#667085"/>
+    <SolidColorBrush x:Key="Ink" Color="#172B3D"/>
+    <SolidColorBrush x:Key="Hover" Color="#F0F3F6"/>
+    <SolidColorBrush x:Key="Selected" Color="#E8EEF5"/>
+    <SolidColorBrush x:Key="OnNavyMuted" Color="#AFC0D0"/>
+
+    <!-- Status colours are used only where they carry meaning. -->
+    <SolidColorBrush x:Key="Success" Color="#1F7A4D"/>
+    <SolidColorBrush x:Key="SuccessSoft" Color="#E5F3EB"/>
+    <SolidColorBrush x:Key="Info" Color="#23609F"/>
+    <SolidColorBrush x:Key="InfoSoft" Color="#E7F0FA"/>
+    <SolidColorBrush x:Key="Warning" Color="#A95808"/>
+    <SolidColorBrush x:Key="WarningSoft" Color="#FDEFDF"/>
+    <SolidColorBrush x:Key="Danger" Color="#B42318"/>
+    <SolidColorBrush x:Key="DangerSoft" Color="#FCEBE9"/>
+    <SolidColorBrush x:Key="NeutralSoft" Color="#EDF0F3"/>
+</ResourceDictionary>

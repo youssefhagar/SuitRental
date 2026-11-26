@@ -1,0 +1,348 @@
+using System.IO.Compression;
+using System.Xml.Linq;
+using SuitRental.Application;
+using SuitRental.Domain;
+using SuitRental.Tests;
+
+int passed = 0, failed = 0;
+
+async Task Test(string name, Func<World, Task> body)
+{
+    try { await body(new World()); passed++; Console.WriteLine($"  ok    {name}"); }
+    catch (Exception ex) { failed++; Console.WriteLine($"  FAIL  {name}\n        {ex.Message}"); }
+}
+
+void Check(bool condition, string what = "assertion failed") { if (!condition) throw new Exception(what); }
+void Equal<T>(T expected, T actual) { if (!Equals(expected, actual)) throw new Exception($"expected {expected}, got {actual}"); }
+async Task Rejects(Func<Task> action)
+{
+    try { await action(); } catch (RuleException) { return; }
+    throw new Exception("expected the rule to reject this");
+}
+
+Console.WriteLine("Availability");
+await Test("overlapping dates on the same suit are rejected", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 5, 8);
+    foreach (var (a, b) in new[] { (5, 8), (6, 7), (3, 5), (8, 10), (4, 12) })
+        await Rejects(() => w.Book(c, s, a, b));
+});
+await Test("cleaning buffer blocks the following day only", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 5, 8);
+    await Rejects(() => w.Book(c, s, 9, 10));
+    await Rejects(() => w.Book(c, s, 3, 4));
+    await w.Book(c, s, 10, 11);
+    await w.Book(c, s, 2, 3);
+});
+await Test("buffer of zero allows back-to-back bookings", async w =>
+{
+    await w.Settings.SaveAsync(new ShopSettings { ShopName = "x", CleaningBufferDays = 0 });
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 5, 8);
+    await w.Book(c, s, 9, 10);
+});
+await Test("a different suit and a cancelled booking do not block", async w =>
+{
+    var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
+    var id = await w.Book(c, s1, 5, 8);
+    await w.Book(c, s2, 5, 8);
+    await w.Bookings.CancelAsync(id, "تأجلت المناسبة");
+    await w.Book(c, s1, 5, 8);
+});
+await Test("editing a booking does not conflict with itself", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    var id = await w.Book(c, s, 5, 8);
+    await w.Bookings.SaveAsync(new BookingDraft { Id = id, CustomerId = c, PickupDate = w.Day(6), ReturnDate = w.Day(9), Lines = { new BookingLine(s, 500) } });
+});
+await Test("a suit that was not returned stays blocked", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    var id = await w.Book(c, s, 0, 1);
+    await w.Bookings.MarkReadyAsync(id);
+    await w.Bookings.DeliverAsync(id);
+    w.Clock.Now = w.Clock.Now.AddDays(5);
+    await Rejects(() => w.Book(c, s, 0, 2));
+    var booking = await w.Bookings.GetAsync(id);
+    Check(booking.IsLateReturn(w.Day(0)));
+    Equal(ProductStatus.Late, (await w.Inventory.ListAsync())[0].Status);
+});
+await Test("past pickup and reversed dates are rejected", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await Rejects(() => w.Book(c, s, -1, 2));
+    await Rejects(() => w.Book(c, s, 4, 3));
+});
+await Test("suit under cleaning: blocked today, allowed later with a warning", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Inventory.SetCareAsync(s, CareState.Cleaning);
+    await Rejects(() => w.Book(c, s, 0, 1));
+    var product = w.Store.Find<Product>(s)!;
+    var result = Availability.Check(product, new List<Booking>(), w.Day(4), w.Day(5), w.Day(0), 1);
+    Check(result.IsAvailable && result.Warning is not null);
+});
+await Test("a distant reservation leaves the suit available today", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 20, 22);
+    Equal(ProductStatus.Available, (await w.Inventory.ListAsync())[0].Status);
+    await w.Book(c, s, 1, 2);
+    Equal(ProductStatus.Reserved, (await w.Inventory.ListAsync())[0].Status);
+});
+
+Console.WriteLine("Lifecycle");
+await Test("full cycle: reserved, preparing, ready, delivered, returned", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    var id = await w.Book(c, s, 0, 2);
+    await Rejects(() => w.Bookings.DeliverAsync(id));
+    await w.Bookings.StartPreparingAsync(id);
+    await w.Bookings.MarkReadyAsync(id);
+    await w.Bookings.DeliverAsync(id);
+    await Rejects(() => w.Bookings.CancelAsync(id, "x"));
+    await Rejects(() => w.Inventory.SetCareAsync(s, CareState.None));
+    await w.Bookings.ReturnAsync(id, Array.Empty<ReturnChoice>(), 100, "تأخير");
+    var b = await w.Bookings.GetAsync(id);
+    Equal(BookingStatus.Returned, b.Status);
+    Equal(600m, b.Total);
+    Equal(CareState.Cleaning, w.Store.Find<Product>(s)!.Care);
+});
+await Test("return can send a suit to maintenance", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    var id = await w.Book(c, s, 0, 2);
+    await w.Bookings.MarkReadyAsync(id);
+    await w.Bookings.DeliverAsync(id);
+    await w.Bookings.ReturnAsync(id, new[] { new ReturnChoice(s, CareState.Maintenance) });
+    Equal(CareState.Maintenance, w.Store.Find<Product>(s)!.Care);
+});
+await Test("early delivery is refused when it runs into another booking", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 1, 2);
+    var later = await w.Book(c, s, 6, 8);
+    await w.Bookings.MarkReadyAsync(later);
+    await Rejects(() => w.Bookings.DeliverAsync(later));
+});
+await Test("expired booking cannot be delivered", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    var id = await w.Book(c, s, 0, 1);
+    await w.Bookings.MarkReadyAsync(id);
+    w.Clock.Now = w.Clock.Now.AddDays(3);
+    await Rejects(() => w.Bookings.DeliverAsync(id));
+});
+await Test("delivered booking: suits are fixed, return date can move only into free days", async w =>
+{
+    var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
+    var id = await w.Book(c, s1, 0, 1);
+    await w.Book(c, s1, 6, 7);
+    await w.Bookings.MarkReadyAsync(id);
+    await w.Bookings.DeliverAsync(id);
+    BookingDraft Edit(int to, int suit) => new() { Id = id, CustomerId = c, PickupDate = w.Day(0), ReturnDate = w.Day(to), Lines = { new BookingLine(suit, 500) } };
+    await Rejects(() => w.Bookings.SaveAsync(Edit(1, s2)));
+    await Rejects(() => w.Bookings.SaveAsync(Edit(6, s1)));
+    await w.Bookings.SaveAsync(Edit(4, s1));
+});
+await Test("cancellation needs a reason and records it", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    var id = await w.Book(c, s, 3, 4, 500, 200);
+    await Rejects(() => w.Bookings.CancelAsync(id, "  "));
+    await Rejects(() => w.Bookings.CancelAsync(id, "x", 300));
+    await w.Bookings.CancelAsync(id, "سفر", 150);
+    var b = await w.Bookings.GetAsync(id);
+    Equal(50m, b.Collected);
+    Equal(0m, b.Remaining);
+    Equal("سفر", b.CancelReason);
+});
+
+Console.WriteLine("Money");
+await Test("total, deposit, collected and remaining stay distinct", async w =>
+{
+    var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
+    var id = await w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = c, PickupDate = w.Day(1), ReturnDate = w.Day(2),
+        Lines = { new BookingLine(s1, 600.50m), new BookingLine(s2, 399.50m) }, Discount = 100, ExtraCharges = 50, Deposit = 300
+    });
+    var b = await w.Bookings.GetAsync(id);
+    Equal(950m, b.Total); Equal(300m, b.Collected); Equal(650m, b.Remaining); Equal(PaymentState.Partial, b.PaymentState);
+    await w.Bookings.AddPaymentAsync(id, 650, PaymentKind.Payment, PaymentMethod.Cash);
+    Equal(PaymentState.Paid, b.PaymentState); Equal(300m, b.DepositCollected);
+});
+await Test("overpayment, over-refund, big deposit and big discount are rejected", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await Rejects(() => w.Book(c, s, 1, 2, 500, 501));
+    var id = await w.Book(c, s, 1, 2, 500, 100);
+    await Rejects(() => w.Bookings.AddPaymentAsync(id, 401, PaymentKind.Payment, PaymentMethod.Cash));
+    await Rejects(() => w.Bookings.AddPaymentAsync(id, 101, PaymentKind.Refund, PaymentMethod.Cash));
+    await Rejects(() => w.Bookings.AddPaymentAsync(id, 0, PaymentKind.Payment, PaymentMethod.Cash));
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft { Id = id, CustomerId = c, PickupDate = w.Day(1), ReturnDate = w.Day(2), Lines = { new BookingLine(s, 500) }, Discount = 600 }));
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft { Id = id, CustomerId = c, PickupDate = w.Day(1), ReturnDate = w.Day(2), Lines = { new BookingLine(s, 50) } }));
+});
+await Test("revenue report separates booked value from cash", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 1, 2, 1000, 250);
+    var r = await w.Reports.BuildAsync(ReportType.Revenue, w.Day(-1), w.Day(5));
+    string M(string label) => r.Metrics.Single(m => m.Label == label).Value;
+    Equal(Ar.Money(1000), M("قيمة حجوزات الفترة"));
+    Equal(Ar.Money(250), M("صافي النقدية الداخلة"));
+    Equal(Ar.Money(750), M("متبقٍ على العملاء الآن"));
+});
+
+Console.WriteLine("Inventory, customers, sales");
+await Test("product codes are unique and required fields checked", async w =>
+{
+    await w.Suit("A1");
+    await Rejects(() => w.Suit("a1"));
+    await Rejects(() => w.Suit(""));
+    await Rejects(() => w.Suit("A2", 0));
+    Equal("SR-001", await w.Inventory.SuggestCodeAsync(ProductKind.Rental));
+});
+await Test("replacing and removing an image deletes the old file", async w =>
+{
+    var id = await w.Inventory.SaveAsync(new Product { Code = "I", Name = "n", Category = "c", RentalPrice = 1 }, "a.png");
+    var p = w.Store.Find<Product>(id)!;
+    Equal("img1.png", p.ImageFile);
+    await w.Inventory.SaveAsync(p, "b.png");
+    Check(w.Images.Deleted.Contains("img1.png"));
+    await w.Inventory.SaveAsync(p, removeImage: true);
+    Check(w.Images.Deleted.Contains("img2.png") && p.ImageFile is null);
+});
+await Test("a failed save removes the newly copied image", async w =>
+{
+    await Rejects(() => w.Inventory.SaveAsync(new Product { Code = "", Name = "n" }, "a.png"));
+    Check(w.Images.Deleted.Contains("img1.png"));
+});
+await Test("unused product is deleted, used one is archived, open one is protected", async w =>
+{
+    var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
+    Equal(RemoveOutcome.Deleted, await w.Inventory.RemoveAsync(s2));
+    var id = await w.Book(c, s1, 1, 2);
+    await Rejects(() => w.Inventory.RemoveAsync(s1));
+    await w.Bookings.CancelAsync(id, "x");
+    Equal(RemoveOutcome.Archived, await w.Inventory.RemoveAsync(s1));
+    await Rejects(() => w.Book(c, s1, 5, 6));
+});
+await Test("phone numbers are normalised and unique", async w =>
+{
+    await w.Customer("٠١٠ ١٢٣٤ ٥٦٧٨");
+    Equal("01012345678", w.Store.All<Customer>()[0].Phone);
+    await Rejects(() => w.Customer("01012345678", "آخر"));
+    await Rejects(() => w.Customer("123", "آخر"));
+});
+await Test("measurements keep history and skip unchanged values", async w =>
+{
+    var c = new Customer { FullName = "سالم", Phone = "01112345678" };
+    c.Id = await w.Customers.SaveAsync(c, new Measurement { Chest = 100 });
+    await w.Customers.SaveAsync(c, new Measurement { Chest = 100 });
+    w.Clock.Now = w.Clock.Now.AddDays(1);
+    await w.Customers.SaveAsync(c, new Measurement { Chest = 104 });
+    var saved = (await w.Customers.GetProfileAsync(c.Id)).Customer;
+    Equal(2, saved.Measurements.Count);
+    Equal<decimal?>(104, saved.LatestMeasurement!.Chest);
+    await Rejects(() => w.Customers.SaveAsync(c, new Measurement { Chest = 900 }));
+});
+await Test("customer with history cannot be deleted", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 1, 2);
+    await Rejects(() => w.Customers.DeleteAsync(c));
+});
+await Test("sale reduces stock, void restores it", async w =>
+{
+    var id = await w.Inventory.SaveAsync(new Product { Kind = ProductKind.Retail, Code = "R", Name = "قميص", Category = "c", SalePrice = 100, Quantity = 3 });
+    await Rejects(() => w.Sales.CreateAsync(new SaleDraft { Lines = { new SaleLine(id, 4, 100) } }));
+    var sale = await w.Sales.CreateAsync(new SaleDraft { Lines = { new SaleLine(id, 2, 100) }, Discount = 20 });
+    Equal(1, w.Store.Find<Product>(id)!.Quantity);
+    Equal(180m, w.Store.Find<Sale>(sale)!.Total);
+    await w.Sales.VoidAsync(sale);
+    await Rejects(() => w.Sales.VoidAsync(sale));
+    Equal(3, w.Store.Find<Product>(id)!.Quantity);
+});
+await Test("a booked suit cannot be sold; a sold suit cannot be booked", async w =>
+{
+    var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
+    await w.Book(c, s1, 3, 4);
+    await Rejects(() => w.Sales.CreateAsync(new SaleDraft { Lines = { new SaleLine(s1, 1, 3000) } }));
+    await w.Sales.CreateAsync(new SaleDraft { Lines = { new SaleLine(s2, 1, 3000) } });
+    await Rejects(() => w.Book(c, s2, 10, 11));
+});
+
+Console.WriteLine("Dashboard, reports, export, sample data");
+await Test("sample data fills the dashboard and can be removed", async w =>
+{
+    await w.Samples.AddAsync();
+    var d = await w.Dashboard.LoadAsync();
+    Equal(1, d.DeliveriesToday.Count); Equal(1, d.ReturnsToday.Count); Equal(2, d.Upcoming.Count);
+    Check(d.Outstanding > 0);
+    await Rejects(() => w.Samples.AddAsync());
+    await w.Samples.RemoveAsync();
+    Check(await w.Settings.IsEmptyAsync());
+    Equal(0, w.Store.All<Booking>().Count);
+});
+await Test("removing sample data keeps records that real bookings use", async w =>
+{
+    await w.Samples.AddAsync();
+    var sample = w.Store.All<Product>().First(p => p.Code == "DEMO-302");
+    var real = await w.Customer();
+    await w.Book(real, sample.Id, 15, 16);
+    await w.Samples.RemoveAsync();
+    Equal(1, w.Store.All<Product>().Count);
+    Equal(1, w.Store.All<Booking>().Count);
+    Check(!sample.IsSample);
+});
+await Test("every report builds and exports a valid workbook", async w =>
+{
+    await w.Samples.AddAsync();
+    foreach (var type in Enum.GetValues<ReportType>())
+    {
+        var r = await w.Reports.BuildAsync(type, w.Day(-30), w.Day(30));
+        Check(r.Tables.Count > 0 && r.Tables.All(t => t.Rows.All(row => row.Length == t.Headers.Count)), $"{type}: column mismatch");
+        var path = Path.Combine(Environment.GetEnvironmentVariable("SR_EXPORT_DIR") ?? Path.GetTempPath(), $"report-{type}.xlsx");
+        XlsxExporter.Save(r, path);
+        using var zip = ZipFile.OpenRead(path);
+        foreach (var entry in zip.Entries) { using var s = entry.Open(); XDocument.Load(s); }
+    }
+});
+await Test("report rejects a reversed period", async w => await Rejects(() => w.Reports.BuildAsync(ReportType.Bookings, w.Day(1), w.Day(0))));
+await Test("week list stops at Friday", async w =>
+{
+    var (s, c) = (await w.Suit(), await w.Customer());
+    await w.Book(c, s, 2, 2);  // Friday
+    await w.Book(c, s, 4, 4);  // Sunday
+    var r = await w.Reports.BuildAsync(ReportType.Bookings, w.Day(0), w.Day(10));
+    Equal(1, r.Tables[0].Rows.Count);
+});
+
+Console.WriteLine("Text, input, sounds");
+await Test("Arabic digits, separators and search folding", w =>
+{
+    Check(Input.TryAmount("١٬٢٥٠٫٥", out var v) && v == 1250.5m);
+    Check(!Input.TryAmount("-5", out _) && !Input.TryAmount("abc", out _));
+    Check(Input.Matches("احمد", "أحمد علي") && Input.Matches("بدله ٥٠", "بدلة", "50"));
+    Equal("1,250.5 ج.م", Ar.Money(1250.5m));
+    Equal("25 نوفمبر 2026", Ar.Date(new DateOnly(2026, 11, 25)));
+    return Task.CompletedTask;
+});
+await Test("synthesized sounds are valid, quiet WAV data", w =>
+{
+    foreach (var sound in Enum.GetValues<UiSound>())
+    {
+        var data = SoundSynth.Render(sound, 25);
+        Check(data.Length > 44 && data[0] == 'R' && BitConverter.ToInt32(data, 40) == data.Length - 44);
+        var peak = Enumerable.Range(0, (data.Length - 44) / 2).Max(i => Math.Abs((int)BitConverter.ToInt16(data, 44 + i * 2)));
+        Check(peak > 0 && peak < short.MaxValue / 3, $"{sound} peak {peak}");
+    }
+    return Task.CompletedTask;
+});
+
+Console.WriteLine($"\n{passed} passed, {failed} failed");
+return failed == 0 ? 0 : 1;

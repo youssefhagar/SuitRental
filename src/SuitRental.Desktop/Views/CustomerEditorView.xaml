@@ -1,0 +1,29 @@
+<UserControl x:Class="SuitRental.Desktop.Views.CustomerEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <StackPanel><TextBlock Text="الاسم الكامل *" Style="{StaticResource Label}"/><TextBox Text="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" x:Name="First"/></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Text="رقم الهاتف *" Style="{StaticResource Label}"/><TextBox Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight"/></StackPanel>
+        </Grid>
+        <TextBlock Text="العنوان (اختياري)" Style="{StaticResource Label}"/><TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="ملاحظات" Style="{StaticResource Label}"/><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="المقاسات بالسنتيمتر" Style="{StaticResource H2}" Margin="0,18,0,0"/>
+        <TextBlock Text="أي تغيير يُحفظ كقياس جديد، وتبقى القياسات السابقة في ملف العميل." Style="{StaticResource Muted}"/>
+        <ItemsControl ItemsSource="{Binding Fields}" IsTabStop="False">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="{Binding Label}" Style="{StaticResource Label}"/>
+                        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="ملاحظات على المقاس" Style="{StaticResource Label}"/><TextBox Text="{Binding MeasureNotes, UpdateSourceTrigger=PropertyChanged}" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Explicit global usings (GlobalUsings.cs) keep file behaviour predictable in WPF. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>SuitRental</AssemblyName>
+    <RootNamespace>SuitRental.Desktop</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Company>SuitRental</Company>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.*" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SuitRental.Application\SuitRental.Application.csproj" />
+    <ProjectReference Include="..\SuitRental.Infrastructure\SuitRental.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\app.png" />
+    <Resource Include="Assets\app.ico" />
+    <None Include="Assets\Fonts\OFL.txt;Assets\Lucide-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="Licenses\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,55 @@
+<UserControl x:Class="SuitRental.Desktop.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="20" MaxWidth="1000" HorizontalAlignment="Stretch">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <StackPanel>
+                <Border Style="{StaticResource Panel}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="المحل" Style="{StaticResource H2}"/>
+                        <TextBlock Text="اسم المحل" Style="{StaticResource Label}"/><TextBox Text="{Binding ShopName, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="هاتف المحل" Style="{StaticResource Label}"/><TextBox Text="{Binding ShopPhone, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight"/>
+                        <TextBlock Text="أيام محجوزة للتنظيف بعد كل إرجاع" Style="{StaticResource Label}"/><TextBox Text="{Binding BufferDays, UpdateSourceTrigger=PropertyChanged}" Width="90" HorizontalAlignment="Left"/>
+                        <TextBlock Text="لا يمكن حجز البدلة خلال هذه الأيام. اكتب 0 للسماح بالحجز من اليوم التالي مباشرة." Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="أصوات الواجهة" Style="{StaticResource H2}"/>
+                        <CheckBox Content="تشغيل الأصوات" IsChecked="{Binding SoundEnabled}"/>
+                        <DockPanel Margin="0,12,0,0" IsEnabled="{Binding SoundEnabled}">
+                            <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding TestSoundCommand}" DockPanel.Dock="Left" Margin="12,0,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Volume2}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تجربة"/></StackPanel></Button>
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Volume, StringFormat='{}{0}%'}" Width="42" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            <Slider Minimum="0" Maximum="100" Value="{Binding Volume}" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Button Style="{StaticResource Primary}" Content="حفظ الإعدادات" Command="{Binding SaveCommand}" HorizontalAlignment="Left" MinWidth="160"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Panel}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="أين تُحفظ بياناتك" Style="{StaticResource H2}" Margin="0"/>
+                        <TextBlock Text="لعمل نسخة احتياطية أغلق البرنامج ثم انسخ مجلد البيانات كاملًا. تُحفظ أيضًا نسخة يومية من قاعدة البيانات تلقائيًا." Style="{StaticResource Muted}"/>
+                        <TextBlock Text="قاعدة البيانات" Style="{StaticResource Label}"/><TextBox Text="{Binding Locations.Database, Mode=OneWay}" IsReadOnly="True" FlowDirection="LeftToRight" FontSize="12"/>
+                        <TextBlock Text="صور المنتجات" Style="{StaticResource Label}"/><TextBox Text="{Binding Locations.Images, Mode=OneWay}" IsReadOnly="True" FlowDirection="LeftToRight" FontSize="12"/>
+                        <TextBlock Text="النسخ اليومية" Style="{StaticResource Label}"/><TextBox Text="{Binding Locations.Backups, Mode=OneWay}" IsReadOnly="True" FlowDirection="LeftToRight" FontSize="12"/>
+                        <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding OpenDataCommand}" Margin="0,12,0,0" HorizontalAlignment="Left"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.FolderOpen}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="فتح مجلد البيانات"/></StackPanel></Button>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="بيانات تجريبية" Style="{StaticResource H2}" Margin="0"/>
+                        <TextBlock Text="للتدريب على البرنامج فقط. تظهر بأكواد تبدأ بـ DEMO وأسماء عملاء مكتوب بها «تجريبي»، ويمكن حذفها في أي وقت." Style="{StaticResource Muted}" Margin="0,0,0,10"/>
+                        <Button Content="إضافة بيانات تجريبية" Command="{Binding AddSamplesCommand}" HorizontalAlignment="Left" Visibility="{Binding IsEmptyDatabase, Converter={StaticResource Show}}"/>
+                        <Button Style="{StaticResource DangerOutline}" Content="حذف البيانات التجريبية" Command="{Binding RemoveSamplesCommand}" HorizontalAlignment="Left" Visibility="{Binding HasSamples, Converter={StaticResource Show}}"/>
+                        <TextBlock Text="تتاح الإضافة عندما يكون المخزون والعملاء فارغين، حتى لا تختلط ببياناتك." Style="{StaticResource Muted}" Visibility="{Binding SamplesUnavailable, Converter={StaticResource Show}}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,70 @@
+using Microsoft.EntityFrameworkCore;
+using SuitRental.Domain;
+
+namespace SuitRental.Infrastructure;
+
+public sealed class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Product>(e =>
+        {
+            e.Property(x => x.Code).UseCollation("NOCASE");
+            e.HasIndex(x => x.Code).IsUnique();
+        });
+
+        b.Entity<Customer>(e =>
+        {
+            e.HasIndex(x => x.Phone).IsUnique();
+            e.Ignore(x => x.LatestMeasurement);
+            e.HasMany(x => x.Measurements).WithOne().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Measurements).AutoInclude();
+        });
+        b.Entity<Measurement>().Ignore(x => x.IsEmpty);
+
+        b.Entity<Booking>(e =>
+        {
+            e.Ignore(x => x.Number);
+            e.Ignore(x => x.IsOpen);
+            e.Ignore(x => x.Subtotal);
+            e.Ignore(x => x.Total);
+            e.Ignore(x => x.DepositCollected);
+            e.Ignore(x => x.Collected);
+            e.Ignore(x => x.Remaining);
+            e.Ignore(x => x.PaymentState);
+            e.HasIndex(x => x.PickupDate);
+            e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Payments).WithOne().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Customer).AutoInclude();
+            e.Navigation(x => x.Items).AutoInclude();
+            e.Navigation(x => x.Payments).AutoInclude();
+        });
+        b.Entity<BookingItem>(e =>
+        {
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.Navigation(x => x.Product).AutoInclude();
+        });
+        b.Entity<Payment>().Ignore(x => x.SignedAmount);
+
+        b.Entity<Sale>(e =>
+        {
+            e.Ignore(x => x.Number);
+            e.Ignore(x => x.Subtotal);
+            e.Ignore(x => x.Total);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Items).AutoInclude();
+        });
+        b.Entity<SaleItem>(e =>
+        {
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.Navigation(x => x.Product).AutoInclude();
+        });
+
+        b.Entity<ActivityEntry>().HasIndex(x => x.At);
+        b.Entity<ShopSettings>();
+    }
+}

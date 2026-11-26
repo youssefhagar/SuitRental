@@ -1,0 +1,20 @@
+<UserControl x:Class="SuitRental.Desktop.Views.ToastHost"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <ItemsControl x:Name="List" IsTabStop="False">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border Background="{StaticResource NavyDark}" CornerRadius="8" Padding="14,10" Margin="0,8,0,0" MaxWidth="460" MinWidth="280">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource ToneMark}" Width="30" Height="30" CornerRadius="15" Margin="0,0,0,0" VerticalAlignment="Top">
+                            <c:Icon Key="{Binding IconKey}" Foreground="White" HorizontalAlignment="Center" Width="16" Height="16"/>
+                        </Border>
+                        <TextBlock Text="{Binding Message}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0"/>
+                    </DockPanel>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

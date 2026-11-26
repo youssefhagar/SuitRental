@@ -1,0 +1,101 @@
+<UserControl x:Class="SuitRental.Desktop.Views.BookingDetailsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <StackPanel>
+        <DockPanel Margin="0,0,0,10">
+            <c:StatusChip DockPanel.Dock="Right" Text="{Binding Row.StatusText}" Tone="{Binding Row.Tone}" Margin="0,0,12,0"/>
+            <TextBlock Text="{Binding Row.Period}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Text="{Binding CancelInfo}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding IsCancelled, Converter={StaticResource Show}}"/>
+        <WrapPanel Margin="0,0,0,12">
+            <Button Style="{StaticResource NavyButton}" Content="{Binding Row.NextActionText}" Command="{Binding NextStepCommand}" Margin="0,0,8,6" Visibility="{Binding Row.HasNextAction, Converter={StaticResource Show}}"/>
+            <Button Style="{StaticResource Primary}" Content="تسجيل دفعة" Command="{Binding PayCommand}" Margin="0,0,8,6" Visibility="{Binding CanPay, Converter={StaticResource Show}}"/>
+            <Button Content="تعديل الحجز" Command="{Binding EditCommand}" Margin="0,0,8,6" Visibility="{Binding CanEdit, Converter={StaticResource Show}}"/>
+            <Button Content="رد مبلغ" Command="{Binding RefundCommand}" Margin="0,0,8,6" Visibility="{Binding CanRefund, Converter={StaticResource Show}}"/>
+            <Button Style="{StaticResource DangerOutline}" Content="إلغاء الحجز" Command="{Binding CancelBookingCommand}" Margin="0,0,8,6" Visibility="{Binding CanCancel, Converter={StaticResource Show}}"/>
+        </WrapPanel>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="280"/></Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="القطع" Style="{StaticResource H2}"/>
+                <ItemsControl ItemsSource="{Binding Items}" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,0,0,8">
+                                <c:ProductImage DockPanel.Dock="Right" Path="{Binding ImagePath}" Height="52" Margin="0,0,0,0"/>
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <StackPanel Margin="10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasNotes, Converter={StaticResource Show}}"/>
+                <TextBlock Text="سجل المدفوعات" Style="{StaticResource H2}" Margin="0,16,0,6"/>
+                <ItemsControl ItemsSource="{Binding Payments}" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,6">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Amount}" FontWeight="Bold"/>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Kind}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Method}" Margin="10,0,0,0"/>
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" Margin="10,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Date}" Style="{StaticResource Muted}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource Muted}" Text="لم يُحصَّل أي مبلغ بعد." Visibility="{Binding NoPayments, Converter={StaticResource Show}}"/>
+                <TextBlock Text="{Binding Timeline}" Style="{StaticResource Muted}" Margin="0,14,0,0"/>
+            </StackPanel>
+            <Border Grid.Column="2" Style="{StaticResource Panel}" Background="{StaticResource Background}" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="الحساب" Style="{StaticResource H2}"/>
+                    <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Subtotal}" FontWeight="Bold" />
+    <TextBlock Text="قيمة القطع" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Discount}" FontWeight="Bold" />
+    <TextBlock Text="الخصم" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Extra}" FontWeight="Bold" />
+    <TextBlock Text="رسوم إضافية" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    <TextBlock Text="{Binding ExtraNote}" Style="{StaticResource Muted}"/>
+                    <Border Height="1" Background="{StaticResource LineStrong}" Margin="0,8"/>
+                    <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontWeight="Bold" FontSize="20"/>
+    <TextBlock Text="إجمالي الحجز" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Deposit}" FontWeight="Bold" />
+    <TextBlock Text="منه عربون" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Collected}" FontWeight="Bold" />
+    <TextBlock Text="المحصل فعليًا" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    <Border Background="{StaticResource GoldSoft}" CornerRadius="6" Padding="10,6" Margin="0,8">
+                        <DockPanel Margin="0,3" >
+    <TextBlock DockPanel.Dock="Right" Text="{Binding Remaining}" FontWeight="Bold" FontSize="20"/>
+    <TextBlock Text="المتبقي على العميل" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+</DockPanel>
+                    </Border>
+                    <TextBlock Text="{Binding PaymentState}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

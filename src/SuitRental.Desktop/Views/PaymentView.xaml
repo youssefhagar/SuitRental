@@ -1,0 +1,12 @@
+<UserControl x:Class="SuitRental.Desktop.Views.PaymentView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
+    <StackPanel>
+        <TextBlock Text="{Binding Hint}" FontWeight="SemiBold"/>
+        <TextBlock Text="المبلغ (ج.م)" Style="{StaticResource Label}"/><TextBox Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" FontSize="18"/>
+        <TextBlock Text="طريقة الدفع" Style="{StaticResource Label}"/><ComboBox ItemsSource="{Binding Methods}" SelectedItem="{Binding Method}"/>
+        <TextBlock Text="ملاحظة" Style="{StaticResource Label}"/><TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" />
+    </StackPanel>
+</UserControl>

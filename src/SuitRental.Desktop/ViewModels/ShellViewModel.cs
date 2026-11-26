@@ -1,0 +1,76 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SuitRental.Application;
+
+namespace SuitRental.Desktop.ViewModels;
+
+/// <summary>Branding shown in the shell and updated from the settings page.</summary>
+public sealed class ShellInfo : ObservableObject
+{
+    private string _shopName = "محل البدل";
+    public string ShopName { get => _shopName; set => SetProperty(ref _shopName, value); }
+}
+
+public sealed class NavItem : ObservableObject
+{
+    private bool _isActive;
+    public NavItem(Section section, string title, string icon, PageViewModel page)
+    {
+        Section = section; Title = title; IconKey = icon; Page = page;
+    }
+    public Section Section { get; }
+    public string Title { get; }
+    public string IconKey { get; }
+    public PageViewModel Page { get; }
+    public bool IsActive { get => _isActive; set => SetProperty(ref _isActive, value); }
+}
+
+public sealed class ShellViewModel : ObservableObject
+{
+    private readonly BookingWorkflow _workflow;
+    private readonly Ui _ui;
+    private PageViewModel _current;
+
+    public ShellViewModel(Ui ui, ShellInfo info, INavigator navigator, BookingWorkflow workflow,
+        DashboardViewModel home, BookingsViewModel bookings, CustomersViewModel customers, InventoryViewModel inventory,
+        PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, SettingsViewModel settings)
+    {
+        _ui = ui; _workflow = workflow; Info = info;
+        Items = new ObservableCollection<NavItem>
+        {
+            new(Section.Home, "الرئيسية", "Icon.House", home),
+            new(Section.Bookings, "الحجوزات", "Icon.CalendarDays", bookings),
+            new(Section.Customers, "العملاء والمقاسات", "Icon.Ruler", customers),
+            new(Section.Inventory, "المخزون", "Icon.Shirt", inventory),
+            new(Section.Preparation, "تجهيز وتسليم البدل", "Icon.PackageCheck", preparation),
+            new(Section.Sales, "المبيعات", "Icon.ShoppingBag", sales),
+            new(Section.Reports, "التقارير", "Icon.ChartColumn", reports),
+            new(Section.Settings, "الإعدادات", "Icon.Settings", settings)
+        };
+        _current = home;
+        NavigateCommand = new AsyncRelayCommand<object>(o => o is NavItem item ? OpenAsync(item, null) : Task.CompletedTask);
+        NewBookingCommand = new AsyncRelayCommand(async () =>
+        {
+            await _ui.RunAsync(() => _workflow.NewAsync());
+            await Current.LoadAsync();
+        });
+        navigator.Requested += (section, id) => _ = OpenAsync(Items.First(i => i.Section == section), id);
+    }
+
+    public ShellInfo Info { get; }
+    public ObservableCollection<NavItem> Items { get; }
+    public PageViewModel Current { get => _current; private set => SetProperty(ref _current, value); }
+    public IAsyncRelayCommand<object> NavigateCommand { get; }
+    public IAsyncRelayCommand NewBookingCommand { get; }
+
+    public Task StartAsync() => OpenAsync(Items[0], null);
+
+    private Task OpenAsync(NavItem item, int? selectId)
+    {
+        foreach (var other in Items) other.IsActive = other == item;
+        Current = item.Page;
+        if (selectId is int id) item.Page.Select(id);
+        return item.Page.LoadAsync();
+    }
+}
