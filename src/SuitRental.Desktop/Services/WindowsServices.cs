@@ -2,7 +2,9 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Media;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -93,8 +95,12 @@ public sealed class DialogService : IDialogService
 /// <summary>Plays the synthesized sounds. A new sound replaces the previous one, so they never pile up.</summary>
 public sealed class UiSounds : IUiSounds
 {
+    private const string ClickSoundFile = "Assets/Sounds/denielcz-immersivecontrol-button-click-sound-463065.mp3";
     private readonly Dictionary<UiSound, SoundPlayer> _players = new();
     private readonly IErrorLog _log;
+    private MediaPlayer? _newClickPlayer;
+    private bool _newClickReady;
+    private bool _newClickPending;
     private bool _enabled = true;
     private DateTime _last = DateTime.MinValue;
 
@@ -103,6 +109,10 @@ public sealed class UiSounds : IUiSounds
     public void Configure(bool enabled, int volume)
     {
         _enabled = enabled && volume > 0;
+        _newClickPlayer?.Close();
+        _newClickPlayer = null;
+        _newClickReady = false;
+        _newClickPending = false;
         foreach (var player in _players.Values) player.Dispose();
         _players.Clear();
         if (!_enabled) return;
@@ -114,8 +124,44 @@ public sealed class UiSounds : IUiSounds
                 player.Load();
                 _players[sound] = player;
             }
+
+            var clickPath = Path.Combine(AppContext.BaseDirectory, ClickSoundFile);
+            if (File.Exists(clickPath))
+            {
+                _newClickPlayer = new MediaPlayer { Volume = Math.Clamp(volume / 100d, 0d, 1d) };
+                _newClickPlayer.MediaOpened += (_, _) =>
+                {
+                    _newClickReady = true;
+                    if (_newClickPending) PlayNewClickNow();
+                };
+                _newClickPlayer.MediaFailed += (_, e) => _log.Write(e.ErrorException);
+                _newClickPlayer.Open(new Uri(clickPath, UriKind.Absolute));
+            }
         }
         catch (Exception ex) { _log.Write(ex); _enabled = false; }
+    }
+
+    private void PlayNewClick()
+    {
+        if (!_enabled || _newClickPlayer is null) return;
+        var now = DateTime.UtcNow;
+        if (now - _last < TimeSpan.FromMilliseconds(250)) return;
+        _last = now;
+        if (!_newClickReady) { _newClickPending = true; return; }
+        PlayNewClickNow();
+    }
+
+    private void PlayNewClickNow()
+    {
+        if (_newClickPlayer is null) return;
+        _newClickPending = false;
+        try
+        {
+            _newClickPlayer.Stop();
+            _newClickPlayer.Position = TimeSpan.Zero;
+            _newClickPlayer.Play();
+        }
+        catch (Exception ex) { _log.Write(ex); }
     }
 
     public void Play(UiSound sound)
@@ -134,7 +180,11 @@ public sealed class UiSounds : IUiSounds
     public static void HookButtonClicks(IUiSounds sounds) =>
         EventManager.RegisterClassHandler(typeof(ButtonBase), ButtonBase.ClickEvent, new RoutedEventHandler((sender, _) =>
         {
-            if (sender is ButtonBase b && Ux.GetClickSound(b)) sounds.Play(UiSound.Click);
+            if (sender is ButtonBase b)
+            {
+                if (Ux.GetClickSound(b)) sounds.Play(UiSound.Click);
+                else if (b is Button && sounds is UiSounds uiSounds) uiSounds.PlayNewClick();
+            }
         }));
 }
 

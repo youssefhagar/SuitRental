@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Fonts\*.ttf" />
+    <Content Include="Assets\Sounds\denielcz-immersivecontrol-button-click-sound-463065.mp3" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets\app.png" />
     <Resource Include="Assets\app.ico" />
     <None Include="Assets\Fonts\OFL.txt;Assets\Lucide-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="Licenses\%(Filename)%(Extension)" />
