@@ -38,10 +38,23 @@
                     <Border Style="{StaticResource Panel}" Padding="12" Margin="0,0,10,0">
                         <DockPanel>
                             <Border DockPanel.Dock="Top" Style="{StaticResource ToneMark}" Height="4" CornerRadius="2" Margin="0,0,0,8"/>
-                            <DockPanel DockPanel.Dock="Top">
-                                <TextBlock DockPanel.Dock="Left" Text="{Binding Count}" FontSize="18" FontWeight="Bold"/>
-                                <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" Margin="0"/>
-                            </DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" FlowDirection="RightToLeft" VerticalAlignment="Center" Margin="0,0,0,4">
+                                <Border MinWidth="34" Padding="8,2" CornerRadius="8" VerticalAlignment="Center">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{StaticResource NeutralSoft}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Info"><Setter Property="Background" Value="{StaticResource InfoSoft}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Warning"><Setter Property="Background" Value="{StaticResource WarningSoft}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Success"><Setter Property="Background" Value="{StaticResource SuccessSoft}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Tone}" Value="Brand"><Setter Property="Background" Value="{StaticResource Selected}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding Count}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource Ink}" TextAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            </StackPanel>
                             <TextBlock DockPanel.Dock="Top" Text="{Binding Hint}" Style="{StaticResource Muted}" Margin="0,0,0,6"/>
                             <Grid>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
