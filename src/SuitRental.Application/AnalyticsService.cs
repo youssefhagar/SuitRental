@@ -9,13 +9,9 @@ public sealed record AnalyticsStatus(string Name, int Count, decimal Percent, st
     public string LegendText => $"{Count} ({Percent:0.#}%)";
 }
 public sealed record AnalyticsSuit(string Name, string Code, string Size, int Count, decimal Value);
-public sealed record AnalyticsCategory(string Name, decimal Value)
-{
-    public string AmountLabel => Ar.Money(Value);
-}
 public sealed record AnalyticsSnapshot(DateOnly From, DateOnly To, string Grouping, decimal Collected,
     List<AnalyticsPoint> Collection, List<AnalyticsStatus> Statuses, int SuitTotal, List<AnalyticsSuit> TopSuits,
-    List<AnalyticsCategory> Categories, decimal Gross, decimal Refunds, decimal PreviousCollected);
+    decimal Gross, decimal Refunds, decimal PreviousCollected);
 
 /// <summary>Calculations for the shop analytics page. The view only presents these values.</summary>
 public sealed class AnalyticsService(IDataStore store, IClock clock)
@@ -74,9 +70,6 @@ public sealed class AnalyticsService(IDataStore store, IClock clock)
         var suitRows = selected.SelectMany(b => b.Items).GroupBy(i => i.ProductId).Select(g =>
         { var p = g.First().Product ?? products.FirstOrDefault(p => p.Id == g.Key); return p is null ? null : new AnalyticsSuit(p.Name, p.Code, p.Size, g.Count(), g.Sum(i => i.Price)); })
             .Where(x => x is not null).Select(x => x!).OrderByDescending(x => x.Count).ThenByDescending(x => x.Value).ThenBy(x => x.Name).Take(10).ToList();
-        var cats = selected.SelectMany(b => b.Items).GroupBy(i => i.Product?.Category ?? products.FirstOrDefault(p => p.Id == i.ProductId)?.Category ?? "غير محدد")
-            .Select(g => new AnalyticsCategory(g.Key, g.Sum(i => i.Price))).OrderByDescending(x => x.Value).ThenBy(x => x.Name).ToList();
-        if (cats.Count > 7) cats = cats.Take(7).Append(new AnalyticsCategory("أخرى", cats.Skip(7).Sum(x => x.Value))).ToList();
-        return new(from, to, grouping, cash, points, statusRows, total, suitRows, cats, gross, refunds, 0m);
+        return new(from, to, grouping, cash, points, statusRows, total, suitRows, gross, refunds, 0m);
     }
 }

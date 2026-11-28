@@ -18,12 +18,12 @@ public partial class AnalyticsView : UserControl
         {
             Cards.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition());
             Cards.RowDefinitions.Clear();
-            foreach (var h in new[] { 460d, 16d, 380d, 16d, 460d, 16d, 380d })
+            foreach (var h in new[] { 460d, 16d, 380d, 16d, 380d })
                 Cards.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new System.Windows.GridLength(h) });
             CollectionCard.SetValue(System.Windows.Controls.Grid.RowProperty, 0); CollectionCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 0);
             StatusCard.SetValue(System.Windows.Controls.Grid.RowProperty, 2); StatusCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 0);
             SuitCard.SetValue(System.Windows.Controls.Grid.RowProperty, 4); SuitCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 0);
-            CategoryCard.SetValue(System.Windows.Controls.Grid.RowProperty, 6); CategoryCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 0);
+            SuitCard.SetValue(System.Windows.Controls.Grid.ColumnSpanProperty, 1);
         }
         else
         {
@@ -37,7 +37,7 @@ public partial class AnalyticsView : UserControl
             CollectionCard.SetValue(System.Windows.Controls.Grid.RowProperty, 0); CollectionCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 0);
             StatusCard.SetValue(System.Windows.Controls.Grid.RowProperty, 0); StatusCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 2);
             SuitCard.SetValue(System.Windows.Controls.Grid.RowProperty, 2); SuitCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 0);
-            CategoryCard.SetValue(System.Windows.Controls.Grid.RowProperty, 2); CategoryCard.SetValue(System.Windows.Controls.Grid.ColumnProperty, 2);
+            SuitCard.SetValue(System.Windows.Controls.Grid.ColumnSpanProperty, 3);
         }
     }
 }

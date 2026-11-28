@@ -304,7 +304,7 @@ await Test("analytics ignores voided sales and cancelled booking demand", w =>
     var b = new Booking { Status = BookingStatus.Cancelled, PickupDate = d, ReturnDate = d, Items = { new BookingItem { ProductId = 1, Product = p, Price = 900 } } };
     var sale = new Sale { SoldAt = d.ToDateTime(new TimeOnly(12, 0)), IsVoided = true, Items = { new SaleItem { Quantity = 1, UnitPrice = 400 } } };
     var result = AnalyticsService.Build(new[] { b }, new[] { sale }, new[] { p }, d, d, d);
-    Equal(0, result.TopSuits.Count); Equal(0, result.Categories.Count); Equal(0m, result.Collected); return Task.CompletedTask;
+    Equal(0, result.TopSuits.Count); Equal(0m, result.Collected); return Task.CompletedTask;
 });
 await Test("analytics groups stock states and percentages total one hundred", w =>
 {

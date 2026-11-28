@@ -42,14 +42,12 @@ public sealed class AnalyticsViewModel : PageViewModel
     public ObservableCollection<AnalyticsPoint> Collection => new(Data is null ? Enumerable.Empty<AnalyticsPoint>() : Data.Collection);
     public ObservableCollection<AnalyticsStatus> Statuses => new(Data is null ? Enumerable.Empty<AnalyticsStatus>() : Data.Statuses);
     public ObservableCollection<AnalyticsSuit> TopSuits => new(Data is null ? Enumerable.Empty<AnalyticsSuit>() : Data.TopSuits);
-    public ObservableCollection<AnalyticsCategory> Categories => new(Data is null ? Enumerable.Empty<AnalyticsCategory>() : Data.Categories);
     public string CollectionTotal => Ar.Money(Data?.Collected ?? 0);
     public string GrossText => Ar.Money(Data?.Gross ?? 0);
     public string RefundText => Ar.Money(Data?.Refunds ?? 0);
     public bool HasCollection => Data?.Collection.Any(x => x.Value != 0) == true;
     public bool HasStatuses => Data?.Statuses.Count > 0;
     public bool HasTopSuits => Data?.TopSuits.Count > 0;
-    public bool HasCategories => Data?.Categories.Count > 0;
     public string ChangeText
     {
         get
@@ -106,9 +104,9 @@ public sealed class AnalyticsViewModel : PageViewModel
             if (request != Volatile.Read(ref _request)) return;
             Data = data;
             OnPropertyChanged(nameof(Collection)); OnPropertyChanged(nameof(Statuses)); OnPropertyChanged(nameof(TopSuits));
-            OnPropertyChanged(nameof(Categories)); OnPropertyChanged(nameof(CollectionTotal)); OnPropertyChanged(nameof(BestPeriod)); OnPropertyChanged(nameof(BestSuit));
+            OnPropertyChanged(nameof(CollectionTotal)); OnPropertyChanged(nameof(BestPeriod)); OnPropertyChanged(nameof(BestSuit));
             OnPropertyChanged(nameof(GrossText)); OnPropertyChanged(nameof(RefundText)); OnPropertyChanged(nameof(HasCollection)); OnPropertyChanged(nameof(HasStatuses));
-            OnPropertyChanged(nameof(HasTopSuits)); OnPropertyChanged(nameof(HasCategories)); OnPropertyChanged(nameof(ChangeText)); OnPropertyChanged(nameof(ChangeBrush));
+            OnPropertyChanged(nameof(HasTopSuits)); OnPropertyChanged(nameof(ChangeText)); OnPropertyChanged(nameof(ChangeBrush));
         }
         catch (Exception ex) { if (request == Volatile.Read(ref _request)) { Ui.Log.Write(ex); Error = "تعذر تحميل التحليلات. حاول التحديث مرة أخرى."; } }
     }

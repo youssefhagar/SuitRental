@@ -62,16 +62,10 @@
       </StackPanel></Grid>
      </Grid>
     </Border>
-    <Border x:Name="SuitCard" Grid.Row="2" Grid.Column="0" Style="{StaticResource Panel}" CornerRadius="12" Padding="20">
+    <Border x:Name="SuitCard" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Panel}" CornerRadius="12" Padding="20">
      <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <StackPanel><TextBlock Text="البدل الأكثر تأجيرًا" Style="{StaticResource H2}" TextAlignment="Right"/><TextBlock Text="أكتر 10 بدل اتحجزت خلال الفترة" Style="{StaticResource Muted}" TextAlignment="Right"/></StackPanel>
       <Grid Grid.Row="2"><ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasTopSuits, Converter={StaticResource Show}}"><c:HorizontalBarChart Items="{Binding TopSuits}" Height="280"/></ScrollViewer><TextBlock Text="لا توجد حجوزات في هذه الفترة" Style="{StaticResource Empty}" Visibility="{Binding HasTopSuits, Converter={StaticResource Show}, ConverterParameter=not}"/></Grid>
-     </Grid>
-    </Border>
-    <Border x:Name="CategoryCard" Grid.Row="2" Grid.Column="2" Style="{StaticResource Panel}" CornerRadius="12" Padding="20">
-     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <StackPanel><TextBlock Text="قيمة الإيجار حسب نوع البدلة" Style="{StaticResource H2}" TextAlignment="Right"/><TextBlock Text="قيمة الحجوزات قبل الخصم والرسوم الإضافية، وليست فلوس محصلة" Style="{StaticResource Muted}" TextAlignment="Right"/></StackPanel>
-      <Grid Grid.Row="2"><c:ColumnChart Items="{Binding Categories}" Height="250" VerticalAlignment="Center" Visibility="{Binding HasCategories, Converter={StaticResource Show}}"/><TextBlock Text="ج.م" Foreground="{StaticResource MutedBrush}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Top"/><TextBlock Text="لا توجد حجوزات في هذه الفترة" Style="{StaticResource Empty}" Visibility="{Binding HasCategories, Converter={StaticResource Show}, ConverterParameter=not}"/></Grid>
      </Grid>
     </Border>
    </Grid>
