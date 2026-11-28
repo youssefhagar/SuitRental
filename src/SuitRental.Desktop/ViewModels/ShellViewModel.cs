@@ -34,7 +34,7 @@ public sealed class ShellViewModel : ObservableObject
 
     public ShellViewModel(Ui ui, ShellInfo info, INavigator navigator, BookingWorkflow workflow,
         DashboardViewModel home, BookingsViewModel bookings, CustomersViewModel customers, InventoryViewModel inventory,
-        PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, SettingsViewModel settings)
+        PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, AnalyticsViewModel analytics, SettingsViewModel settings)
     {
         _ui = ui; _workflow = workflow; Info = info;
         Items = new ObservableCollection<NavItem>
@@ -46,6 +46,7 @@ public sealed class ShellViewModel : ObservableObject
             new(Section.Preparation, "تجهيز وتسليم البدل", "Icon.PackageCheck", preparation),
             new(Section.Sales, "المبيعات", "Icon.ShoppingBag", sales),
             new(Section.Reports, "التقارير", "Icon.ChartColumn", reports),
+            new(Section.Analytics, "تحليلات المحل", "Icon.ChartPie", analytics),
             new(Section.Settings, "الإعدادات", "Icon.Settings", settings)
         };
         _current = home;

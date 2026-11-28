@@ -41,7 +41,7 @@ public interface IErrorLog
     void Write(Exception exception);
 }
 
-public enum Section { Home, Bookings, Customers, Inventory, Preparation, Sales, Reports, Settings }
+public enum Section { Home, Bookings, Customers, Inventory, Preparation, Sales, Reports, Analytics, Settings }
 
 public interface INavigator
 {

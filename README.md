@@ -51,6 +51,7 @@ For trials, set the `SUITRENTAL_DATA` environment variable to use a different fo
 - **تجهيز وتسليم البدل** — board from reserved to returned, plus the cleaning / maintenance / alteration queue.
 - **المبيعات** — counter sales that update stock, with void.
 - **التقارير** — bookings, revenue and collection, most and least rented, customers, inventory. Excel export; print or save as PDF via "Microsoft Print to PDF".
+- **تحليلات المحل** — collection over time, current suit status, most rented suits, and booked value by suit category.
 - **الإعدادات** — shop details, cleaning buffer, sounds on/off and volume, data folder, removable demo data.
 
 Shortcuts: `Ctrl+N` new booking, `F5` refresh.

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Xml.Linq;
 using SuitRental.Application;
 using SuitRental.Domain;
@@ -277,6 +277,36 @@ await Test("a booked suit cannot be sold; a sold suit cannot be booked", async w
 });
 
 Console.WriteLine("Dashboard, reports, export, sample data");
+await Test("analytics groups refunds by date and fills zero periods", w =>
+{
+    var d = w.Day(0); var p = new Product { Id = 1, Name = "Suit", Code = "A", Size = "50", Category = "Classic" };
+    var b = new Booking { Id = 1, PickupDate = d, ReturnDate = d, Items = { new BookingItem { ProductId = 1, Product = p, Price = 100 } }, Payments = { new Payment { PaidAt = d.ToDateTime(new TimeOnly(12, 0)), Kind = PaymentKind.Deposit, Amount = 50 }, new Payment { PaidAt = d.AddDays(1).ToDateTime(new TimeOnly(12, 0)), Kind = PaymentKind.Refund, Amount = 20 } } };
+    var result = AnalyticsService.Build(new[] { b }, Array.Empty<Sale>(), new[] { p }, d, d.AddDays(2), d);
+    Equal("day", result.Grouping); Equal(3, result.Collection.Count); Equal(30m, result.Collected); Equal(-20m, result.Collection[1].Value); Equal(0m, result.Collection[2].Value);
+    return Task.CompletedTask;
+});
+await Test("analytics ignores voided sales and cancelled booking demand", w =>
+{
+    var d = w.Day(0); var p = new Product { Id = 1, Name = "A", Code = "A", Size = "48", Category = "Classic" };
+    var b = new Booking { Status = BookingStatus.Cancelled, PickupDate = d, ReturnDate = d, Items = { new BookingItem { ProductId = 1, Product = p, Price = 900 } } };
+    var sale = new Sale { SoldAt = d.ToDateTime(new TimeOnly(12, 0)), IsVoided = true, Items = { new SaleItem { Quantity = 1, UnitPrice = 400 } } };
+    var result = AnalyticsService.Build(new[] { b }, new[] { sale }, new[] { p }, d, d, d);
+    Equal(0, result.TopSuits.Count); Equal(0, result.Categories.Count); Equal(0m, result.Collected); return Task.CompletedTask;
+});
+await Test("analytics groups stock states and percentages total one hundred", w =>
+{
+    var d = w.Day(0); var free = new Product { Id = 1, Quantity = 1 }; var ready = new Product { Id = 2, Quantity = 1 };
+    var b = new Booking { Id = 8, PickupDate = d, ReturnDate = d, Status = BookingStatus.Ready, Items = { new BookingItem { ProductId = 2, Product = ready } } };
+    var result = AnalyticsService.Build(new[] { b }, Array.Empty<Sale>(), new[] { free, ready, new Product { Quantity = 0 }, new Product { IsArchived = true } }, d, d, d);
+    Equal(2, result.SuitTotal); Equal(100m, result.Statuses.Sum(x => x.Percent)); Equal(2, result.Statuses.Count(x => x.Count > 0));
+    return Task.CompletedTask;
+});
+await Test("analytics groups by week and month and returns empty snapshots", w =>
+{
+    var d = w.Day(0); Equal("week", AnalyticsService.Build(Array.Empty<Booking>(), Array.Empty<Sale>(), Array.Empty<Product>(), d, d.AddDays(31), d).Grouping);
+    var result = AnalyticsService.Build(Array.Empty<Booking>(), Array.Empty<Sale>(), Array.Empty<Product>(), d, d.AddDays(120), d);
+    Equal("month", result.Grouping); Check(result.Collection.Count > 1 && result.Collection.All(x => x.Value == 0)); return Task.CompletedTask;
+});
 await Test("sample data fills the dashboard and can be removed", async w =>
 {
     await w.Samples.AddAsync();

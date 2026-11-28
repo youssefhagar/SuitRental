@@ -60,6 +60,8 @@ public partial class App : System.Windows.Application
             services.AddSingleton<PreparationViewModel>();
             services.AddSingleton<SalesViewModel>();
             services.AddSingleton<ReportsViewModel>();
+            services.AddSingleton<AnalyticsService>();
+            services.AddSingleton<AnalyticsViewModel>();
             services.AddSingleton<SettingsViewModel>();
             services.AddSingleton<ShellViewModel>();
             services.AddSingleton<MainWindow>();
