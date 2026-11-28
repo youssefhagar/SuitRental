@@ -51,7 +51,7 @@
                             </StackPanel>
                         </Button>
                     </StackPanel>
-                    <StackPanel>
+                    <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="{Binding Current.Title}" FontSize="19" FontWeight="Bold"/>
                         <TextBlock Text="{Binding Current.Subtitle}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
