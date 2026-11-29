@@ -25,6 +25,7 @@ public static class ServiceRegistration
         services.AddSingleton<SettingsService>();
         services.AddSingleton<SampleDataService>();
         services.AddSingleton<EmployeeService>();
+        services.AddSingleton<ReadyMadeOutfitService>();
         return services;
     }
 }

@@ -14,7 +14,7 @@ public static class PermissionCatalog
         ["المخزون"] = ["ViewInventory", "AddClothing", "EditClothing", "DeleteClothing", "ManageItemStatus"],
         ["المبيعات"] = ["ViewSalesHistory", "CreateSalesInvoice", "ApplyDiscount", "VoidSale"],
         ["التقارير والمالية"] = ["ViewDashboard", "ViewReports", "ViewAnalytics", "ViewOutstandingBalances", "ViewFinancialInformation"],
-        ["الإدارة"] = ["ManageSettings"]
+        ["الإدارة"] = ["ManageSettings", "ViewOutfits", "ManageOutfits"]
     };
     public static IEnumerable<string> All => Sections.Values.SelectMany(x => x).Distinct();
     public static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>
@@ -25,7 +25,7 @@ public static class PermissionCatalog
         ["ViewInventory"]="عرض المخزون", ["AddClothing"]="إضافة قطعة", ["EditClothing"]="تعديل قطعة", ["DeleteClothing"]="حذف قطعة", ["ManageItemStatus"]="إدارة حالة القطع",
         ["ViewSalesHistory"]="عرض سجل المبيعات", ["CreateSalesInvoice"]="إنشاء فاتورة بيع", ["ApplyDiscount"]="تطبيق خصم", ["VoidSale"]="إلغاء فاتورة",
         ["ViewDashboard"]="عرض لوحة المعلومات", ["ViewReports"]="عرض التقارير", ["ViewAnalytics"]="عرض التحليلات", ["ViewOutstandingBalances"]="عرض أرصدة العملاء", ["ViewFinancialInformation"]="عرض المعلومات المالية",
-        ["ManageSettings"]="إدارة الإعدادات"
+        ["ManageSettings"]="إدارة الإعدادات", ["ViewOutfits"]="عرض الأطقم الجاهزة", ["ManageOutfits"]="إدارة الأطقم الجاهزة"
     };
 }
 

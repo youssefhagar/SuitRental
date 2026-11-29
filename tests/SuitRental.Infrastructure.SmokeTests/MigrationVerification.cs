@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SuitRental.Infrastructure;
+using SuitRental.Application;
 
 internal static class MigrationVerification
 {
@@ -17,6 +18,7 @@ internal static class MigrationVerification
         await Scenario("repeat initialization", () => RepeatAsync());
         await Scenario("failed migration rolls back and retries", () => RollbackRetryAsync());
         await Scenario("backup validates, preserves data, and restore retains safety copy", () => BackupRestoreAsync());
+        await Scenario("outfit create, pricing, update, activation and persistence", () => OutfitWorkflowAsync());
         Console.WriteLine($"Migration verification: {passed} passed, 0 failed");
         return passed;
     }
@@ -99,6 +101,21 @@ internal static class MigrationVerification
         var invalid=Path.Combine(root,"invalid.db"); await File.WriteAllTextAsync(invalid,"not sqlite");
         var rejected=false; try { await backups.RestoreAsync(invalid); } catch { rejected=true; }
         if(!rejected) throw new Exception("invalid backup accepted");
+    }
+    private static async Task OutfitWorkflowAsync()
+    {
+        var root=TempRoot(); await using var provider=await Start(root); Authorization.SignIn(new SuitRental.Domain.Employee{IsOwner=true});
+        await using(var db=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+            await Exec(db,"INSERT INTO Product (Kind,Code,Name,Category,Model,Size,Color,RentalPrice,SalePrice,PurchaseCost,Quantity,Condition,Care,Notes,ImageFile,IsArchived,IsSample,CreatedAt) VALUES (0,'OUT-1','Jacket','Suit','','M','','150','0','0',1,1,0,'',NULL,0,0,'2025-01-01'),(0,'OUT-2','Shirt','Shirt','','M','','50','0','0',1,1,0,'',NULL,0,0,'2025-01-01');");
+        var service=provider.GetRequiredService<SuitRental.Application.ReadyMadeOutfitService>(); var products=await service.SearchProductsAsync();
+        var id=await service.SaveAsync(new SuitRental.Application.OutfitDraft{Name="Starter",PricingMode=SuitRental.Domain.OutfitPricingMode.SumOfComponents,Components=[new(products[0].Id,true,0),new(products[1].Id,false,1)]},null);
+        if(id<=0 || (await service.ListAsync()).Single().Price!=200m)throw new Exception("sum pricing/create failed");
+        await service.SaveAsync(new SuitRental.Application.OutfitDraft{Id=id,Name="Fixed",PricingMode=SuitRental.Domain.OutfitPricingMode.Fixed,FixedPrice=175m,IsActive=true,Components=[new(products[0].Id,true,0)]},null);
+        if((await service.ListAsync()).Single().Price!=175m)throw new Exception("fixed price/edit failed");
+        await service.SetActiveAsync(id,false); if((await service.ListAsync(active:true)).Count!=0 || (await service.ListAsync(active:false)).Count!=1)throw new Exception("activation filter failed");
+        await using var check=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        if(await Scalar(check,"SELECT count(*) FROM ReadyMadeOutfitComponent WHERE OutfitId=1")!="1" || await Scalar(check,"SELECT RentalPrice FROM Product WHERE Code='OUT-1'")!="150")throw new Exception("component or product data changed");
+        await CheckIntegrity(check);
     }
 }
 

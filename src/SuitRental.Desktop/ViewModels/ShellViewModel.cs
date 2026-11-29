@@ -36,7 +36,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     public ShellViewModel(Ui ui, ShellInfo info, INavigator navigator, BookingWorkflow workflow,
         DashboardViewModel home, BookingsViewModel bookings, CustomersViewModel customers, InventoryViewModel inventory,
-        PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, AnalyticsViewModel analytics, SettingsViewModel settings, EmployeesViewModel employees)
+        PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, AnalyticsViewModel analytics, SettingsViewModel settings, EmployeesViewModel employees, ReadyMadeOutfitsViewModel outfits)
     {
         _ui = ui; _workflow = workflow; Info = info; _navigator = navigator;
         Items = new ObservableCollection<NavItem>
@@ -45,6 +45,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             new(Section.Bookings, "الحجوزات", "Icon.CalendarDays", bookings),
             new(Section.Customers, "العملاء والمقاسات", "Icon.Ruler", customers),
             new(Section.Inventory, "المخزون", "Icon.Shirt", inventory),
+            new(Section.Outfits, "الأطقم الجاهزة", "Icon.Package", outfits),
             new(Section.Preparation, "تجهيز وتسليم البدل", "Icon.PackageCheck", preparation),
             new(Section.Sales, "المبيعات", "Icon.ShoppingBag", sales),
             new(Section.Reports, "التقارير", "Icon.ChartColumn", reports),
@@ -103,6 +104,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         Section.Bookings or Section.Preparation => Authorization.Allows("ViewBookings"),
         Section.Customers => Authorization.Allows("ViewCustomers"),
         Section.Inventory => Authorization.Allows("ViewInventory"),
+        Section.Outfits => Authorization.Allows("ViewOutfits"),
         Section.Sales => Authorization.Allows("ViewSalesHistory"),
         Section.Reports => Authorization.Allows("ViewReports"),
         Section.Analytics => Authorization.Allows("ViewAnalytics"),

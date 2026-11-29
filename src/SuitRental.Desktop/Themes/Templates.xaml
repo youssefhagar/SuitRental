@@ -11,6 +11,7 @@
     <DataTemplate DataType="{x:Type vm:BookingsViewModel}"><v:BookingsView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CustomersViewModel}"><v:CustomersView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:InventoryViewModel}"><v:InventoryView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ReadyMadeOutfitsViewModel}"><v:ReadyMadeOutfitsView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:PreparationViewModel}"><v:PreparationView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SalesViewModel}"><v:SalesView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ReportsViewModel}"><v:ReportsView/></DataTemplate>

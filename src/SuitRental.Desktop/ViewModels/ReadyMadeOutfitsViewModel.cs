@@ -1,0 +1,48 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SuitRental.Application;
+using SuitRental.Domain;
+
+namespace SuitRental.Desktop.ViewModels;
+
+public sealed class OutfitComponentEdit : ObservableObject
+{
+    public OutfitComponentEdit(Product product,bool required,int order){Product=product;IsRequired=required;DisplayOrder=order;}
+    public Product Product { get; }
+    public bool IsRequired { get=>_required;set=>SetProperty(ref _required,value); } private bool _required;
+    public int DisplayOrder { get=>_order;set=>SetProperty(ref _order,value); } private int _order;
+}
+
+public sealed class ReadyMadeOutfitsViewModel : PageViewModel
+{
+    private readonly ReadyMadeOutfitService _service; private readonly IImageStore _images; private int? _id;
+    private readonly ObservableCollection<OutfitComponentEdit> _components=new(); private List<Product> _products=[]; private string _productSearch="",_name="",_description="",_fixedPrice="",_error="",_preview=""; private bool? _active; private bool _editing;
+    public ReadyMadeOutfitsViewModel(Ui ui,ReadyMadeOutfitService service,IImageStore images):base(ui)
+    {
+        _service=service;_images=images; PricingModes=[new(OutfitPricingMode.SumOfComponents,"مجموع أسعار القطع"),new(OutfitPricingMode.Fixed,"سعر ثابت")];PricingMode=PricingModes[0];
+        NewCommand=new RelayCommand(New); SaveCommand=new AsyncRelayCommand(SaveAsync); AddComponentCommand=Commands.For<Product>(Add); RemoveComponentCommand=Commands.For<OutfitComponentEdit>(x=>Components.Remove(x)); EditCommand=Commands.For<OutfitRow>(Edit); ToggleCommand=new AsyncRelayCommand<OutfitRow>(ToggleAsync); PickImageCommand=new RelayCommand(PickImage); FilterCommand=new RelayCommand(ApplyFilter);
+    }
+    public override string Title=>"الأطقم الجاهزة"; public override string Subtitle=>"إعداد تركيبات من قطع المخزون وأسعارها";
+    public ObservableCollection<OutfitRow> Rows{get;}=[]; public ObservableCollection<Product> Products{get;}=[]; public ObservableCollection<OutfitComponentEdit> Components=>_components;
+    public Option<OutfitPricingMode>[] PricingModes{get;} public Option<OutfitPricingMode> PricingMode{get;set;}
+    public string Search{get;set;}=""; public bool? ActiveFilter{get=>_active;set{SetProperty(ref _active,value);_ = LoadAsync();}}
+    public string Name{get=>_name;set=>SetProperty(ref _name,value);} public string Description{get=>_description;set=>SetProperty(ref _description,value);}
+    public string FixedPrice{get=>_fixedPrice;set=>SetProperty(ref _fixedPrice,value);} public string ProductSearch{get=>_productSearch;set{if(SetProperty(ref _productSearch,value))FilterProducts();}}
+    public string Error{get=>_error;set=>SetProperty(ref _error,value);} public string Preview{get=>_preview;set=>SetProperty(ref _preview,value);} public bool Editing{get=>_editing;set=>SetProperty(ref _editing,value);}
+    public string CalculatedPrice=>PricingMode.Value==OutfitPricingMode.Fixed?FixedPrice:$"{Ar.Money(Components.Sum(c=>c.Product.RentalPrice))} ج.م";
+    public IRelayCommand NewCommand{get;} public IAsyncRelayCommand SaveCommand{get;} public IRelayCommand<object> AddComponentCommand{get;} public IRelayCommand<object> RemoveComponentCommand{get;} public IRelayCommand<object> EditCommand{get;} public IAsyncRelayCommand<OutfitRow> ToggleCommand{get;} public IRelayCommand PickImageCommand{get;} public IRelayCommand FilterCommand{get;}
+    protected override async Task FetchAsync(){_products=await _service.SearchProductsAsync();FilterProducts();ApplyFilter();}
+    private async void ApplyFilter(){try{Rows.Reset(await _service.ListAsync(Search,ActiveFilter));}catch(Exception ex){Ui.Log.Write(ex);Error="تعذر تحميل الأطقم.";}}
+    private void FilterProducts()=>Products.Reset(_products.Where(p=>Input.Matches(ProductSearch,p.Name,p.Code,p.Category,p.Size)).Take(60));
+    private void New(){_id=null;Editing=true;Name=Description=FixedPrice=Preview="";PricingMode=PricingModes[0];Components.Clear();Error="";}
+    private async void Edit(OutfitRow? row){if(row is null)return;var o=await _service.GetAsync(row.Outfit.Id);_id=o.Id;Editing=true;Name=o.Name;Description=o.Description;FixedPrice=o.FixedPrice is decimal f?Ar.Number(f):"";PricingMode=PricingModes.First(x=>x.Value==o.PricingMode);Preview=_images.Resolve(o.ImageFile)??"";Components.Clear();foreach(var c in o.Components.OrderBy(c=>c.DisplayOrder)){var p=_products.FirstOrDefault(x=>x.Id==c.ProductId);if(p is not null)Components.Add(new(p,c.IsRequired,c.DisplayOrder));}Error="";}
+    private void Add(Product? p){if(p is null||Components.Any(c=>c.Product.Id==p.Id))return;Components.Add(new(p,true,Components.Count));OnPropertyChanged(nameof(CalculatedPrice));}
+    private void PickImage(){var p=Ui.Dialogs.PickImage();if(p is null)return;if(!Ui.Dialogs.CanDecodeImage(p)){Error="تعذر قراءة الصورة. اختر JPG أو PNG.";return;}Preview=p;}
+    private async Task SaveAsync(){Error="";try{var path=Path.IsPathRooted(Preview)?Preview:null;
+        var id=await _service.SaveAsync(new OutfitDraft{Id=_id,Name=Name,Description=Description,PricingMode=PricingMode.Value,FixedPrice=PricingMode.Value==OutfitPricingMode.Fixed?Input.Amount(FixedPrice,"السعر الثابت"):null,Components=Components.Select(c=>new OutfitComponentInput(c.Product.Id,c.IsRequired,c.DisplayOrder)).ToList()},path);
+        Editing=false;Preview="";await LoadAsync();Ui.Notify.Show(ToastKind.Success,"تم حفظ الطقم.");}
+        catch(RuleException ex){Error=ex.Message;}
+        catch(Exception ex){Ui.Log.Write(ex);Error="تعذر حفظ الطقم.";}}
+    private async Task ToggleAsync(OutfitRow? row){if(row is null)return;await _service.SetActiveAsync(row.Outfit.Id,!row.Outfit.IsActive);await LoadAsync();}
+}
