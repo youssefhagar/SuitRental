@@ -10,9 +10,9 @@ public sealed class SettingsService
 
     public SettingsService(IDataStore store, IClock clock) { _store = store; _clock = clock; }
 
-    public Task<ShopSettings> GetAsync() => _store.ReadAsync(s => s.Settings());
+    public Task<ShopSettings> GetAsync() { Authorization.Demand("ManageSettings"); return _store.ReadAsync(s => s.Settings()); }
 
-    public Task SaveAsync(ShopSettings input) => _store.WriteAsync(s =>
+    public Task SaveAsync(ShopSettings input) { Authorization.Demand("ManageSettings"); return _store.WriteAsync(s =>
     {
         if (string.IsNullOrWhiteSpace(input.ShopName)) throw new RuleException("اكتب اسم المحل.");
         if (input.CleaningBufferDays is < 0 or > 14) throw new RuleException("أيام التنظيف بين صفر و14.");
@@ -24,7 +24,7 @@ public sealed class SettingsService
         current.SoundVolume = Math.Clamp(input.SoundVolume, 0, 100);
         current.CleaningBufferDays = input.CleaningBufferDays;
         return true;
-    });
+    }); }
 
     public Task<bool> HasSampleDataAsync() => _store.ReadAsync(s =>
         s.All<Product>().Any(p => p.IsSample) || s.All<Customer>().Any(c => c.IsSample));
@@ -47,6 +47,7 @@ public sealed class SampleDataService
 
     public async Task AddAsync()
     {
+        Authorization.Demand("ManageSettings");
         var today = _clock.Today;
         var now = _clock.Now;
         var created = await _store.WriteAsync(s =>
@@ -107,6 +108,7 @@ public sealed class SampleDataService
     /// <summary>Removes sample records. A sample product or customer that real records use is kept and becomes real.</summary>
     public async Task RemoveAsync()
     {
+        Authorization.Demand("ManageSettings");
         await _store.WriteAsync(s =>
         {
             foreach (var b in s.All<Booking>().Where(b => b.IsSample).ToList()) s.Remove(b);

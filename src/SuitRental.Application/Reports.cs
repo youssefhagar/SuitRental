@@ -33,6 +33,7 @@ public sealed class ReportService
 
     public Task<ReportDocument> BuildAsync(ReportType type, DateOnly from, DateOnly to)
     {
+        Authorization.Demand("ViewReports"); Authorization.Demand("ViewFinancialInformation");
         if (to < from) throw new RuleException("تاريخ النهاية يجب أن يكون بعد تاريخ البداية.");
         return _store.ReadAsync(s => type switch
         {

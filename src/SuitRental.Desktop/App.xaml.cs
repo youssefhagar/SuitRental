@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics;
 using System.Threading;
 using System.Windows;
 using System.Windows.Markup;
@@ -18,10 +19,12 @@ public partial class App : System.Windows.Application
     private IHost? _host;
     private Mutex? _singleInstance;
     private IErrorLog? _log;
+    private int _fatalUiErrorShown;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
         ConfigureCulture();
 
         _singleInstance = new Mutex(true, "Local\\SuitRental.SingleInstance", out var first);
@@ -63,6 +66,7 @@ public partial class App : System.Windows.Application
             services.AddSingleton<AnalyticsService>();
             services.AddSingleton<AnalyticsViewModel>();
             services.AddSingleton<SettingsViewModel>();
+            services.AddSingleton<EmployeesViewModel>();
             services.AddSingleton<ShellViewModel>();
             services.AddSingleton<MainWindow>();
 
@@ -71,6 +75,26 @@ public partial class App : System.Windows.Application
             var provider = _host.Services;
 
             await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+            var employeeService = provider.GetRequiredService<EmployeeService>();
+            var login = new LoginWindow(employeeService, !await employeeService.HasOwnerAsync());
+            login.AuthenticationSucceeded += employee => StartMainWindowAsync(login);
+            if (login.ShowDialog() != true) { Shutdown(); return; }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            _log?.Write(ex);
+            ShowMessage("تعذر تشغيل البرنامج. لم يتم حذف أي بيانات.\n\n" + ex.Message, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    private async Task StartMainWindowAsync(LoginWindow login)
+    {
+        MainWindow? window = null;
+        try
+        {
+            var provider = _host?.Services ?? throw new InvalidOperationException("خدمات التطبيق غير جاهزة.");
             var settings = await provider.GetRequiredService<SettingsService>().GetAsync();
             var sounds = provider.GetRequiredService<IUiSounds>();
             sounds.Configure(settings.SoundEnabled, settings.SoundVolume);
@@ -78,17 +102,28 @@ public partial class App : System.Windows.Application
             provider.GetRequiredService<ShellInfo>().ShopName = settings.ShopName;
 
             var shell = provider.GetRequiredService<ShellViewModel>();
-            var window = provider.GetRequiredService<MainWindow>();
+            window = provider.GetRequiredService<MainWindow>();
             window.DataContext = shell;
+            // Keep the login window open and shutdown explicit until the replacement is live.
             MainWindow = window;
             window.Show();
             await shell.StartAsync();
+            if (!window.IsVisible) throw new InvalidOperationException("لم تظهر النافذة الرئيسية بعد تسجيل الدخول.");
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
         }
         catch (Exception ex)
         {
+            Debug.WriteLine(ex);
             _log?.Write(ex);
-            ShowMessage("تعذر تشغيل البرنامج. لم يتم حذف أي بيانات.\n\n" + ex.Message, MessageBoxImage.Error);
-            Shutdown(1);
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (window is not null)
+            {
+                try { window.Close(); }
+                catch (Exception closeError) { Debug.WriteLine(closeError); }
+            }
+            MainWindow = login;
+            Authorization.SignOut();
+            throw new InvalidOperationException("تم التحقق من الحساب، لكن تعذر فتح النافذة الرئيسية. يمكنك المحاولة مرة أخرى.", ex);
         }
     }
 
@@ -108,11 +143,13 @@ public partial class App : System.Windows.Application
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        e.Handled = true;
+        // A broken WPF visual tree can throw the same layout exception on each dispatcher pass.
+        if (Interlocked.Exchange(ref _fatalUiErrorShown, 1) != 0) return;
+        Debug.WriteLine(e.Exception);
         _log?.Write(e.Exception);
         ShowMessage("حدث خطأ غير متوقع. تم تسجيله، ويمكنك متابعة العمل.\n\n" + e.Exception.Message, MessageBoxImage.Error);
-        // Before the main window exists there is nothing to return to.
-        if (MainWindow is not { IsVisible: true }) Shutdown(1);
-        e.Handled = true;
+        Shutdown(1);
     }
 
     private static void ShowMessage(string text, MessageBoxImage icon) =>

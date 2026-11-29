@@ -66,5 +66,12 @@ public sealed class AppDbContext : DbContext
 
         b.Entity<ActivityEntry>().HasIndex(x => x.At);
         b.Entity<ShopSettings>();
+        b.Entity<Employee>(e =>
+        {
+            // Keep this explicit: the existing upgrade SQL and persisted databases use Employees.
+            e.ToTable("Employees");
+            e.HasIndex(x => x.Username).IsUnique();
+            e.Property(x => x.Username).UseCollation("NOCASE");
+        });
     }
 }

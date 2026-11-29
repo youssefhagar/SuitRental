@@ -47,7 +47,7 @@
                     <DataGridTextColumn Header="المتبقي" Binding="{Binding Remaining, Mode=OneWay}" Width="Auto" SortMemberPath="RemainingValue" ElementStyle="{StaticResource CellText}" />
                     <DataGridTemplateColumn Width="Auto">
     <DataGridTemplateColumn.CellTemplate><DataTemplate>
-        <Button Style="{StaticResource SmallNavy}" Content="{Binding NextActionText}" Visibility="{Binding HasNextAction, Converter={StaticResource Show}}"
+        <Button Style="{StaticResource SmallNavy}" Content="{Binding NextActionText}" Visibility="{Binding CanRunNextAction, Converter={StaticResource Show}}"
                 Command="{Binding DataContext.NextCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
     </DataTemplate></DataGridTemplateColumn.CellTemplate>
 </DataGridTemplateColumn>

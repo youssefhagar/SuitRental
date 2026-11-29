@@ -25,9 +25,9 @@ public sealed class BookingsViewModel : PageViewModel
             new(BookingFilter.Cancelled, "الملغاة"), new(BookingFilter.All, "الكل")
         };
         _filter = Filters[0];
-        NewCommand = Action(() => _workflow.NewAsync());
+        NewCommand = Action(() => _workflow.NewAsync(), () => Authorization.Allows("CreateBooking"));
         OpenCommand = Action<BookingRow>(r => _workflow.DetailsAsync(r.Id));
-        NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id));
+        NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id), r => r.CanRunNextAction);
     }
 
     public override string Title => "الحجوزات";
@@ -82,6 +82,7 @@ public sealed record CustomerListRow(CustomerRow Data)
     public string Phone => Data.Customer.Phone;
     public string Count => $"{Data.BookingCount} حجز";
     public string Outstanding => Data.Outstanding > 0 ? Ar.Money(Data.Outstanding) : "";
+    public bool CanViewFinancials => Authorization.Allows("ViewOutstandingBalances");
 }
 
 public sealed record MeasureValue(string Label, string Value);
@@ -101,10 +102,10 @@ public sealed class CustomersViewModel : PageViewModel
     public CustomersViewModel(Ui ui, CustomerService service, BookingWorkflow workflow) : base(ui)
     {
         _service = service; _workflow = workflow;
-        NewCommand = Action(() => EditAsync(null));
-        EditCommand = Action(() => EditAsync(_profile?.Customer));
-        DeleteCommand = Action(DeleteAsync);
-        BookCommand = Action(() => _workflow.NewAsync(_profile?.Customer.Id));
+        NewCommand = Action(() => EditAsync(null), () => Authorization.Allows("AddCustomer"));
+        EditCommand = Action(() => EditAsync(_profile?.Customer), () => Authorization.Allows("EditCustomer"));
+        DeleteCommand = Action(DeleteAsync, () => Authorization.Allows("DeleteCustomer"));
+        BookCommand = new AsyncRelayCommand(async () => await Ui.RunAsync(() => _workflow.NewAsync(_profile?.Customer.Id)), () => Authorization.Allows("CreateBooking"));
         OpenCommand = Action<BookingRow>(r => _workflow.DetailsAsync(r.Id));
     }
 
@@ -122,6 +123,12 @@ public sealed class CustomersViewModel : PageViewModel
     }
 
     public bool HasProfile => _profile is not null;
+    public bool CanAdd => Authorization.Allows("AddCustomer");
+    public bool CanEditCustomer => Authorization.Allows("EditCustomer");
+    public bool CanDeleteCustomer => Authorization.Allows("DeleteCustomer");
+    public bool CanViewMeasurements => Authorization.Allows("ViewMeasurements");
+    public bool CanViewFinancialInformation => Authorization.Allows("ViewFinancialInformation") && Authorization.Allows("ViewOutstandingBalances");
+    public bool CanBook => Authorization.Allows("CreateBooking");
     public bool NoProfile => _profile is null;
     public string Name => _profile?.Customer.FullName ?? "";
     public string Phone => _profile?.Customer.Phone ?? "";
@@ -248,8 +255,8 @@ public sealed class ProductListRow
     public bool IsRental => Product.Kind == ProductKind.Rental;
     public bool IsArchived => Product.IsArchived;
     public bool IsActive => !Product.IsArchived;
-    public bool CanBook => IsRental && IsActive && Product.Quantity > 0;
-    public bool CanSetCare => CanBook && Status is not (ProductStatus.Rented or ProductStatus.Late);
+    public bool CanBook => Authorization.Allows("CreateBooking") && IsRental && IsActive && Product.Quantity > 0;
+    public bool CanSetCare => Authorization.Allows("ManageItemStatus") && Status is not (ProductStatus.Rented or ProductStatus.Late);
 }
 
 public enum AvailabilityFilter { Any, AvailableNow, InUse, NeedsCare, SoldOut, ForDates }
@@ -289,21 +296,21 @@ public sealed class InventoryViewModel : PageViewModel
         _availability = Availabilities[0];
         _from = DateTime.Today; _to = DateTime.Today.AddDays(1);
 
-        AddCommand = Action(() => EditAsync(null));
-        EditCommand = Action(() => EditAsync(Selected?.Product));
-        RemoveCommand = Action(RemoveAsync);
+        AddCommand = Action(() => EditAsync(null), () => Authorization.Allows("AddClothing"));
+        EditCommand = Action(() => EditAsync(Selected?.Product), () => Authorization.Allows("EditClothing"));
+        RemoveCommand = Action(RemoveAsync, () => Authorization.Allows("DeleteClothing"));
         RestoreCommand = Action(async () =>
         {
             if (Selected is null) return;
             await _service.RestoreAsync(Selected.Product.Id);
             Ui.Succeeded("تمت استعادة القطعة.");
-        });
+        }, () => Authorization.Allows("DeleteClothing"));
         SetCareCommand = Action<Option<CareState>>(async care =>
         {
             if (Selected is null) return;
             await _service.SetCareAsync(Selected.Product.Id, care.Value);
             Ui.Succeeded("تم تحديث حالة القطعة.");
-        });
+        }, _ => Authorization.Allows("ManageItemStatus"));
         BookCommand = Action(() => _workflow.NewAsync(null, Selected?.Product.Id));
         OpenBookingCommand = Action(() => Selected?.BookingId is int id ? _workflow.DetailsAsync(id) : Task.CompletedTask);
         ClearCommand = new RelayCommand(ClearFilters);
@@ -342,6 +349,10 @@ public sealed class InventoryViewModel : PageViewModel
         set { SetProperty(ref _selected, value); OnPropertyChanged(nameof(HasSelection)); OnPropertyChanged(nameof(NoSelection)); }
     }
     public bool HasSelection => Selected is not null;
+    public bool CanAddProduct => Authorization.Allows("AddClothing");
+    public bool CanEditProduct => Authorization.Allows("EditClothing");
+    public bool CanDeleteProduct => Authorization.Allows("DeleteClothing");
+    public bool CanManageStatus => Authorization.Allows("ManageItemStatus");
     public bool NoSelection => Selected is null;
     public bool IsEmpty => Rows.Count == 0;
     public string EmptyText => _all.Count == 0 ? "المخزون فارغ. أضف أول بدلة بصورتها وسعرها." : "لا توجد قطع تطابق البحث والفلاتر.";
@@ -477,7 +488,7 @@ public sealed class PreparationViewModel : PageViewModel
     {
         _bookings = bookings; _inventory = inventory; _workflow = workflow; _images = images;
         OpenCommand = Action<BookingRow>(r => _workflow.DetailsAsync(r.Id));
-        NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id));
+        NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id), r => r.CanRunNextAction);
         CareDoneCommand = Action<CareRow>(async r =>
         {
             await _inventory.SetCareAsync(r.Product.Id, CareState.None);
@@ -551,14 +562,14 @@ public sealed class SalesViewModel : PageViewModel
     public SalesViewModel(Ui ui, SalesService service, CustomerService customers, IImageStore images, IClock clock) : base(ui)
     {
         _service = service; _customers = customers; _images = images; _clock = clock;
-        NewCommand = Action(NewAsync);
+        NewCommand = Action(NewAsync, () => Authorization.Allows("CreateSalesInvoice"));
         VoidCommand = Action<SaleRow>(async r =>
         {
             if (!await Ui.Dialogs.ConfirmAsync("إلغاء الفاتورة",
                     $"إلغاء {r.Number} بقيمة {r.Total}؟\nستعود الكمية إلى المخزون ويُخصم المبلغ من مبيعات يومها.", "إلغاء الفاتورة", true)) return;
             await _service.VoidAsync(r.Sale.Id);
             Ui.Succeeded("تم إلغاء الفاتورة.");
-        });
+        }, _ => Authorization.Allows("VoidSale"));
     }
 
     public override string Title => "المبيعات";
@@ -569,6 +580,8 @@ public sealed class SalesViewModel : PageViewModel
     public string Summary { get => _summary; private set => SetProperty(ref _summary, value); }
     public IAsyncRelayCommand NewCommand { get; }
     public IAsyncRelayCommand<object> VoidCommand { get; }
+    public bool CanCreateSale => Authorization.Allows("CreateSalesInvoice");
+    public bool CanVoidSale => Authorization.Allows("VoidSale");
 
     public override void Select(int id) => _openNew = id == 0;
 
@@ -697,6 +710,104 @@ public sealed class ReportsViewModel : PageViewModel
 }
 
 public sealed record DataLocations(string Database, string Images, string Backups, string Root);
+
+public sealed class PermissionChoice : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    private bool _selected;
+    public PermissionChoice(string section, string key, string label, bool selected) { Section=section; Key=key; Label=label; _selected=selected; CanGrant=Authorization.IsOwner || Authorization.Allows(key); }
+    public string Section { get; }
+    public string Key { get; }
+    public string Label { get; }
+    public bool CanGrant { get; }
+    public bool Selected { get=>_selected; set=>SetProperty(ref _selected,value); }
+}
+public sealed record PermissionGroup(string Section, ObservableCollection<PermissionChoice> Items);
+
+public sealed class EmployeesViewModel : PageViewModel
+{
+    private readonly EmployeeService _service;
+    private List<Employee> _all=[];
+    private Employee? _selected;
+    private string _search="", _name="", _username="", _password="";
+    private bool _active=true;
+    public EmployeesViewModel(Ui ui, EmployeeService service) : base(ui)
+    {
+        _service=service; NewCommand=new RelayCommand(NewEmployee); SaveCommand=new AsyncRelayCommand(SaveAsync);
+        ToggleCommand=new AsyncRelayCommand<Employee>(ToggleAsync);
+        SelectAllCommand=new RelayCommand<object>(o=> { if(o is PermissionGroup group) SelectAll(group.Section,true); });
+    }
+    public override string Title => "الموظفون والصلاحيات";
+    public override string Subtitle => "إدارة حسابات الموظفين وصلاحيات كل عملية";
+    public ObservableCollection<Employee> Rows { get; }=[];
+    public ObservableCollection<PermissionChoice> Permissions { get; }=[];
+    public ObservableCollection<PermissionGroup> PermissionGroups { get; }=[];
+    public IRelayCommand NewCommand { get; }
+    public IAsyncRelayCommand SaveCommand { get; }
+    public IAsyncRelayCommand<Employee> ToggleCommand { get; }
+    public IRelayCommand<object> SelectAllCommand { get; }
+    public string Search { get=>_search; set { if(SetProperty(ref _search,value)) Filter(); } }
+    public Employee? Selected { get=>_selected; set { if(SetProperty(ref _selected,value)) LoadSelected(); } }
+    public string FullName { get=>_name; set=>SetProperty(ref _name,value); }
+    public string Username { get=>_username; set=>SetProperty(ref _username,value); }
+    public string Password { get=>_password; set=>SetProperty(ref _password,value); }
+    public bool IsActive { get=>_active; set=>SetProperty(ref _active,value); }
+    public bool IsOwner => Authorization.IsOwner;
+    public bool CanManageEmployees => Authorization.IsOwner || Authorization.Allows("ManageEmployees");
+    public bool IsEditingOwner => Selected?.IsOwner == true;
+    public string EmptyText => Rows.Count==0 ? "لا توجد حسابات موظفين." : "لا توجد نتائج مطابقة.";
+    protected override async Task FetchAsync()
+    {
+        _all=await _service.ListAsync(); Filter(); OnPropertyChanged(nameof(EmptyText));
+        if(Selected is not null) Selected=_all.FirstOrDefault(x=>x.Id==Selected.Id);
+    }
+    private void Filter()
+    {
+        var q=Input.Searchable(Search);
+        Rows.Reset(_all.Where(e=>Input.Matches(q,e.FullName,e.Username)));
+        OnPropertyChanged(nameof(EmptyText));
+    }
+    private void NewEmployee()
+    {
+        Selected=null; FullName=""; Username=""; Password=""; IsActive=true; LoadPermissions([]);
+        OnPropertyChanged(nameof(IsEditingOwner));
+    }
+    private void LoadSelected()
+    {
+        if(Selected is null) return;
+        FullName=Selected.FullName; Username=Selected.Username; Password=""; IsActive=Selected.IsActive;
+        LoadPermissions(Authorization.ReadPermissions(Selected)); OnPropertyChanged(nameof(IsEditingOwner));
+    }
+    private void LoadPermissions(HashSet<string> keys)
+    {
+        Permissions.Clear();
+        PermissionGroups.Clear();
+        foreach(var group in PermissionCatalog.Sections)
+        {
+            var items=new ObservableCollection<PermissionChoice>(group.Value.Select(key=>new PermissionChoice(group.Key,key,PermissionCatalog.Labels[key],keys.Contains(key))));
+            foreach(var item in items) Permissions.Add(item);
+            PermissionGroups.Add(new PermissionGroup(group.Key,items));
+        }
+    }
+    public void SelectAll(string section, bool selected)
+    { foreach(var p in Permissions.Where(p=>p.Section==section)) p.Selected=selected; }
+    private async Task SaveAsync()
+    {
+        await Ui.RunAsync(async()=>
+        {
+            if(Selected?.IsOwner==true) throw new RuleException("لا يمكن تعديل حساب المالك هنا.");
+            await _service.SaveAsync(Selected?.Id??0,FullName,Username,Password,IsActive,Permissions.Where(p=>p.Selected).Select(p=>p.Key));
+            Password=""; Ui.Succeeded("تم حفظ بيانات الموظف وصلاحياته."); await FetchAsync();
+        });
+    }
+    private async Task ToggleAsync(Employee? employee)
+    {
+        if(employee is null) return;
+        var active=!employee.IsActive;
+        if(!active && !await Ui.Dialogs.ConfirmAsync("إيقاف حساب الموظف",$"سيُمنع {employee.FullName} من تسجيل الدخول. هل تريد المتابعة؟","إيقاف الحساب",true)) return;
+        await Ui.RunAsync(()=>_service.SetActiveAsync(employee.Id,active),active?"تم تفعيل الحساب.":"تم إيقاف الحساب.");
+        await FetchAsync();
+    }
+}
 
 public sealed class SettingsViewModel : PageViewModel
 {

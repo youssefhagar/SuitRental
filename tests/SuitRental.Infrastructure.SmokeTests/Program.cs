@@ -1,16 +1,21 @@
 // End-to-end check against a real SQLite file in a temporary folder.
 // Each "session" builds fresh services, which is what restarting the application does.
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using SuitRental.Application;
 using SuitRental.Domain;
 using SuitRental.Infrastructure;
 
-var root = Path.Combine(Path.GetTempPath(), "SuitRentalSmoke-" + Guid.NewGuid().ToString("N"));
+var upgradeExisting = args.Length == 2 && args[0] == "--upgrade-existing";
+var root = upgradeExisting ? Path.GetFullPath(args[1]) : Path.Combine(Path.GetTempPath(), "SuitRentalSmoke-" + Guid.NewGuid().ToString("N"));
 
 async Task<ServiceProvider> Start()
 {
     var provider = new ServiceCollection().AddSuitRentalCore(new AppPaths(root)).BuildServiceProvider();
     await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+    var employees=provider.GetRequiredService<EmployeeService>();
+    if (!await employees.HasOwnerAsync()) await employees.CreateOwnerAsync("Owner", "owner", "owner-password-123");
+    Authorization.SignIn((await employees.SignInAsync("owner", "owner-password-123"))!);
     return provider;
 }
 
@@ -22,6 +27,30 @@ void Check(bool ok, string what)
 
 try
 {
+    if (upgradeExisting)
+    {
+        await using var upgraded = await Start();
+        await using var db = await upgraded.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        await db.Database.OpenConnectionAsync();
+        using (var command = db.Database.GetDbConnection().CreateCommand())
+        {
+            command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='Employees';";
+            Check(Convert.ToInt32(await command.ExecuteScalarAsync()) == 1, "canonical Employees table exists after v1 upgrade");
+            command.CommandText = "PRAGMA user_version;";
+            Check(Convert.ToInt32(await command.ExecuteScalarAsync()) == DatabaseInitializer.SchemaVersion, "database version advanced after upgrade");
+        }
+        var employees=upgraded.GetRequiredService<EmployeeService>();
+        var owner=await employees.SignInAsync("owner","owner-password-123");
+        Check(owner is { IsOwner: true, IsActive: true }, "first-run owner creation and login work after upgrade");
+        var customers=await upgraded.GetRequiredService<CustomerService>().ListAsync();
+        var bookings=await upgraded.GetRequiredService<BookingService>().ListAsync();
+        var products=await upgraded.GetRequiredService<InventoryService>().ListAsync();
+        Check(customers.Count==5 && bookings.Count==5 && products.Count==12,"existing customers, bookings, and inventory are preserved");
+        Check(bookings.Sum(b=>b.Payments.Count)==4,"existing payment rows are preserved");
+        Console.WriteLine("Existing v1 database upgrade passed.");
+        return 0;
+    }
+
     var today = DateOnly.FromDateTime(DateTime.Now);
     // The smallest PNG header is enough for the type check.
     var picture = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".png");
@@ -79,6 +108,36 @@ try
         Check(true, "all reports build");
         await samples.RemoveAsync();
         Check((await app.GetRequiredService<BookingService>().ListAsync()).Count == 1, "removing sample data leaves real records");
+
+        var employeeService=app.GetRequiredService<EmployeeService>();
+        var owner=(await employeeService.ListAsync()).Single(e=>e.IsOwner);
+        Check(PermissionCatalog.All.All(Authorization.Allows),"owner bypass grants every registered permission");
+        var ownerProtected=false;
+        try { await employeeService.SetActiveAsync(owner.Id,false); } catch(RuleException) { ownerProtected=true; }
+        Check(ownerProtected,"owner account cannot be locked");
+        await employeeService.SaveAsync(0,"Staff","staff", "staff-password-123",true,["ViewInventory"]);
+        Authorization.SignOut();
+        Authorization.SignIn((await employeeService.SignInAsync("staff","staff-password-123"))!);
+        Check((await app.GetRequiredService<InventoryService>().ListAsync()).Count > 0,"employee can view an assigned module");
+        var blocked=false;
+        try { await app.GetRequiredService<InventoryService>().SaveAsync(new Product { Code="DENIED",Name="Denied",Category="Test",RentalPrice=1 }); }
+        catch(RuleException) { blocked=true; }
+        Check(blocked,"business service rejects an unassigned inventory action");
+        var selfGrantBlocked=false;
+        try { await employeeService.SaveAsync(0,"Escalated","escalated","another-password-123",true,["ViewInventory","AddClothing"]); }
+        catch(RuleException) { selfGrantBlocked=true; }
+        Check(selfGrantBlocked,"employee cannot grant itself additional permissions");
+        Authorization.SignOut();
+        Authorization.SignIn((await employeeService.SignInAsync("owner","owner-password-123"))!);
+        var staff=(await employeeService.ListAsync()).Single(e=>e.Username=="staff");
+        await employeeService.SaveAsync(staff.Id,staff.FullName,staff.Username,null,true,["ViewInventory","AddClothing"]);
+        Authorization.SignOut();
+        Authorization.SignIn((await employeeService.SignInAsync("staff","staff-password-123"))!);
+        Check(await app.GetRequiredService<InventoryService>().SaveAsync(new Product { Code="ALLOWED",Name="Allowed",Category="Test",RentalPrice=1 })>0,"updated permissions apply at next sign in");
+        Authorization.SignOut();
+        Authorization.SignIn((await employeeService.SignInAsync("owner","owner-password-123"))!);
+        await employeeService.SetActiveAsync(staff.Id,false);
+        Check(await employeeService.SignInAsync("staff","staff-password-123") is null,"locked employee cannot sign in");
     }
 
     // Sample data on a second, empty database.

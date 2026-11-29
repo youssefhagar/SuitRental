@@ -10,7 +10,7 @@
         </DockPanel>
         <TextBlock Text="{Binding CancelInfo}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding IsCancelled, Converter={StaticResource Show}}"/>
         <WrapPanel Margin="0,0,0,12">
-            <Button Style="{StaticResource NavyButton}" Content="{Binding Row.NextActionText}" Command="{Binding NextStepCommand}" Margin="0,0,8,6" Visibility="{Binding Row.HasNextAction, Converter={StaticResource Show}}"/>
+            <Button Style="{StaticResource NavyButton}" Content="{Binding Row.NextActionText}" Command="{Binding NextStepCommand}" Margin="0,0,8,6" Visibility="{Binding CanNextStep, Converter={StaticResource Show}}"/>
             <Button Style="{StaticResource Primary}" Content="تسجيل دفعة" Command="{Binding PayCommand}" Margin="0,0,8,6" Visibility="{Binding CanPay, Converter={StaticResource Show}}"/>
             <Button Content="تعديل الحجز" Command="{Binding EditCommand}" Margin="0,0,8,6" Visibility="{Binding CanEdit, Converter={StaticResource Show}}"/>
             <Button Content="رد مبلغ" Command="{Binding RefundCommand}" Margin="0,0,8,6" Visibility="{Binding CanRefund, Converter={StaticResource Show}}"/>

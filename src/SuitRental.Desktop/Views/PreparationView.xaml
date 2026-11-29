@@ -73,7 +73,7 @@
                                                             </StackPanel>
                                                         </Button>
                                                         <c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}" Margin="0,4"/>
-                                                        <Button Style="{StaticResource SmallNavy}" Content="{Binding NextActionText}"
+                                                        <Button Style="{StaticResource SmallNavy}" Content="{Binding NextActionText}" Visibility="{Binding CanRunNextAction,Converter={StaticResource Show}}"
                                                                 Command="{Binding DataContext.NextCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                                     </StackPanel>
                                                 </Border>

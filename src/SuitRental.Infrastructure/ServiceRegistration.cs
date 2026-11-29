@@ -23,6 +23,7 @@ public static class ServiceRegistration
         services.AddSingleton<ReportService>();
         services.AddSingleton<SettingsService>();
         services.AddSingleton<SampleDataService>();
+        services.AddSingleton<EmployeeService>();
         return services;
     }
 }

@@ -21,6 +21,7 @@ public sealed class AnalyticsService(IDataStore store, IClock clock)
 
     public Task<AnalyticsSnapshot> LoadAsync(DateOnly from, DateOnly to)
     {
+        Authorization.Demand("ViewAnalytics"); Authorization.Demand("ViewFinancialInformation");
         if (to < from) throw new RuleException("تاريخ النهاية يجب أن يكون في نفس تاريخ البداية أو بعده.");
         var today = _clock.Today;
         return _store.ReadAsync(s =>

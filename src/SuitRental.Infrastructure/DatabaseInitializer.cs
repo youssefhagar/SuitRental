@@ -6,7 +6,7 @@ namespace SuitRental.Infrastructure;
 public sealed class DatabaseInitializer
 {
     /// <summary>Raise this and add a step in <see cref="Upgrade"/> whenever the tables change.</summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly AppPaths _paths;
@@ -27,13 +27,15 @@ public sealed class DatabaseInitializer
         var version = await ReadVersionAsync(db);
         if (created)
         {
+            await EnsureEmployeeTableAsync(db);
             await WriteVersionAsync(db, SchemaVersion);
             return;
         }
-        if (version == 0 && await HasAllTablesAsync(db))
+        if (version == 0 && await HasLegacyTablesAsync(db))
         {
             // The first run stopped after creating the tables but before recording the version.
-            await WriteVersionAsync(db, SchemaVersion);
+            await WriteVersionAsync(db, 1);
+            await Upgrade(db, 1);
             return;
         }
         if (version == 0)
@@ -42,10 +44,51 @@ public sealed class DatabaseInitializer
             throw new InvalidOperationException("قاعدة البيانات أنشأها إصدار أحدث من البرنامج. حدّث البرنامج أولًا.");
         if (version < SchemaVersion)
             await Upgrade(db, version);
+        // Repair databases produced by the earlier v2 build too: EnsureCreated can
+        // have used Employee while the v1->v2 SQL created Employees.
+        await EnsureEmployeeTableAsync(db);
     }
 
-    private static Task Upgrade(AppDbContext db, int from) =>
-        throw new InvalidOperationException($"لا توجد خطوة ترقية من الإصدار {from}.");
+    private static async Task Upgrade(AppDbContext db, int from)
+    {
+        if (from < 2)
+        {
+            await EnsureEmployeeTableAsync(db);
+            await WriteVersionAsync(db, 2);
+        }
+    }
+
+    /// <summary>Idempotently establishes the canonical EF table name without discarding legacy employee rows.</summary>
+    private static async Task EnsureEmployeeTableAsync(AppDbContext db)
+    {
+        await db.Database.OpenConnectionAsync();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var command = db.Database.GetDbConnection().CreateCommand())
+        {
+            command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('Employee','Employees');";
+            using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) names.Add(reader.GetString(0));
+        }
+
+        if (!names.Contains("Employees") && names.Contains("Employee"))
+        {
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE Employee RENAME TO Employees;");
+        }
+        else if (!names.Contains("Employees"))
+        {
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE Employees (Id INTEGER NOT NULL CONSTRAINT PK_Employees PRIMARY KEY AUTOINCREMENT, FullName TEXT NOT NULL, Username TEXT NOT NULL COLLATE NOCASE, PasswordHash TEXT NOT NULL, IsOwner INTEGER NOT NULL, IsActive INTEGER NOT NULL, PermissionsJson TEXT NOT NULL, CreatedAt TEXT NOT NULL);");
+        }
+        else if (names.Contains("Employee"))
+        {
+            // Both variants indicate a partially/manual-upgraded database. Do not guess which
+            // account table is authoritative or silently discard either one's contents.
+            throw new InvalidOperationException($"توجد نسختان من جدول الموظفين في قاعدة البيانات: {_pathsFor(db)}. أوقف البرنامج واحتفظ بنسخة من الملف للمراجعة.");
+        }
+
+        await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_Employees_Username ON Employees (Username COLLATE NOCASE);");
+    }
+
+    private static string _pathsFor(AppDbContext db) => db.Database.GetDbConnection().DataSource;
 
     /// <summary>One copy per day, taken before the app opens the database; the last 14 are kept.</summary>
     private void BackupDaily()
@@ -74,6 +117,17 @@ public sealed class DatabaseInitializer
         using (var reader = await command.ExecuteReaderAsync())
             while (await reader.ReadAsync()) existing.Add(reader.GetString(0));
         return db.Model.GetEntityTypes().All(t => t.GetTableName() is { } name && existing.Contains(name));
+    }
+
+    private static async Task<bool> HasLegacyTablesAsync(AppDbContext db)
+    {
+        await db.Database.OpenConnectionAsync();
+        using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table';";
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var reader = await command.ExecuteReaderAsync()) while (await reader.ReadAsync()) existing.Add(reader.GetString(0));
+        return db.Model.GetEntityTypes().Where(t => t.ClrType != typeof(SuitRental.Domain.Employee))
+            .All(t => t.GetTableName() is { } name && existing.Contains(name));
     }
 
     private static async Task WriteVersionAsync(AppDbContext db, int version)

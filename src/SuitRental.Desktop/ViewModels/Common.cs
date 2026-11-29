@@ -41,7 +41,7 @@ public interface IErrorLog
     void Write(Exception exception);
 }
 
-public enum Section { Home, Bookings, Customers, Inventory, Preparation, Sales, Reports, Analytics, Settings }
+public enum Section { Home, Bookings, Customers, Inventory, Preparation, Sales, Reports, Analytics, Settings, Employees }
 
 public interface INavigator
 {
@@ -139,11 +139,24 @@ public abstract class PageViewModel : ObservableObject
         await LoadAsync();
     });
 
+    protected IAsyncRelayCommand<object> Action<T>(Func<T, Task> work, Func<T, bool> allowed) => new AsyncRelayCommand<object>(async parameter =>
+    {
+        if (parameter is not T item) return;
+        await Ui.RunAsync(() => work(item));
+        await LoadAsync();
+    }, parameter => parameter is T item && allowed(item));
+
     protected IAsyncRelayCommand Action(Func<Task> work) => new AsyncRelayCommand(async () =>
     {
         await Ui.RunAsync(work);
         await LoadAsync();
     });
+
+    protected IAsyncRelayCommand Action(Func<Task> work, Func<bool> allowed) => new AsyncRelayCommand(async () =>
+    {
+        await Ui.RunAsync(work);
+        await LoadAsync();
+    }, allowed);
 }
 
 public abstract class DialogViewModel : ObservableObject
@@ -287,6 +300,13 @@ public sealed class BookingRow
             BookingStatus.Delivered => "استرجاع",
             _ => ""
         };
+        CanRunNextAction = b.Status switch
+        {
+            BookingStatus.Reserved or BookingStatus.Preparing => Authorization.Allows("ManageDelivery"),
+            BookingStatus.Ready => Authorization.Allows("ConfirmDelivery"),
+            BookingStatus.Delivered => Authorization.Allows("ConfirmReturn"),
+            _ => false
+        };
     }
 
     public Booking Booking { get; }
@@ -313,6 +333,7 @@ public sealed class BookingRow
     public string? ImagePath { get; }
     public string NextActionText { get; }
     public bool HasNextAction => NextActionText.Length > 0;
+    public bool CanRunNextAction { get; }
 }
 
 public static class Commands

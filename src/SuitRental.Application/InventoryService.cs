@@ -18,7 +18,7 @@ public sealed class InventoryService
         _store = store; _clock = clock; _images = images;
     }
 
-    public Task<List<ProductRow>> ListAsync() => _store.ReadAsync(s =>
+    public Task<List<ProductRow>> ListAsync() { Authorization.Demand("ViewInventory"); return _store.ReadAsync(s =>
     {
         var bookings = s.All<Booking>();
         var today = _clock.Today;
@@ -30,20 +30,21 @@ public sealed class InventoryService
                 return new ProductRow(p, status, p.Kind == ProductKind.Rental ? Availability.CurrentBooking(bookings, p.Id) : null);
             })
             .ToList();
-    });
+    }); }
 
-    public Task<string> SuggestCodeAsync(ProductKind kind) => _store.ReadAsync(s =>
+    public Task<string> SuggestCodeAsync(ProductKind kind) { Authorization.Demand("ViewInventory"); return _store.ReadAsync(s =>
     {
         var prefix = kind == ProductKind.Rental ? "SR-" : "RT-";
         var codes = s.All<Product>().Select(p => p.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
         int n = 1;
         while (codes.Contains($"{prefix}{n:000}")) n++;
         return $"{prefix}{n:000}";
-    });
+    }); }
 
     /// <param name="newImagePath">A file picked by the user, or null to keep the current image.</param>
     public async Task<int> SaveAsync(Product input, string? newImagePath = null, bool removeImage = false)
     {
+        Authorization.Demand(input.Id == 0 ? "AddClothing" : "EditClothing");
         string? imported = newImagePath is null ? null : _images.Import(newImagePath);
         string? obsolete = null;
         try
@@ -110,6 +111,7 @@ public sealed class InventoryService
     /// <summary>Deletes a never-used product; archives one that appears in history.</summary>
     public async Task<RemoveOutcome> RemoveAsync(int id)
     {
+        Authorization.Demand("DeleteClothing");
         string? image = null;
         var outcome = await _store.WriteAsync(s =>
         {
@@ -131,15 +133,15 @@ public sealed class InventoryService
         return outcome;
     }
 
-    public Task RestoreAsync(int id) => _store.WriteAsync(s =>
+    public Task RestoreAsync(int id) { Authorization.Demand("DeleteClothing"); return _store.WriteAsync(s =>
     {
         var p = s.Require<Product>(id, Missing);
         p.IsArchived = false;
         s.Log(_clock, ActivityKind.Inventory, $"استعادة «{p.Name}» من الأرشيف", p.IsSample);
         return true;
-    });
+    }); }
 
-    public Task SetCareAsync(int id, CareState care) => _store.WriteAsync(s =>
+    public Task SetCareAsync(int id, CareState care) { Authorization.Demand("ManageItemStatus"); return _store.WriteAsync(s =>
     {
         var p = s.Require<Product>(id, Missing);
         if (p.Kind != ProductKind.Rental) throw new RuleException("حالات التنظيف والصيانة لقطع الإيجار فقط.");
@@ -148,5 +150,5 @@ public sealed class InventoryService
         p.Care = care;
         s.Log(_clock, ActivityKind.Inventory, $"«{p.Name}» ({p.Code}): {Ar.Care(care)}", p.IsSample);
         return true;
-    });
+    }); }
 }

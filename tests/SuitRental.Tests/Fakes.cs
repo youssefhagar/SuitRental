@@ -68,6 +68,7 @@ public sealed class World
 
     public World()
     {
+        Authorization.SignIn(new Employee { Id = -1, IsOwner = true, IsActive = true, PermissionsJson = Authorization.WritePermissions(PermissionCatalog.All) });
         Bookings = new(Store, Clock);
         Inventory = new(Store, Clock, Images);
         Customers = new(Store, Clock);

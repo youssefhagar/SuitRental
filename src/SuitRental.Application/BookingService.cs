@@ -30,13 +30,15 @@ public sealed class BookingService
 
     public BookingService(IDataStore store, IClock clock) { _store = store; _clock = clock; }
 
-    public Task<List<Booking>> ListAsync() => _store.ReadAsync(s =>
-        s.All<Booking>().OrderByDescending(b => b.PickupDate).ThenByDescending(b => b.Id).ToList());
+    public Task<List<Booking>> ListAsync() { Authorization.Demand("ViewBookings"); return _store.ReadAsync(s =>
+        s.All<Booking>().OrderByDescending(b => b.PickupDate).ThenByDescending(b => b.Id).ToList()); }
 
-    public Task<Booking> GetAsync(int id) => _store.ReadAsync(s => s.Require<Booking>(id, Missing));
+    public Task<Booking> GetAsync(int id) { Authorization.Demand("ViewBookings"); return _store.ReadAsync(s => s.Require<Booking>(id, Missing)); }
 
     public async Task<int> SaveAsync(BookingDraft d)
     {
+        Authorization.Demand(d.Id is null ? "CreateBooking" : "EditBooking");
+        if (d.Discount > 0) Authorization.Demand("ApplyDiscount");
         var booking = await _store.WriteAsync(s => Save(s, d));
         return booking.Id;
     }
@@ -145,7 +147,8 @@ public sealed class BookingService
         return booking;
     }
 
-    public Task AddPaymentAsync(int bookingId, decimal amount, PaymentKind kind, PaymentMethod method, string note = "") =>
+    public Task AddPaymentAsync(int bookingId, decimal amount, PaymentKind kind, PaymentMethod method, string note = "")
+    { Authorization.Demand("ManagePayments"); return
         _store.WriteAsync(s =>
         {
             var b = s.Require<Booking>(bookingId, Missing);
@@ -163,11 +166,11 @@ public sealed class BookingService
             b.Payments.Add(new Payment { BookingId = b.Id, PaidAt = _clock.Now, Kind = kind, Method = method, Amount = amount, Note = note.Trim() });
             s.Log(_clock, ActivityKind.Payment, $"{Ar.Kind(kind)} {Ar.Money(amount)} — {b.Number} ({b.Customer?.FullName})", b.IsSample);
             return true;
-        });
+        }); }
 
-    public Task StartPreparingAsync(int id) => MoveAsync(id, BookingStatus.Preparing, BookingStatus.Reserved);
+    public Task StartPreparingAsync(int id) { Authorization.Demand("ManageDelivery"); return MoveAsync(id, BookingStatus.Preparing, BookingStatus.Reserved); }
 
-    public Task MarkReadyAsync(int id) => _store.WriteAsync(s =>
+    public Task MarkReadyAsync(int id) { Authorization.Demand("ManageDelivery"); return _store.WriteAsync(s =>
     {
         var b = s.Require<Booking>(id, Missing);
         Expect(b, BookingStatus.Reserved, BookingStatus.Preparing);
@@ -178,9 +181,9 @@ public sealed class BookingService
         b.Status = BookingStatus.Ready;
         s.Log(_clock, ActivityKind.Booking, $"{b.Number} جاهز للاستلام ({b.Customer?.FullName})", b.IsSample);
         return true;
-    });
+    }); }
 
-    public Task DeliverAsync(int id) => _store.WriteAsync(s =>
+    public Task DeliverAsync(int id) { Authorization.Demand("ConfirmDelivery"); return _store.WriteAsync(s =>
     {
         var b = s.Require<Booking>(id, Missing);
         Expect(b, BookingStatus.Ready);
@@ -205,10 +208,11 @@ public sealed class BookingService
         b.DeliveredAt = _clock.Now;
         s.Log(_clock, ActivityKind.Delivery, $"تسليم {b.Number} إلى {b.Customer?.FullName}", b.IsSample);
         return true;
-    });
+    }); }
 
     /// <summary>Receives the suits back. Suits not listed in <paramref name="choices"/> go to cleaning.</summary>
-    public Task ReturnAsync(int id, IReadOnlyCollection<ReturnChoice> choices, decimal extraCharge = 0, string extraNote = "") =>
+    public Task ReturnAsync(int id, IReadOnlyCollection<ReturnChoice> choices, decimal extraCharge = 0, string extraNote = "")
+    { Authorization.Demand("ConfirmReturn"); return
         _store.WriteAsync(s =>
         {
             var b = s.Require<Booking>(id, Missing);
@@ -226,9 +230,10 @@ public sealed class BookingService
             b.ReturnedAt = _clock.Now;
             s.Log(_clock, ActivityKind.Return, $"استرجاع {b.Number} من {b.Customer?.FullName}", b.IsSample);
             return true;
-        });
+        }); }
 
-    public Task CancelAsync(int id, string reason, decimal refund = 0, PaymentMethod refundMethod = PaymentMethod.Cash) =>
+    public Task CancelAsync(int id, string reason, decimal refund = 0, PaymentMethod refundMethod = PaymentMethod.Cash)
+    { Authorization.Demand("CancelBooking"); return
         _store.WriteAsync(s =>
         {
             var b = s.Require<Booking>(id, Missing);
@@ -244,7 +249,7 @@ public sealed class BookingService
             b.CancelledAt = _clock.Now;
             s.Log(_clock, ActivityKind.Cancellation, $"إلغاء {b.Number} ({b.Customer?.FullName}): {b.CancelReason}", b.IsSample);
             return true;
-        });
+        }); }
 
     private Task MoveAsync(int id, BookingStatus to, params BookingStatus[] from) => _store.WriteAsync(s =>
     {

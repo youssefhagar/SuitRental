@@ -25,7 +25,7 @@ public sealed class DashboardService
 
     public DashboardService(IDataStore store, IClock clock) { _store = store; _clock = clock; }
 
-    public Task<DashboardData> LoadAsync() => _store.ReadAsync(s =>
+    public Task<DashboardData> LoadAsync() { Authorization.Demand("ViewDashboard"); Authorization.Demand("ViewFinancialInformation"); Authorization.Demand("ViewOutstandingBalances"); return _store.ReadAsync(s =>
     {
         var today = _clock.Today;
         var bookings = s.All<Booking>();
@@ -53,5 +53,5 @@ public sealed class DashboardService
             CollectedToday = paymentsToday + salesToday,
             Activity = s.All<ActivityEntry>().OrderByDescending(a => a.At).ThenByDescending(a => a.Id).Take(12).ToList()
         };
-    });
+    }); }
 }

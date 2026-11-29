@@ -5,7 +5,7 @@
 
     <DockPanel Margin="20">
         <DockPanel DockPanel.Dock="Top">
-            <Button Style="{StaticResource NavyButton}" Command="{Binding AddCommand}" DockPanel.Dock="Left" VerticalAlignment="Bottom" Margin="10,0,0,8"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Plus}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="إضافة قطعة"/></StackPanel></Button>
+            <Button Style="{StaticResource NavyButton}" Command="{Binding AddCommand}" IsEnabled="{Binding CanAddProduct}" DockPanel.Dock="Left" VerticalAlignment="Bottom" Margin="10,0,0,8"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Plus}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="إضافة قطعة"/></StackPanel></Button>
             <WrapPanel>
                 <StackPanel Margin="0,0,10,8"><TextBlock Text="بحث" Style="{StaticResource Muted}"/><Grid Width="220"><TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="الاسم، الكود، الموديل، اللون"/></Grid></StackPanel>
                 <StackPanel Margin="0,0,10,8"><TextBlock Text="التصنيف" Style="{StaticResource Muted}"/><ComboBox Width="130" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}"/></StackPanel>
@@ -96,7 +96,7 @@
                         </StackPanel>
 
                         <Button Style="{StaticResource Primary}" Command="{Binding BookCommand}" Margin="0,12,0,0" Visibility="{Binding Selected.CanBook, Converter={StaticResource Show}, FallbackValue=Collapsed}"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.CalendarDays}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حجز هذه القطعة"/></StackPanel></Button>
-                        <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding EditCommand}" Margin="0,8,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Pencil}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تعديل"/></StackPanel></Button>
+                        <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding EditCommand}" IsEnabled="{Binding CanEditProduct}" Margin="0,8,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Pencil}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تعديل"/></StackPanel></Button>
                         <Button Style="{StaticResource DangerOutline}" Command="{Binding RemoveCommand}" Margin="0,8,0,0" Visibility="{Binding Selected.IsActive, Converter={StaticResource Show}, FallbackValue=Collapsed}"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Trash2}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حذف أو أرشفة"/></StackPanel></Button>
                         <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding RestoreCommand}" Margin="0,8,0,0" Visibility="{Binding Selected.IsArchived, Converter={StaticResource Show}, FallbackValue=Collapsed}"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.ArchiveRestore}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="استعادة من الأرشيف"/></StackPanel></Button>
                     </StackPanel>

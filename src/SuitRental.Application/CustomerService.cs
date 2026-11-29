@@ -14,28 +14,36 @@ public sealed class CustomerService
 
     public CustomerService(IDataStore store, IClock clock) { _store = store; _clock = clock; }
 
-    public Task<List<CustomerRow>> ListAsync() => _store.ReadAsync(s =>
+    public Task<List<CustomerRow>> ListAsync() { Authorization.Demand("ViewCustomers"); return _store.ReadAsync(s =>
     {
         var byCustomer = s.All<Booking>().ToLookup(b => b.CustomerId);
         return s.All<Customer>().OrderBy(c => c.FullName).Select(c =>
         {
             var live = byCustomer[c.Id].Where(b => b.Status != BookingStatus.Cancelled).ToList();
-            return new CustomerRow(c, live.Count, live.Sum(b => b.Remaining),
+            var visible = Authorization.Allows("ViewMeasurements") ? c : WithoutMeasurements(c);
+            return new CustomerRow(visible, live.Count, Authorization.Allows("ViewOutstandingBalances") ? live.Sum(b => b.Remaining) : 0,
                 live.Count == 0 ? null : live.Max(b => b.PickupDate));
         }).ToList();
-    });
+    }); }
 
-    public Task<CustomerProfile> GetProfileAsync(int id) => _store.ReadAsync(s =>
+    public Task<CustomerProfile> GetProfileAsync(int id) { Authorization.Demand("ViewCustomers"); return _store.ReadAsync(s =>
     {
         var c = s.Require<Customer>(id, Missing);
         var bookings = s.All<Booking>().Where(b => b.CustomerId == id).OrderByDescending(b => b.PickupDate).ThenByDescending(b => b.Id).ToList();
         var sales = s.All<Sale>().Where(x => x.CustomerId == id).OrderByDescending(x => x.SoldAt).ToList();
-        return new CustomerProfile(c, bookings, sales, bookings.Sum(b => b.Remaining), bookings.Sum(b => b.Collected));
-    });
+        var visibleCustomer = Authorization.Allows("ViewMeasurements") ? c : WithoutMeasurements(c);
+        return new CustomerProfile(visibleCustomer,
+            Authorization.Allows("ViewBookings") && Authorization.Allows("ViewFinancialInformation") ? bookings : [],
+            Authorization.Allows("ViewSalesHistory") && Authorization.Allows("ViewFinancialInformation") ? sales : [],
+            Authorization.Allows("ViewOutstandingBalances") ? bookings.Sum(b => b.Remaining) : 0,
+            Authorization.Allows("ViewFinancialInformation") ? bookings.Sum(b => b.Collected) : 0);
+    }); }
 
     /// <param name="measurement">Saved as a new record only when it differs from the latest one.</param>
     public async Task<int> SaveAsync(Customer input, Measurement? measurement = null)
     {
+        Authorization.Demand(input.Id == 0 ? "AddCustomer" : "EditCustomer");
+        if (measurement is not null && !measurement.IsEmpty) Authorization.Demand("EditMeasurements");
         var saved = await _store.WriteAsync(s =>
         {
             var name = input.FullName.Trim();
@@ -70,7 +78,7 @@ public sealed class CustomerService
         return saved.Id;
     }
 
-    public Task DeleteAsync(int id) => _store.WriteAsync(s =>
+    public Task DeleteAsync(int id) { Authorization.Demand("DeleteCustomer"); return _store.WriteAsync(s =>
     {
         var c = s.Require<Customer>(id, Missing);
         if (s.All<Booking>().Any(b => b.CustomerId == id) || s.All<Sale>().Any(x => x.CustomerId == id))
@@ -78,7 +86,7 @@ public sealed class CustomerService
         s.Remove(c);
         s.Log(_clock, ActivityKind.Customer, $"حذف العميل: {c.FullName}", c.IsSample);
         return true;
-    });
+    }); }
 
     public static string NormalizePhone(string? phone) =>
         new(Input.NormalizeDigits(phone).Where(ch => char.IsDigit(ch) || ch == '+').ToArray());
@@ -93,4 +101,7 @@ public sealed class CustomerService
         var values = new[] { m.Shoulder, m.Chest, m.Waist, m.Hips, m.JacketLength, m.SleeveLength, m.TrouserLength, m.Neck };
         if (values.Any(v => v is <= 0 or > 300)) throw new RuleException("المقاسات تكون بالسنتيمتر بين 1 و300.");
     }
+
+    private static Customer WithoutMeasurements(Customer c) => new()
+    { Id=c.Id, FullName=c.FullName, Phone=c.Phone, Address=c.Address, Notes=c.Notes, CreatedAt=c.CreatedAt, IsSample=c.IsSample };
 }

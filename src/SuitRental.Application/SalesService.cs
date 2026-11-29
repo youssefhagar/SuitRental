@@ -21,13 +21,15 @@ public sealed class SalesService
 
     public SalesService(IDataStore store, IClock clock) { _store = store; _clock = clock; }
 
-    public Task<List<Sale>> ListAsync() => _store.ReadAsync(s => s.All<Sale>().OrderByDescending(x => x.SoldAt).ThenByDescending(x => x.Id).ToList());
+    public Task<List<Sale>> ListAsync() { Authorization.Demand("ViewSalesHistory"); return _store.ReadAsync(s => s.All<Sale>().OrderByDescending(x => x.SoldAt).ThenByDescending(x => x.Id).ToList()); }
 
-    public Task<List<Product>> SellableAsync() => _store.ReadAsync(s =>
-        s.All<Product>().Where(p => !p.IsArchived && p.Quantity > 0 && p.SalePrice > 0).OrderBy(p => p.Name).ThenBy(p => p.Code).ToList());
+    public Task<List<Product>> SellableAsync() { Authorization.Demand("CreateSalesInvoice"); return _store.ReadAsync(s =>
+        s.All<Product>().Where(p => !p.IsArchived && p.Quantity > 0 && p.SalePrice > 0).OrderBy(p => p.Name).ThenBy(p => p.Code).ToList()); }
 
     public async Task<int> CreateAsync(SaleDraft d)
     {
+        Authorization.Demand("CreateSalesInvoice");
+        if (d.Discount > 0) Authorization.Demand("ApplyDiscount");
         var sale = await _store.WriteAsync(s =>
         {
             if (d.Lines.Count == 0) throw new RuleException("أضف منتجًا واحدًا على الأقل.");
@@ -69,7 +71,7 @@ public sealed class SalesService
     }
 
     /// <summary>Cancels a sale, returns the money and puts the stock back.</summary>
-    public Task VoidAsync(int saleId) => _store.WriteAsync(s =>
+    public Task VoidAsync(int saleId) { Authorization.Demand("VoidSale"); return _store.WriteAsync(s =>
     {
         var x = s.Require<Sale>(saleId, "الفاتورة غير موجودة.");
         if (x.IsVoided) throw new RuleException("الفاتورة ملغاة بالفعل.");
@@ -79,5 +81,5 @@ public sealed class SalesService
             if (item.Product is { } p) p.Quantity += item.Quantity;
         s.Log(_clock, ActivityKind.Sale, $"إلغاء الفاتورة {x.Number} بقيمة {Ar.Money(x.Total)}", x.IsSample);
         return true;
-    });
+    }); }
 }

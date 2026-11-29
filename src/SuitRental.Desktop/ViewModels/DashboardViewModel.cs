@@ -20,15 +20,15 @@ public sealed class DashboardViewModel : PageViewModel
     public DashboardViewModel(Ui ui, DashboardService service, BookingWorkflow workflow, INavigator navigator) : base(ui)
     {
         _service = service; _workflow = workflow;
-        NewBookingCommand = Action(() => _workflow.NewAsync());
+        NewBookingCommand = Action(() => _workflow.NewAsync(), () => Authorization.Allows("CreateBooking"));
         OpenCommand = Action<BookingRow>(r => _workflow.DetailsAsync(r.Id));
-        NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id));
+        NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id), r => r.CanRunNextAction);
         OpenSuitCommand = Commands.For<SuitTile>(t => navigator.GoTo(Section.Inventory, t.Id));
         OpenCustomerCommand = Commands.For<DebtorRow>(d => navigator.GoTo(Section.Customers, d.CustomerId));
-        AddCustomerCommand = new RelayCommand(() => navigator.GoTo(Section.Customers, 0));
-        AddProductCommand = new RelayCommand(() => navigator.GoTo(Section.Inventory, 0));
-        NewSaleCommand = new RelayCommand(() => navigator.GoTo(Section.Sales, 0));
-        ReportsCommand = new RelayCommand(() => navigator.GoTo(Section.Reports));
+        AddCustomerCommand = new RelayCommand(() => navigator.GoTo(Section.Customers, 0), () => Authorization.Allows("AddCustomer"));
+        AddProductCommand = new RelayCommand(() => navigator.GoTo(Section.Inventory, 0), () => Authorization.Allows("AddClothing"));
+        NewSaleCommand = new RelayCommand(() => navigator.GoTo(Section.Sales, 0), () => Authorization.Allows("CreateSalesInvoice"));
+        ReportsCommand = new RelayCommand(() => navigator.GoTo(Section.Reports), () => Authorization.Allows("ViewReports"));
     }
 
     public override string Title => "الرئيسية";

@@ -179,6 +179,22 @@ public class ShopSettings : Entity
     public int CleaningBufferDays { get; set; } = 1;
 }
 
+/// <summary>Local application account. Permission keys are stored as a JSON array for forward compatibility.</summary>
+public class Employee : Entity
+{
+    public string FullName { get; set; } = "";
+    public string Username { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public bool IsOwner { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string PermissionsJson { get; set; } = "[]";
+    public DateTime CreatedAt { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string StatusLabel => IsActive ? "نشط" : "موقوف";
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string RoleLabel => IsOwner ? "مالك" : "موظف";
+}
+
 public static class Money
 {
     public static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);

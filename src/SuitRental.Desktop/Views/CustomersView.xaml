@@ -7,7 +7,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Style="{StaticResource Panel}" Padding="12">
             <DockPanel>
-                <Button Style="{StaticResource NavyButton}" Command="{Binding NewCommand}" DockPanel.Dock="Top" Margin="0,0,0,8"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.UserPlus}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="عميل جديد"/></StackPanel></Button>
+                <Button Style="{StaticResource NavyButton}" Command="{Binding NewCommand}" IsEnabled="{Binding CanAdd}" DockPanel.Dock="Top" Margin="0,0,0,8"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.UserPlus}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="عميل جديد"/></StackPanel></Button>
                 <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Top" c:Ux.Hint="ابحث بالاسم أو الهاتف" Margin="0,0,0,8"/>
                 <Grid>
                     <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
@@ -15,7 +15,7 @@
                             <DataTemplate>
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Outstanding}" Foreground="{StaticResource Danger}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding Outstanding}" Visibility="{Binding CanViewFinancials,Converter={StaticResource Show}}" Foreground="{StaticResource Danger}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Right"/>
                                         <TextBlock Text="{Binding Count}" Style="{StaticResource Muted}" HorizontalAlignment="Right"/>
                                     </StackPanel>
                                     <StackPanel>
@@ -42,8 +42,8 @@
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Top">
                                     <Button Style="{StaticResource Primary}" Command="{Binding BookCommand}" ><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.CalendarDays}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حجز لهذا العميل"/></StackPanel></Button>
-                                    <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding EditCommand}" Margin="8,0,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Pencil}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تعديل البيانات والمقاسات"/></StackPanel></Button>
-                                    <Button Style="{StaticResource DangerOutline}" Command="{Binding DeleteCommand}" Margin="8,0,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Trash2}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حذف"/></StackPanel></Button>
+                                    <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding EditCommand}" IsEnabled="{Binding CanEditCustomer}" Margin="8,0,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Pencil}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تعديل البيانات والمقاسات"/></StackPanel></Button>
+                                    <Button Style="{StaticResource DangerOutline}" Command="{Binding DeleteCommand}" IsEnabled="{Binding CanDeleteCustomer}" Margin="8,0,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Trash2}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حذف"/></StackPanel></Button>
                                 </StackPanel>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" FontSize="21" FontWeight="Bold" TextWrapping="Wrap"/>
@@ -53,7 +53,7 @@
                             </DockPanel>
                             <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding HasNotes, Converter={StaticResource Show}}"/>
                             <Border Height="1" Background="{StaticResource Line}" Margin="0,12"/>
-                            <UniformGrid Rows="1">
+                            <UniformGrid Rows="1" Visibility="{Binding CanViewFinancialInformation,Converter={StaticResource Show}}">
                                 <StackPanel><TextBlock Text="عدد الحجوزات" Style="{StaticResource Muted}"/><TextBlock Text="{Binding BookingCount}" Style="{StaticResource BigValue}"/></StackPanel>
                                 <StackPanel><TextBlock Text="إجمالي المحصل" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Collected}" Style="{StaticResource BigValue}"/></StackPanel>
                                 <StackPanel><TextBlock Text="المتبقي عليه" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Outstanding}" Style="{StaticResource BigValue}"/></StackPanel>
@@ -61,7 +61,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
+                    <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding CanViewMeasurements,Converter={StaticResource Show}}">
                         <StackPanel>
                             <TextBlock Text="المقاسات المحفوظة" Style="{StaticResource H2}" Margin="0"/>
                             <TextBlock Text="{Binding MeasureCaption}" Style="{StaticResource Muted}" Margin="0,0,0,10"/>

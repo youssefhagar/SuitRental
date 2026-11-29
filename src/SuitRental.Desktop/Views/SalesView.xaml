@@ -5,7 +5,7 @@
 
     <DockPanel Margin="20">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <Button Style="{StaticResource NavyButton}" Command="{Binding NewCommand}" DockPanel.Dock="Left"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Receipt}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="فاتورة جديدة"/></StackPanel></Button>
+            <Button Style="{StaticResource NavyButton}" Command="{Binding NewCommand}" IsEnabled="{Binding CanCreateSale}" DockPanel.Dock="Left"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Receipt}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="فاتورة جديدة"/></StackPanel></Button>
             <Grid HorizontalAlignment="Left"><Grid Width="320"><TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث برقم الفاتورة أو العميل أو المنتج"/></Grid></Grid>
         </DockPanel>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="2,8,0,0"/>

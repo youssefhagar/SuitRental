@@ -321,10 +321,11 @@ public sealed class BookingDetailsViewModel : DialogViewModel
     public IAsyncRelayCommand CancelBookingCommand { get; }
 
     private Booking B => Row.Booking;
-    public bool CanEdit => B.IsOpen;
-    public bool CanCancel => B.Status is BookingStatus.Reserved or BookingStatus.Preparing or BookingStatus.Ready;
-    public bool CanPay => B.Remaining > 0;
-    public bool CanRefund => B.Collected > 0;
+    public bool CanEdit => B.IsOpen && Authorization.Allows("EditBooking");
+    public bool CanCancel => B.Status is BookingStatus.Reserved or BookingStatus.Preparing or BookingStatus.Ready && Authorization.Allows("CancelBooking");
+    public bool CanPay => B.Remaining > 0 && Authorization.Allows("ManagePayments");
+    public bool CanRefund => B.Collected > 0 && Authorization.Allows("ManagePayments");
+    public bool CanNextStep => B.Status switch { BookingStatus.Reserved or BookingStatus.Preparing => Authorization.Allows("ManageDelivery"), BookingStatus.Ready => Authorization.Allows("ConfirmDelivery"), BookingStatus.Delivered => Authorization.Allows("ConfirmReturn"), _ => false };
     public bool NoPayments => B.Payments.Count == 0;
     public string Subtotal => Ar.Money(B.Subtotal);
     public string Discount => Ar.Money(B.Discount);
