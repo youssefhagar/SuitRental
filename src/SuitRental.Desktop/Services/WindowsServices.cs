@@ -28,6 +28,8 @@ public sealed class ToastService : INotifier
 
     public ToastService() => Current = this;
 
+    public void Clear() => Items.Clear();
+
     public void Show(ToastKind kind, string message)
     {
         var toast = kind switch
@@ -103,6 +105,7 @@ public sealed class UiSounds : IUiSounds
     private bool _newClickPending;
     private bool _enabled = true;
     private DateTime _last = DateTime.MinValue;
+    private static bool _clickHandlerRegistered;
 
     public UiSounds(IErrorLog log) => _log = log;
 
@@ -177,7 +180,10 @@ public sealed class UiSounds : IUiSounds
     }
 
     /// <summary>Gives a click sound to the buttons whose style asks for it.</summary>
-    public static void HookButtonClicks(IUiSounds sounds) =>
+    public static void HookButtonClicks(IUiSounds sounds)
+    {
+        if (_clickHandlerRegistered) return;
+        _clickHandlerRegistered = true;
         EventManager.RegisterClassHandler(typeof(ButtonBase), ButtonBase.ClickEvent, new RoutedEventHandler((sender, _) =>
         {
             if (sender is ButtonBase b)
@@ -186,6 +192,7 @@ public sealed class UiSounds : IUiSounds
                 else if (b is Button && sounds is UiSounds uiSounds) uiSounds.PlayNewClick();
             }
         }));
+    }
 }
 
 public sealed class FileErrorLog : IErrorLog

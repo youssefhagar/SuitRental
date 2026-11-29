@@ -26,17 +26,19 @@ public sealed class NavItem : ObservableObject
     public bool IsActive { get => _isActive; set => SetProperty(ref _isActive, value); }
 }
 
-public sealed class ShellViewModel : ObservableObject
+public sealed class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly BookingWorkflow _workflow;
     private readonly Ui _ui;
+    private readonly INavigator _navigator;
+    private readonly Action<Section, int?> _navigationHandler;
     private PageViewModel _current;
 
     public ShellViewModel(Ui ui, ShellInfo info, INavigator navigator, BookingWorkflow workflow,
         DashboardViewModel home, BookingsViewModel bookings, CustomersViewModel customers, InventoryViewModel inventory,
         PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, AnalyticsViewModel analytics, SettingsViewModel settings, EmployeesViewModel employees)
     {
-        _ui = ui; _workflow = workflow; Info = info;
+        _ui = ui; _workflow = workflow; Info = info; _navigator = navigator;
         Items = new ObservableCollection<NavItem>
         {
             new(Section.Home, "الرئيسية", "Icon.House", home),
@@ -58,7 +60,17 @@ public sealed class ShellViewModel : ObservableObject
             await _ui.RunAsync(() => _workflow.NewAsync());
             await Current.LoadAsync();
         }, () => Authorization.Allows("CreateBooking"));
-        navigator.Requested += (section, id) => _ = OpenAsync(Items.First(i => i.Section == section), id);
+        LogoutCommand = new AsyncRelayCommand(async () =>
+        {
+            var confirmed = await _ui.Dialogs.ShowAsync(new LogoutConfirmationViewModel(_ui));
+            if (confirmed && LogoutRequested is not null) await LogoutRequested.Invoke();
+        });
+        _navigationHandler = (section, id) =>
+        {
+            var item = Items.FirstOrDefault(i => i.Section == section);
+            if (item is not null) _ = OpenAsync(item, id);
+        };
+        navigator.Requested += _navigationHandler;
     }
 
     public ShellInfo Info { get; }
@@ -66,6 +78,9 @@ public sealed class ShellViewModel : ObservableObject
     public PageViewModel Current { get => _current; private set => SetProperty(ref _current, value); }
     public IAsyncRelayCommand<object> NavigateCommand { get; }
     public IAsyncRelayCommand NewBookingCommand { get; }
+    public IAsyncRelayCommand LogoutCommand { get; }
+    public Func<Task>? LogoutRequested { get; set; }
+    public void Dispose() => _navigator.Requested -= _navigationHandler;
 
     public Task StartAsync() => OpenAsync(Items[0], null);
 

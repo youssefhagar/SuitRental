@@ -21,7 +21,14 @@
                         <TextBlock Text="تأجير وبيع البدل الرجالية" Foreground="{StaticResource OnNavyMuted}" FontSize="11"/>
                     </StackPanel>
                 </DockPanel>
-                <ItemsControl ItemsSource="{Binding Items}" IsTabStop="False">
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource SidebarLogout}"
+                        Command="{Binding LogoutCommand}" AutomationProperties.Name="تسجيل خروج">
+                    <StackPanel Orientation="Horizontal">
+                        <c:Icon Data="{StaticResource Icon.LogOut}" Width="17" Height="17" Margin="0,0,12,0"/>
+                        <TextBlock Text="تسجيل خروج" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <ItemsControl ItemsSource="{Binding Items}" IsTabStop="False" ScrollViewer.VerticalScrollBarVisibility="Auto">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Style="{StaticResource NavButton}" AutomationProperties.Name="{Binding Title}"

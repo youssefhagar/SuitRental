@@ -240,6 +240,18 @@ public sealed class ConfirmViewModel : DialogViewModel
     public override double Width => 440;
 }
 
+/// <summary>Confirmation shown before ending the current authenticated session.</summary>
+public sealed class LogoutConfirmationViewModel(Ui ui) : DialogViewModel(ui)
+{
+    public override string Title => "تسجيل خروج";
+    public override string Subtitle => "تأكيد تسجيل الخروج";
+    public override string ConfirmText => "تسجيل الخروج";
+    public override string CancelText => "إلغاء";
+    public override bool IsDestructive => true;
+    public override double Width => 440;
+    public string Message => "هل أنت متأكد أنك تريد تسجيل الخروج؟";
+}
+
 // ---- Small display types shared by screens ----
 
 public sealed record Option<T>(T Value, string Label)

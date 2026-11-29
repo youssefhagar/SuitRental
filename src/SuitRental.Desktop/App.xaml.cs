@@ -56,19 +56,20 @@ public partial class App : System.Windows.Application
             services.AddSingleton<Ui>();
             services.AddSingleton<ShellInfo>();
             services.AddSingleton<BookingWorkflow>();
-            services.AddSingleton<DashboardViewModel>();
-            services.AddSingleton<BookingsViewModel>();
-            services.AddSingleton<CustomersViewModel>();
-            services.AddSingleton<InventoryViewModel>();
-            services.AddSingleton<PreparationViewModel>();
-            services.AddSingleton<SalesViewModel>();
-            services.AddSingleton<ReportsViewModel>();
+            // Page and shell state belongs to one authenticated session. Resolve a fresh set after logout.
+            services.AddTransient<DashboardViewModel>();
+            services.AddTransient<BookingsViewModel>();
+            services.AddTransient<CustomersViewModel>();
+            services.AddTransient<InventoryViewModel>();
+            services.AddTransient<PreparationViewModel>();
+            services.AddTransient<SalesViewModel>();
+            services.AddTransient<ReportsViewModel>();
             services.AddSingleton<AnalyticsService>();
-            services.AddSingleton<AnalyticsViewModel>();
-            services.AddSingleton<SettingsViewModel>();
-            services.AddSingleton<EmployeesViewModel>();
-            services.AddSingleton<ShellViewModel>();
-            services.AddSingleton<MainWindow>();
+            services.AddTransient<AnalyticsViewModel>();
+            services.AddTransient<SettingsViewModel>();
+            services.AddTransient<EmployeesViewModel>();
+            services.AddTransient<ShellViewModel>();
+            services.AddTransient<MainWindow>();
 
             _host = builder.Build();
             await _host.StartAsync();
@@ -103,6 +104,7 @@ public partial class App : System.Windows.Application
 
             var shell = provider.GetRequiredService<ShellViewModel>();
             window = provider.GetRequiredService<MainWindow>();
+            shell.LogoutRequested = () => ReturnToLoginAsync(window, shell);
             window.DataContext = shell;
             // Keep the login window open and shutdown explicit until the replacement is live.
             MainWindow = window;
@@ -125,6 +127,40 @@ public partial class App : System.Windows.Application
             Authorization.SignOut();
             throw new InvalidOperationException("تم التحقق من الحساب، لكن تعذر فتح النافذة الرئيسية. يمكنك المحاولة مرة أخرى.", ex);
         }
+    }
+
+    private Task ReturnToLoginAsync(MainWindow currentWindow, ShellViewModel shell)
+    {
+        var provider = _host?.Services ?? throw new InvalidOperationException("خدمات التطبيق غير جاهزة.");
+        var employeeService = provider.GetRequiredService<EmployeeService>();
+
+        // Remove the principal and the session's cached page state before another login can begin.
+        Authorization.SignOut();
+        shell.Dispose();
+        provider.GetRequiredService<ToastService>().Clear();
+        currentWindow.DataContext = null;
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        var login = new LoginWindow(employeeService, setup: false);
+        login.AuthenticationSucceeded += employee => StartMainWindowAsync(login);
+        MainWindow = login;
+        currentWindow.Hide();
+
+        bool? result;
+        try
+        {
+            result = login.ShowDialog();
+        }
+        catch
+        {
+            currentWindow.Close();
+            Shutdown();
+            throw;
+        }
+
+        currentWindow.Close();
+        if (result != true && ReferenceEquals(MainWindow, login)) Shutdown();
+        return Task.CompletedTask;
     }
 
     protected override async void OnExit(ExitEventArgs e)
