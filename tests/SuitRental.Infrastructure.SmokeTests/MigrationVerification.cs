@@ -16,6 +16,7 @@ internal static class MigrationVerification
         await Scenario("V2 to V3 and data preservation", () => UpgradeAsync(2));
         await Scenario("repeat initialization", () => RepeatAsync());
         await Scenario("failed migration rolls back and retries", () => RollbackRetryAsync());
+        await Scenario("backup validates, preserves data, and restore retains safety copy", () => BackupRestoreAsync());
         Console.WriteLine($"Migration verification: {passed} passed, 0 failed");
         return passed;
     }
@@ -78,6 +79,26 @@ internal static class MigrationVerification
             await Exec(db,"CREATE TABLE BookingItem (Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, BookingId INTEGER NOT NULL, ProductId INTEGER NOT NULL, Price TEXT NOT NULL, Notes TEXT NOT NULL, FOREIGN KEY(BookingId) REFERENCES Booking(Id) ON DELETE CASCADE, FOREIGN KEY(ProductId) REFERENCES Product(Id) ON DELETE RESTRICT);");
         }
         await using var retry=await Start(root); await using var final=await retry.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync(); await CheckIntegrity(final);
+    }
+
+    private static async Task BackupRestoreAsync()
+    {
+        var root=TempRoot(); await using var provider=await Start(root);
+        var backups=provider.GetRequiredService<DatabaseBackupService>();
+        var backup=await backups.CreateBackupAsync();
+        await using(var db=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+        {
+            await Exec(db,"INSERT INTO Customer (FullName,Phone,Address,Notes,CreatedAt,IsSample) VALUES ('Backup Customer','01111111111','A','','2025-01-01',0);");
+        }
+        await backups.ValidateAsync(backup);
+        await backups.RestoreAsync(backup);
+        await using var restored=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        if(await Scalar(restored,"SELECT count(*) FROM Customer WHERE FullName='Backup Customer'")!="0") throw new Exception("restore did not restore prior content");
+        if(Directory.GetFiles(Path.Combine(root,"Backups"),"SuitRental_*.db").Length<2) throw new Exception("restore safety backup missing");
+        await CheckIntegrity(restored);
+        var invalid=Path.Combine(root,"invalid.db"); await File.WriteAllTextAsync(invalid,"not sqlite");
+        var rejected=false; try { await backups.RestoreAsync(invalid); } catch { rejected=true; }
+        if(!rejected) throw new Exception("invalid backup accepted");
     }
 }
 

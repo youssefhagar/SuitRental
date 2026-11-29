@@ -10,19 +10,18 @@ public sealed class DatabaseInitializer
 
     private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly AppPaths _paths;
+    private readonly DatabaseBackupService _backups;
 
-    public DatabaseInitializer(IDbContextFactory<AppDbContext> factory, AppPaths paths)
+    public DatabaseInitializer(IDbContextFactory<AppDbContext> factory, AppPaths paths, DatabaseBackupService backups)
     {
         _factory = factory;
         _paths = paths;
+        _backups = backups;
     }
 
     public async Task InitializeAsync()
     {
         await using var db = await _factory.CreateDbContextAsync();
-        var existed = File.Exists(_paths.Database) && new FileInfo(_paths.Database).Length > 0;
-        if (existed) BackupDaily();
-
         if (!await HasAnyTablesAsync(db))
         {
             await db.Database.EnsureCreatedAsync();
@@ -34,6 +33,7 @@ public sealed class DatabaseInitializer
         if (version == 0 && await HasLegacyTablesAsync(db))
         {
             // The first run stopped after creating the tables but before recording the version.
+            await _backups.CreateBackupAsync(applyRetention: false);
             await WriteVersionAsync(db, 1);
             await Upgrade(db, 1);
             return;
@@ -43,7 +43,10 @@ public sealed class DatabaseInitializer
         if (version > SchemaVersion)
             throw new InvalidOperationException("قاعدة البيانات أنشأها إصدار أحدث من البرنامج. حدّث البرنامج أولًا.");
         if (version < SchemaVersion)
+        {
+            await _backups.CreateBackupAsync(applyRetention: false);
             await Upgrade(db, version);
+        }
         // Repair databases produced by the earlier v2 build too: EnsureCreated can
         // have used Employee while the v1->v2 SQL created Employees.
         await EnsureEmployeeTableAsync(db);
@@ -112,16 +115,6 @@ public sealed class DatabaseInitializer
     }
 
     private static string _pathsFor(AppDbContext db) => db.Database.GetDbConnection().DataSource;
-
-    /// <summary>One copy per day, taken before the app opens the database; the last 14 are kept.</summary>
-    private void BackupDaily()
-    {
-        var target = Path.Combine(_paths.Backups, $"suitrental-{DateTime.Now:yyyy-MM-dd}.db");
-        if (File.Exists(target)) return;
-        File.Copy(_paths.Database, target);
-        foreach (var old in Directory.GetFiles(_paths.Backups, "suitrental-*.db").OrderByDescending(f => f).Skip(14))
-            File.Delete(old);
-    }
 
     private static async Task<int> ReadVersionAsync(AppDbContext db)
     {

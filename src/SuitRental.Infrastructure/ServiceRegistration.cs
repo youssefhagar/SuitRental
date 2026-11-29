@@ -12,6 +12,7 @@ public static class ServiceRegistration
         // Pooling is off so the database file is released as soon as the app closes it.
         services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite($"Data Source={paths.Database};Pooling=False"));
         services.AddSingleton<DatabaseInitializer>();
+        services.AddSingleton<DatabaseBackupService>();
         services.AddSingleton<IDataStore, EfDataStore>();
         services.AddSingleton<IImageStore, ImageStore>();
         services.AddSingleton<IClock, SystemClock>();
