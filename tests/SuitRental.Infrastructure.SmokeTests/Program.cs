@@ -27,6 +27,7 @@ void Check(bool ok, string what)
 
 try
 {
+    await MigrationVerification.RunAsync();
     if (upgradeExisting)
     {
         await using var upgraded = await Start();

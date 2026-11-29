@@ -1,0 +1,83 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SuitRental.Infrastructure;
+
+internal static class MigrationVerification
+{
+    public static async Task<int> RunAsync()
+    {
+        var passed = 0;
+        async Task Scenario(string name, Func<Task> run)
+        {
+            await run(); Console.WriteLine($"  PASS migration: {name}"); passed++;
+        }
+        await Scenario("fresh database and integrity", () => FreshAsync());
+        await Scenario("V1 to V2 to V3 and data preservation", () => UpgradeAsync(1));
+        await Scenario("V2 to V3 and data preservation", () => UpgradeAsync(2));
+        await Scenario("repeat initialization", () => RepeatAsync());
+        await Scenario("failed migration rolls back and retries", () => RollbackRetryAsync());
+        Console.WriteLine($"Migration verification: {passed} passed, 0 failed");
+        return passed;
+    }
+
+    private static string TempRoot() => Path.Combine(Path.GetTempPath(), "SuitRentalMigration-" + Guid.NewGuid().ToString("N"));
+    private static async Task<ServiceProvider> Start(string root)
+    {
+        var p = new ServiceCollection().AddSuitRentalCore(new AppPaths(root)).BuildServiceProvider();
+        await p.GetRequiredService<DatabaseInitializer>().InitializeAsync(); return p;
+    }
+    private static async Task Exec(AppDbContext db, string sql)
+    { await db.Database.OpenConnectionAsync(); await using var c = db.Database.GetDbConnection().CreateCommand(); c.CommandText=sql; await c.ExecuteNonQueryAsync(); }
+    private static async Task<string> Scalar(AppDbContext db, string sql)
+    { await db.Database.OpenConnectionAsync(); await using var c=db.Database.GetDbConnection().CreateCommand(); c.CommandText=sql; return Convert.ToString(await c.ExecuteScalarAsync()) ?? ""; }
+    private static async Task CheckIntegrity(AppDbContext db)
+    {
+        if (await Scalar(db,"PRAGMA integrity_check") != "ok") throw new Exception("integrity_check failed");
+        if (await Scalar(db,"SELECT count(*) FROM pragma_foreign_key_check") != "0") throw new Exception("foreign_key_check failed");
+        if (await Scalar(db,"PRAGMA user_version") != "3") throw new Exception("schema version is not 3");
+        foreach(var table in new[]{"Product","Customer","Booking","BookingItem","Payment","Employees","ReadyMadeOutfit","ReadyMadeOutfitComponent"})
+            if(await Scalar(db,$"SELECT count(*) FROM sqlite_master WHERE type='table' AND name='{table}'") != "1") throw new Exception($"missing {table}");
+        foreach(var col in new[]{"OutfitIdSnapshot","OutfitNameSnapshot","PricingSnapshot"})
+            if(await Scalar(db,$"SELECT count(*) FROM pragma_table_info('BookingItem') WHERE name='{col}'") != "1") throw new Exception($"missing {col}");
+    }
+    private static async Task FreshAsync()
+    {
+        var root=TempRoot(); await using var p=await Start(root); await using var db=await p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync(); await CheckIntegrity(db);
+    }
+    private static async Task PrepareHistorical(string root,int version)
+    {
+        await using var p=await Start(root); await using var db=await p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        if(version==1) await Exec(db,"ALTER TABLE Employees RENAME TO Employee;");
+        await Exec(db,"ALTER TABLE BookingItem DROP COLUMN OutfitIdSnapshot; ALTER TABLE BookingItem DROP COLUMN OutfitNameSnapshot; ALTER TABLE BookingItem DROP COLUMN PricingSnapshot; DROP TABLE ReadyMadeOutfitComponent; DROP TABLE ReadyMadeOutfit;");
+        await Exec(db,$"PRAGMA user_version={version};");
+        await Exec(db,"INSERT INTO Product (Kind,Code,Name,Category,Model,Size,Color,RentalPrice,SalePrice,PurchaseCost,Quantity,Condition,Care,Notes,ImageFile,IsArchived,IsSample,CreatedAt) VALUES (0,'MIG-1','Migration Suit','Classic','','M','','123.45','0','0',1,1,0,'',NULL,0,0,'2025-01-01'); INSERT INTO Customer (FullName,Phone,Address,Notes,CreatedAt,IsSample) VALUES ('Migration Customer','01012345678','A','','2025-01-01',0); INSERT INTO Booking (CustomerId,CreatedAt,PickupDate,ReturnDate,Status,Discount,ExtraCharges,ExtraChargesNote,Notes,CancelReason,IsSample) VALUES (1,'2025-01-01','2025-02-01','2025-02-02',0,'0','0','','','','0'); INSERT INTO BookingItem (BookingId,ProductId,Price,Notes) VALUES (1,1,'123.45','snapshot'); INSERT INTO Payment (BookingId,PaidAt,Kind,Method,Amount,Note) VALUES (1,'2025-01-01',0,0,'12.34','deposit');");
+    }
+    private static async Task UpgradeAsync(int version)
+    {
+        var root=TempRoot(); await PrepareHistorical(root,version); await using var p=await Start(root); await using var db=await p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        if(await Scalar(db,"SELECT count(*) FROM Customer WHERE FullName='Migration Customer'")!="1" || await Scalar(db,"SELECT Price FROM BookingItem WHERE Id=1")!="123.45" || await Scalar(db,"SELECT Amount FROM Payment WHERE Id=1")!="12.34") throw new Exception("data changed");
+        await CheckIntegrity(db);
+    }
+    private static async Task RepeatAsync()
+    {
+        var root=TempRoot(); await using(var p=await Start(root)){} await using(var p=await Start(root)){} await using var p3=await Start(root); await using var db=await p3.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync(); await CheckIntegrity(db);
+    }
+    private static async Task RollbackRetryAsync()
+    {
+        var root=TempRoot(); await using(var p=await Start(root)){} using(var dbp=new ServiceCollection().AddSuitRentalCore(new AppPaths(root)).BuildServiceProvider())
+        {
+            await using var db=await dbp.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            await Exec(db,"ALTER TABLE BookingItem DROP COLUMN OutfitIdSnapshot; ALTER TABLE BookingItem DROP COLUMN OutfitNameSnapshot; ALTER TABLE BookingItem DROP COLUMN PricingSnapshot; DROP TABLE ReadyMadeOutfitComponent; DROP TABLE ReadyMadeOutfit; DROP TABLE BookingItem; PRAGMA user_version=2;");
+        }
+        var failed=false; try { await using var p=await Start(root); } catch { failed=true; }
+        if(!failed) throw new Exception("expected forced failure");
+        using(var p=new ServiceCollection().AddSuitRentalCore(new AppPaths(root)).BuildServiceProvider())
+        {
+            await using var db=await p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            if(await Scalar(db,"PRAGMA user_version")!="2" || await Scalar(db,"SELECT count(*) FROM sqlite_master WHERE name='ReadyMadeOutfit'")!="0") throw new Exception("transaction did not rollback");
+            await Exec(db,"CREATE TABLE BookingItem (Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, BookingId INTEGER NOT NULL, ProductId INTEGER NOT NULL, Price TEXT NOT NULL, Notes TEXT NOT NULL, FOREIGN KEY(BookingId) REFERENCES Booking(Id) ON DELETE CASCADE, FOREIGN KEY(ProductId) REFERENCES Product(Id) ON DELETE RESTRICT);");
+        }
+        await using var retry=await Start(root); await using var final=await retry.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync(); await CheckIntegrity(final);
+    }
+}
+

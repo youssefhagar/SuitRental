@@ -23,14 +23,14 @@ public sealed class DatabaseInitializer
         var existed = File.Exists(_paths.Database) && new FileInfo(_paths.Database).Length > 0;
         if (existed) BackupDaily();
 
-        var created = await db.Database.EnsureCreatedAsync();
-        var version = await ReadVersionAsync(db);
-        if (created)
+        if (!await HasAnyTablesAsync(db))
         {
+            await db.Database.EnsureCreatedAsync();
             await EnsureEmployeeTableAsync(db);
             await WriteVersionAsync(db, SchemaVersion);
             return;
         }
+        var version = await ReadVersionAsync(db);
         if (version == 0 && await HasLegacyTablesAsync(db))
         {
             // The first run stopped after creating the tables but before recording the version.
@@ -51,21 +51,34 @@ public sealed class DatabaseInitializer
 
     private static async Task Upgrade(AppDbContext db, int from)
     {
-        if (from < 2)
-        {
-            await EnsureEmployeeTableAsync(db);
-            await WriteVersionAsync(db, 2);
-        }
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (from < 2) await EnsureEmployeeTableAsync(db);
         if (from < 3)
         {
-            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS ReadyMadeOutfits (Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, Description TEXT NOT NULL, ImageFile TEXT NULL, PricingMode INTEGER NOT NULL, FixedPrice TEXT NULL, IsActive INTEGER NOT NULL);");
-            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS ReadyMadeOutfitComponent (Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, OutfitId INTEGER NOT NULL REFERENCES ReadyMadeOutfits(Id) ON DELETE CASCADE, ProductId INTEGER NOT NULL REFERENCES Products(Id) ON DELETE RESTRICT, IsRequired INTEGER NOT NULL, DisplayOrder INTEGER NOT NULL);");
-            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_ReadyMadeOutfitComponent_OutfitId_ProductId ON ReadyMadeOutfitComponent(OutfitId, ProductId);");
-            await db.Database.ExecuteSqlRawAsync("ALTER TABLE BookingItems ADD COLUMN OutfitIdSnapshot INTEGER NULL;");
-            await db.Database.ExecuteSqlRawAsync("ALTER TABLE BookingItems ADD COLUMN OutfitNameSnapshot TEXT NOT NULL DEFAULT '';");
-            await db.Database.ExecuteSqlRawAsync("ALTER TABLE BookingItems ADD COLUMN PricingSnapshot TEXT NOT NULL DEFAULT '';");
-            await WriteVersionAsync(db, 3);
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS ReadyMadeOutfit (Id INTEGER NOT NULL CONSTRAINT PK_ReadyMadeOutfit PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, Description TEXT NOT NULL, ImageFile TEXT NULL, PricingMode INTEGER NOT NULL, FixedPrice TEXT NULL, IsActive INTEGER NOT NULL);");
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS ReadyMadeOutfitComponent (Id INTEGER NOT NULL CONSTRAINT PK_ReadyMadeOutfitComponent PRIMARY KEY AUTOINCREMENT, OutfitId INTEGER NOT NULL, ProductId INTEGER NOT NULL, IsRequired INTEGER NOT NULL, DisplayOrder INTEGER NOT NULL, CONSTRAINT FK_ReadyMadeOutfitComponent_ReadyMadeOutfit_OutfitId FOREIGN KEY (OutfitId) REFERENCES ReadyMadeOutfit (Id) ON DELETE CASCADE, CONSTRAINT FK_ReadyMadeOutfitComponent_Product_ProductId FOREIGN KEY (ProductId) REFERENCES Product (Id) ON DELETE RESTRICT);");
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_ReadyMadeOutfitComponent_OutfitId_ProductId ON ReadyMadeOutfitComponent (OutfitId, ProductId);");
+            await AddColumnIfMissing(db, "BookingItem", "OutfitIdSnapshot", "INTEGER NULL");
+            await AddColumnIfMissing(db, "BookingItem", "OutfitNameSnapshot", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissing(db, "BookingItem", "PricingSnapshot", "TEXT NOT NULL DEFAULT ''");
         }
+        await WriteVersionAsync(db, SchemaVersion);
+        await tx.CommitAsync();
+    }
+
+    private static async Task AddColumnIfMissing(AppDbContext db, string table, string column, string declaration)
+    {
+        await db.Database.OpenConnectionAsync();
+        using var cmd = db.Database.GetDbConnection().CreateCommand();
+        cmd.CommandText = $"PRAGMA table_info(\"{table}\");";
+        using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync()) if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return;
+        await reader.DisposeAsync();
+        if (table != "BookingItem" || column is not ("OutfitIdSnapshot" or "OutfitNameSnapshot" or "PricingSnapshot"))
+            throw new InvalidOperationException("Unexpected migration column.");
+        await using var alter = db.Database.GetDbConnection().CreateCommand();
+        alter.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {declaration};";
+        await alter.ExecuteNonQueryAsync();
     }
 
     /// <summary>Idempotently establishes the canonical EF table name without discarding legacy employee rows.</summary>
@@ -129,6 +142,14 @@ public sealed class DatabaseInitializer
         return db.Model.GetEntityTypes().All(t => t.GetTableName() is { } name && existing.Contains(name));
     }
 
+    private static async Task<bool> HasAnyTablesAsync(AppDbContext db)
+    {
+        await db.Database.OpenConnectionAsync();
+        using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%');";
+        return Convert.ToInt32(await command.ExecuteScalarAsync()) != 0;
+    }
+
     private static async Task<bool> HasLegacyTablesAsync(AppDbContext db)
     {
         await db.Database.OpenConnectionAsync();
@@ -147,3 +168,5 @@ public sealed class DatabaseInitializer
         await db.Database.ExecuteSqlRawAsync(sql);
     }
 }
+
+
