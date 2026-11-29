@@ -118,6 +118,30 @@ public class BookingItem : Entity
     public Product? Product { get; set; }
     public decimal Price { get; set; }
     public string Notes { get; set; } = "";
+    public int? OutfitIdSnapshot { get; set; }
+    public string OutfitNameSnapshot { get; set; } = "";
+    public string PricingSnapshot { get; set; } = "";
+}
+
+public enum OutfitPricingMode { Fixed, SumOfComponents }
+
+public class ReadyMadeOutfit : Entity
+{
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string? ImageFile { get; set; }
+    public OutfitPricingMode PricingMode { get; set; }
+    public decimal? FixedPrice { get; set; }
+    public bool IsActive { get; set; } = true;
+    public List<ReadyMadeOutfitComponent> Components { get; set; } = new();
+}
+
+public class ReadyMadeOutfitComponent : Entity
+{
+    public int OutfitId { get; set; }
+    public int ProductId { get; set; }
+    public bool IsRequired { get; set; } = true;
+    public int DisplayOrder { get; set; }
 }
 
 public class Payment : Entity

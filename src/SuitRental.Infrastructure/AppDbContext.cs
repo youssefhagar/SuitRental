@@ -44,8 +44,20 @@ public sealed class AppDbContext : DbContext
         });
         b.Entity<BookingItem>(e =>
         {
+            e.Property(x => x.Price).HasPrecision(12, 2);
             e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             e.Navigation(x => x.Product).AutoInclude();
+        });
+        b.Entity<ReadyMadeOutfit>(e =>
+        {
+            e.Property(x => x.FixedPrice).HasPrecision(12, 2);
+            e.HasMany(x => x.Components).WithOne().HasForeignKey(x => x.OutfitId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Components).AutoInclude();
+        });
+        b.Entity<ReadyMadeOutfitComponent>(e =>
+        {
+            e.HasIndex(x => new { x.OutfitId, x.ProductId }).IsUnique();
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<Payment>().Ignore(x => x.SignedAmount);
 

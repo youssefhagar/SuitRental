@@ -6,7 +6,7 @@ namespace SuitRental.Infrastructure;
 public sealed class DatabaseInitializer
 {
     /// <summary>Raise this and add a step in <see cref="Upgrade"/> whenever the tables change.</summary>
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly AppPaths _paths;
@@ -55,6 +55,16 @@ public sealed class DatabaseInitializer
         {
             await EnsureEmployeeTableAsync(db);
             await WriteVersionAsync(db, 2);
+        }
+        if (from < 3)
+        {
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS ReadyMadeOutfits (Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, Description TEXT NOT NULL, ImageFile TEXT NULL, PricingMode INTEGER NOT NULL, FixedPrice TEXT NULL, IsActive INTEGER NOT NULL);");
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS ReadyMadeOutfitComponent (Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, OutfitId INTEGER NOT NULL REFERENCES ReadyMadeOutfits(Id) ON DELETE CASCADE, ProductId INTEGER NOT NULL REFERENCES Products(Id) ON DELETE RESTRICT, IsRequired INTEGER NOT NULL, DisplayOrder INTEGER NOT NULL);");
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_ReadyMadeOutfitComponent_OutfitId_ProductId ON ReadyMadeOutfitComponent(OutfitId, ProductId);");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE BookingItems ADD COLUMN OutfitIdSnapshot INTEGER NULL;");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE BookingItems ADD COLUMN OutfitNameSnapshot TEXT NOT NULL DEFAULT '';");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE BookingItems ADD COLUMN PricingSnapshot TEXT NOT NULL DEFAULT '';");
+            await WriteVersionAsync(db, 3);
         }
     }
 
