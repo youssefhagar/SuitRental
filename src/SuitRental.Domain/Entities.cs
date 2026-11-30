@@ -88,7 +88,19 @@ public class Booking : Entity
 
     public bool IsOpen => Status is not (BookingStatus.Returned or BookingStatus.Cancelled);
 
-    public decimal Subtotal => Items.Sum(i => i.Price);
+    public decimal Subtotal
+    {
+        get
+        {
+            // Outfit component and additional-product rows preserve item-level rental prices,
+            // while the outfit snapshot carries the authoritative customized bundle total.
+            var outfitIds = OutfitSnapshots.Where(x => x.OutfitIdSnapshot.HasValue)
+                .Select(x => x.OutfitIdSnapshot!.Value).ToHashSet();
+            return Money.Round(
+                Items.Where(i => i.OutfitIdSnapshot is not int outfitId || !outfitIds.Contains(outfitId)).Sum(i => i.Price) +
+                OutfitSnapshots.Sum(x => x.FinalPrice));
+        }
+    }
 
     public decimal Total => Money.Round(Math.Max(0, Subtotal - Discount + ExtraCharges));
 
@@ -156,6 +168,7 @@ public class BookingOutfitComponentSnapshot : Entity
 {
     public int BookingOutfitSnapshotId { get; set; }
     public int? BookingItemId { get; set; }
+    public BookingItem? BookingItem { get; set; }
     public int? ComponentIdSnapshot { get; set; }
     public int? OriginalProductIdSnapshot { get; set; }
     public string OriginalProductNameSnapshot { get; set; } = "";

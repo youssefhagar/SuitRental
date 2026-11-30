@@ -10,7 +10,10 @@ public sealed class BookingDraft
     public int CustomerId { get; set; }
     public DateOnly PickupDate { get; set; }
     public DateOnly ReturnDate { get; set; }
+    /// <summary>Legacy independent lines. When compositions are supplied, these remain outside outfits.</summary>
     public List<BookingLine> Lines { get; set; } = new();
+    /// <summary>Null preserves legacy callers that do not submit compositions; empty means no outfits.</summary>
+    public List<BookingComposition>? OutfitCompositions { get; set; }
     public decimal Discount { get; set; }
     public decimal ExtraCharges { get; set; }
     public string ExtraChargesNote { get; set; } = "";
@@ -27,6 +30,11 @@ public sealed class BookingService
     private const string Missing = "الحجز غير موجود.";
     private readonly IDataStore _store;
     private readonly IClock _clock;
+
+    private sealed record PreparedComposition(BookingComposition Composition, BookingOutfitSnapshot Snapshot, decimal FinalPrice);
+    private sealed record BookingSelection(
+        int ProductId, decimal Price, string Notes, BookingProductSnapshot? ProductSnapshot,
+        BookingComposition? Composition, int? ComponentId, bool IsAdditionalProduct);
 
     public BookingService(IDataStore store, IClock clock) { _store = store; _clock = clock; }
 
@@ -45,6 +53,10 @@ public sealed class BookingService
 
     private Booking Save(IDataSession s, BookingDraft d)
     {
+        if (d.Id is int existingId && d.OutfitCompositions is null &&
+            s.Require<Booking>(existingId, Missing).OutfitSnapshots.Count > 0)
+            throw new RuleException("ÙŠØ¬Ø¨ Ø¥Ø±Ø³Ø§Ù„ ØªÙƒÙˆÙŠÙ†Ø§Øª Ø§Ù„Ø£Ø·Ù‚Ù… Ø§Ù„Ù…Ø­ÙÙˆØ¸Ø© Ù…Ø¹ Ø§Ù„ØªØ¹Ø¯ÙŠÙ„ Ù„Ù„Ø­ÙØ§Ø¸ Ø¹Ù„Ù‰ Ø§Ù„Ø³Ø¬Ù„ Ø§Ù„ØªØ§Ø±ÙŠØ®ÙŠ.");
+        if (d.OutfitCompositions is not null) return SaveWithCompositions(s, d);
         var today = _clock.Today;
         var existing = d.Id is int id ? s.Require<Booking>(id, Missing) : null;
         if (existing is not null && existing.Status is BookingStatus.Returned or BookingStatus.Cancelled)
@@ -126,6 +138,9 @@ public sealed class BookingService
             if (item is null)
             {
                 item = new BookingItem { ProductId = product.Id, Product = product };
+                BookingSnapshotFactory.ApplyProductSnapshot(item,
+                    new(product.Id, product.Code, product.Name, product.RentalPrice, product.Category, product.Kind, product.Size, product.Color),
+                    isAdditionalProduct: false);
                 booking.Items.Add(item);
             }
             item.Price = Money.Round(line.Price);
@@ -145,6 +160,251 @@ public sealed class BookingService
             s.Log(_clock, ActivityKind.Booking, $"تعديل الحجز {booking.Number} ({customer.FullName})", booking.IsSample);
         }
         return booking;
+    }
+
+    private Booking SaveWithCompositions(IDataSession s, BookingDraft d)
+    {
+        var today = _clock.Today;
+        var existing = d.Id is int id ? s.Require<Booking>(id, Missing) : null;
+        if (existing is not null && existing.Status is BookingStatus.Returned or BookingStatus.Cancelled)
+            throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ¹Ø¯ÙŠÙ„ Ø­Ø¬Ø² Ù…Ù†ØªÙ‡Ù Ø£Ùˆ Ù…Ù„ØºÙ‰.");
+        var customer = s.Require<Customer>(d.CustomerId, "Ø§Ø®ØªØ± Ø§Ù„Ø¹Ù…ÙŠÙ„ Ø£ÙˆÙ„Ù‹Ø§.");
+        if (d.ReturnDate < d.PickupDate) throw new RuleException("ØªØ§Ø±ÙŠØ® Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹ ÙŠØ¬Ø¨ Ø£Ù† ÙŠÙƒÙˆÙ† ÙÙŠ ÙŠÙˆÙ… Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù… Ø£Ùˆ Ø¨Ø¹Ø¯Ù‡.");
+        if (d.PickupDate < today && (existing is null || existing.PickupDate != d.PickupDate))
+            throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø£Ù† ÙŠÙƒÙˆÙ† ØªØ§Ø±ÙŠØ® Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù… ÙÙŠ Ø§Ù„Ù…Ø§Ø¶ÙŠ.");
+        if (d.Lines.Any(l => l.Price < 0) || d.Discount < 0 || d.ExtraCharges < 0 || d.Deposit < 0)
+            throw new RuleException("Ø§Ù„Ù…Ø¨Ø§Ù„Øº Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø£Ù† ØªÙƒÙˆÙ† Ø³Ø§Ù„Ø¨Ø©.");
+
+        var compositions = d.OutfitCompositions ?? throw new InvalidOperationException("Composition-aware save requires an explicit outfit list.");
+        if (compositions.Select(c => c.OutfitId).Distinct().Count() != compositions.Count)
+            throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø¥Ø¶Ø§ÙØ© Ø§Ù„Ø·Ù‚Ù… Ù†ÙØ³Ù‡ Ø£ÙƒØ«Ø± Ù…Ù† Ù…Ø±Ø© Ø¥Ù„Ù‰ Ø§Ù„Ø­Ø¬Ø².");
+        var prepared = compositions.Select(c =>
+        {
+            var snapshot = BookingSnapshotFactory.CreateOutfitSnapshot(c);
+            return new PreparedComposition(c, snapshot, snapshot.FinalPrice);
+        }).ToList();
+        var selections = new List<BookingSelection>();
+        selections.AddRange(d.Lines.Select(l => new BookingSelection(l.ProductId, l.Price, l.Notes, null, null, null, false)));
+        foreach (var outfit in prepared)
+        {
+            var composition = outfit.Composition;
+            var replacements = composition.Replacements.ToDictionary(r => r.OriginalComponentId);
+            var removed = composition.RemovedOptionalComponentIds.ToHashSet();
+            foreach (var component in composition.OriginalComponents.Where(c => !removed.Contains(c.ComponentId)))
+            {
+                var product = replacements.TryGetValue(component.ComponentId, out var replacement)
+                    ? replacement.Product : component.OriginalProduct;
+                selections.Add(new BookingSelection(product.ProductId, product.RentalPrice, "", product,
+                    composition, component.ComponentId, false));
+            }
+            foreach (var addition in composition.AdditionalProducts)
+                selections.Add(new BookingSelection(addition.Product.ProductId, addition.Product.RentalPrice, "",
+                    addition.Product, composition, null, true));
+        }
+        if (selections.Count == 0) throw new RuleException("Ø£Ø¶Ù Ø¨Ø¯Ù„Ø© ÙˆØ§Ø­Ø¯Ø© Ø¹Ù„Ù‰ Ø§Ù„Ø£Ù‚Ù„ Ø¥Ù„Ù‰ Ø§Ù„Ø­Ø¬Ø².");
+        if (selections.Select(x => x.ProductId).Distinct().Count() != selections.Count)
+            throw new RuleException("ØªÙ…Øª Ø¥Ø¶Ø§ÙØ© Ù†ÙØ³ Ø§Ù„Ù‚Ø·Ø¹Ø© Ø£ÙƒØ«Ø± Ù…Ù† Ù…Ø±Ø©.");
+
+        if (existing is { OutfitSnapshots.Count: > 0 })
+        {
+            if (prepared.Count != existing.OutfitSnapshots.Count ||
+                prepared.Any(p => !MatchesSnapshot(p.Composition, p.Snapshot,
+                    existing.OutfitSnapshots.SingleOrDefault(x => x.OutfitIdSnapshot == p.Composition.OutfitId), existing.Items)))
+                throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØºÙŠÙŠØ± ØªÙƒÙˆÙŠÙ† Ø·Ù‚Ù… Ù…Ø­ÙÙˆØ¸ ÙÙŠ Ø§Ù„Ø­Ø¬Ø² Ø­ØªÙ‰ ÙŠØªÙ… Ø¯Ø¹Ù… Ø­ÙØ¸ Ù†Ø³Ø® ØªØ§Ø±ÙŠØ®ÙŠØ© Ù„Ù„ØªØ¹Ø¯ÙŠÙ„.");
+        }
+
+        if (existing?.Status == BookingStatus.Delivered &&
+            (existing.PickupDate != d.PickupDate ||
+             !existing.Items.Select(i => i.ProductId).OrderBy(x => x).SequenceEqual(selections.Select(x => x.ProductId).OrderBy(x => x))))
+            throw new RuleException("ØªÙ… ØªØ³Ù„ÙŠÙ… Ø§Ù„Ø¨Ø¯Ù„Ø› ÙŠÙ…ÙƒÙ† ÙÙ‚Ø· ØªØ¹Ø¯ÙŠÙ„ Ù…ÙˆØ¹Ø¯ Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹ ÙˆØ§Ù„Ø£Ø³Ø¹Ø§Ø± ÙˆØ§Ù„Ù…Ù„Ø§Ø­Ø¸Ø§Øª.");
+
+        var all = s.All<Booking>();
+        var buffer = s.Settings().CleaningBufferDays;
+        var products = new List<(Product Product, BookingSelection Selection)>();
+        foreach (var selection in selections)
+        {
+            var product = s.Require<Product>(selection.ProductId, "Ø¥Ø­Ø¯Ù‰ Ø§Ù„Ù‚Ø·Ø¹ Ø§Ù„Ù…Ø®ØªØ§Ø±Ø© ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯Ø©.");
+            if (selection.ProductSnapshot is { } snapshot && snapshot.ProductId != product.Id)
+                throw new RuleException("Ù‡ÙˆÙŠØ© Ø§Ù„Ù‚Ø·Ø¹Ø© Ø§Ù„Ù…Ø­ÙÙˆØ¸Ø© Ù„Ø§ ØªØ·Ø§Ø¨Ù‚ Ø§Ù„Ù‚Ø·Ø¹Ø© Ø§Ù„Ù…Ø®ØªØ§Ø±Ø©.");
+            if (existing?.Status == BookingStatus.Delivered)
+            {
+                var clash = Availability.FindConflict(all, product.Id, d.PickupDate, d.ReturnDate, today, buffer, existing.Id);
+                if (clash is not null && d.ReturnDate > existing.ReturnDate)
+                    throw new RuleException($"Ù„Ø§ ÙŠÙ…ÙƒÙ† Ù…Ø¯ Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹: Â«{product.Name}Â» Ù…Ø­Ø¬ÙˆØ²Ø© ÙÙŠ {clash.Number} Ù…Ù† {Ar.Date(clash.PickupDate)}.");
+            }
+            else
+            {
+                var availability = Availability.Check(product, all, d.PickupDate, d.ReturnDate, today, buffer, existing?.Id);
+                if (!availability.IsAvailable)
+                    throw new RuleException($"Â«{product.Name}Â» ({product.Code}) â€” {availability.Message}");
+            }
+            products.Add((product, selection));
+        }
+
+        var subtotal = Money.Round(
+            selections.Where(x => x.Composition is null).Sum(x => Money.Round(x.Price)) +
+            prepared.Sum(x => x.FinalPrice));
+        if (d.Discount > subtotal + d.ExtraCharges) throw new RuleException("Ø§Ù„Ø®ØµÙ… Ø£ÙƒØ¨Ø± Ù…Ù† Ù‚ÙŠÙ…Ø© Ø§Ù„Ø­Ø¬Ø².");
+        var total = Money.Round(subtotal - d.Discount + d.ExtraCharges);
+        if (existing is not null && total < existing.Collected)
+            throw new RuleException($"Ø§Ù„Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ø¬Ø¯ÙŠØ¯ Ø£Ù‚Ù„ Ù…Ù† Ø§Ù„Ù…Ø¨Ù„Øº Ø§Ù„Ù…Ø­ØµÙ„ ({Ar.Money(existing.Collected)}). Ø³Ø¬Ù‘Ù„ Ø±Ø¯ Ø§Ù„Ù…Ø¨Ù„Øº Ø£ÙˆÙ„Ù‹Ø§.");
+        if (existing is null && d.Deposit > total) throw new RuleException("Ø§Ù„Ø¹Ø±Ø¨ÙˆÙ† Ø£ÙƒØ¨Ø± Ù…Ù† Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ø­Ø¬Ø².");
+
+        var booking = existing ?? new Booking { CreatedAt = _clock.Now, Status = BookingStatus.Reserved };
+        if (existing is { Status: BookingStatus.Preparing or BookingStatus.Ready } &&
+            !existing.Items.Select(i => i.ProductId).OrderBy(x => x).SequenceEqual(selections.Select(x => x.ProductId).OrderBy(x => x)))
+            booking.Status = BookingStatus.Reserved;
+        booking.CustomerId = customer.Id;
+        booking.Customer = customer;
+        booking.PickupDate = d.PickupDate;
+        booking.ReturnDate = d.ReturnDate;
+        booking.Discount = Money.Round(d.Discount);
+        booking.ExtraCharges = Money.Round(d.ExtraCharges);
+        booking.ExtraChargesNote = d.ExtraChargesNote.Trim();
+        booking.Notes = d.Notes.Trim();
+
+        foreach (var removed in booking.Items.Where(i => selections.All(x => x.ProductId != i.ProductId)).ToList())
+        {
+            booking.Items.Remove(removed);
+            s.Remove(removed);
+        }
+        var itemsByProduct = new Dictionary<int, BookingItem>();
+        foreach (var (product, selection) in products)
+        {
+            var item = booking.Items.FirstOrDefault(i => i.ProductId == product.Id);
+            var isNewItem = item is null;
+            if (item is null)
+            {
+                item = new BookingItem { ProductId = product.Id, Product = product };
+                booking.Items.Add(item);
+            }
+            item.Price = Money.Round(selection.Price);
+            if (isNewItem || selection.Composition is null || selection.Notes.Length > 0)
+                item.Notes = selection.Notes.Trim();
+            if (item.ProductNameSnapshot.Length == 0)
+            {
+                var productSnapshot = selection.ProductSnapshot ??
+                    new BookingProductSnapshot(product.Id, product.Code, product.Name, product.RentalPrice,
+                        product.Category, product.Kind, product.Size, product.Color);
+                BookingSnapshotFactory.ApplyProductSnapshot(item, productSnapshot, selection.IsAdditionalProduct);
+            }
+            if (selection.Composition is { } composition)
+            {
+                item.IsAdditionalProductSnapshot = selection.IsAdditionalProduct;
+                item.OutfitIdSnapshot = composition.OutfitId;
+                item.OutfitNameSnapshot = composition.OutfitName;
+                var outfit = prepared.Single(x => ReferenceEquals(x.Composition, composition));
+                item.PricingSnapshot = $"{composition.PricingMode}:{Money.Round(composition.OriginalConfiguredPrice)}:{outfit.FinalPrice}";
+            }
+            itemsByProduct[product.Id] = item;
+        }
+
+        if (existing is null || existing.OutfitSnapshots.Count == 0)
+        {
+            foreach (var outfit in prepared)
+            {
+                foreach (var component in outfit.Snapshot.Components.Where(x => x.Status != BookingComponentSnapshotStatus.Removed))
+                {
+                    var selection = selections.Single(x => ReferenceEquals(x.Composition, outfit.Composition) &&
+                        x.ComponentId == component.ComponentIdSnapshot);
+                    component.BookingItem = itemsByProduct[selection.ProductId];
+                }
+                booking.OutfitSnapshots.Add(outfit.Snapshot);
+            }
+        }
+
+        if (existing is null)
+        {
+            if (d.Deposit > 0)
+                booking.Payments.Add(new Payment { PaidAt = _clock.Now, Kind = PaymentKind.Deposit, Method = d.DepositMethod, Amount = Money.Round(d.Deposit) });
+            booking.IsSample = customer.IsSample && products.All(p => p.Product.IsSample);
+            s.Add(booking);
+            s.Log(_clock, ActivityKind.Booking, $"Ø­Ø¬Ø² Ø¬Ø¯ÙŠØ¯ Ø¨Ø§Ø³Ù… {customer.FullName} â€” Ø§Ø³ØªÙ„Ø§Ù… {Ar.Date(d.PickupDate)}", booking.IsSample);
+        }
+        else
+        {
+            s.Log(_clock, ActivityKind.Booking, $"ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø­Ø¬Ø² {booking.Number} ({customer.FullName})", booking.IsSample);
+        }
+        return booking;
+    }
+
+    private static bool MatchesSnapshot(
+        BookingComposition composition, BookingOutfitSnapshot expected,
+        BookingOutfitSnapshot? saved, IReadOnlyCollection<BookingItem> items)
+    {
+        if (saved is null || saved.OutfitNameSnapshot != expected.OutfitNameSnapshot ||
+            saved.PricingModeSnapshot != expected.PricingModeSnapshot ||
+            saved.OriginalConfiguredPrice != expected.OriginalConfiguredPrice ||
+            saved.FinalPrice != expected.FinalPrice || saved.Components.Count != expected.Components.Count)
+            return false;
+        if (expected.Components.Any(x => x.ComponentIdSnapshot is null) || saved.Components.Any(x => x.ComponentIdSnapshot is null))
+            return false;
+        var expectedById = expected.Components.ToDictionary(x => x.ComponentIdSnapshot!.Value);
+        var savedById = saved.Components.ToDictionary(x => x.ComponentIdSnapshot!.Value);
+        foreach (var (componentId, e) in expectedById)
+        {
+            if (!savedById.TryGetValue(componentId, out var a) ||
+                e.OriginalProductIdSnapshot != a.OriginalProductIdSnapshot ||
+                e.OriginalProductNameSnapshot != a.OriginalProductNameSnapshot ||
+                e.OriginalProductCodeSnapshot != a.OriginalProductCodeSnapshot ||
+                e.OriginalProductCategorySnapshot != a.OriginalProductCategorySnapshot ||
+                e.OriginalProductKindSnapshot != a.OriginalProductKindSnapshot ||
+                e.OriginalProductSizeSnapshot != a.OriginalProductSizeSnapshot ||
+                e.OriginalProductColorSnapshot != a.OriginalProductColorSnapshot ||
+                e.OriginalRentalPriceSnapshot != a.OriginalRentalPriceSnapshot ||
+                e.IsRequiredSnapshot != a.IsRequiredSnapshot || e.Status != a.Status ||
+                e.ReplacementProductIdSnapshot != a.ReplacementProductIdSnapshot ||
+                e.ReplacementProductNameSnapshot != a.ReplacementProductNameSnapshot ||
+                e.ReplacementProductCodeSnapshot != a.ReplacementProductCodeSnapshot ||
+                e.ReplacementProductCategorySnapshot != a.ReplacementProductCategorySnapshot ||
+                e.ReplacementProductKindSnapshot != a.ReplacementProductKindSnapshot ||
+                e.ReplacementProductSizeSnapshot != a.ReplacementProductSizeSnapshot ||
+                e.ReplacementProductColorSnapshot != a.ReplacementProductColorSnapshot ||
+                e.ReplacementRentalPriceSnapshot != a.ReplacementRentalPriceSnapshot)
+                return false;
+            if (a.Status == BookingComponentSnapshotStatus.Removed)
+            {
+                if (a.BookingItemId is not null) return false;
+            }
+            else
+            {
+                var selectedProduct = a.ReplacementProductIdSnapshot ?? a.OriginalProductIdSnapshot;
+                var linkedItem = a.BookingItemId is int itemId
+                    ? items.SingleOrDefault(i => i.Id == itemId && i.ProductId == selectedProduct)
+                    : null;
+                if (linkedItem is null || linkedItem.OutfitIdSnapshot != composition.OutfitId ||
+                    linkedItem.OutfitNameSnapshot != composition.OutfitName ||
+                    linkedItem.RentalPriceSnapshot != (a.ReplacementRentalPriceSnapshot ?? a.OriginalRentalPriceSnapshot) ||
+                    linkedItem.Price != Money.Round(a.ReplacementRentalPriceSnapshot ?? a.OriginalRentalPriceSnapshot) ||
+                    linkedItem.IsAdditionalProductSnapshot ||
+                    linkedItem.ProductNameSnapshot != (a.ReplacementProductIdSnapshot is null ? a.OriginalProductNameSnapshot : a.ReplacementProductNameSnapshot) ||
+                    linkedItem.ProductCodeSnapshot != (a.ReplacementProductIdSnapshot is null ? a.OriginalProductCodeSnapshot : a.ReplacementProductCodeSnapshot) ||
+                    linkedItem.ProductCategorySnapshot != (a.ReplacementProductIdSnapshot is null ? a.OriginalProductCategorySnapshot : a.ReplacementProductCategorySnapshot) ||
+                    linkedItem.ProductKindSnapshot != (a.ReplacementProductKindSnapshot ?? a.OriginalProductKindSnapshot) ||
+                    linkedItem.ProductSizeSnapshot != (a.ReplacementProductIdSnapshot is null ? a.OriginalProductSizeSnapshot : a.ReplacementProductSizeSnapshot) ||
+                    linkedItem.ProductColorSnapshot != (a.ReplacementProductIdSnapshot is null ? a.OriginalProductColorSnapshot : a.ReplacementProductColorSnapshot))
+                    return false;
+            }
+        }
+        var outfitItems = items.Where(i => i.OutfitIdSnapshot == composition.OutfitId).ToList();
+        var additions = outfitItems.Where(i => i.IsAdditionalProductSnapshot).ToList();
+        if (additions.Count != composition.AdditionalProducts.Count ||
+            outfitItems.Count != composition.OriginalComponents.Count(c =>
+                !composition.RemovedOptionalComponentIds.Contains(c.ComponentId)) + additions.Count)
+            return false;
+        foreach (var addition in composition.AdditionalProducts)
+        {
+            var product = addition.Product;
+            if (additions.Count(i => i.ProductId == product.ProductId &&
+                i.ProductNameSnapshot == product.Name && i.ProductCodeSnapshot == product.Code &&
+                i.ProductCategorySnapshot == product.Category && i.ProductKindSnapshot == product.Kind &&
+                i.ProductSizeSnapshot == product.Size && i.ProductColorSnapshot == product.Color &&
+                i.RentalPriceSnapshot == Money.Round(product.RentalPrice) &&
+                i.Price == Money.Round(product.RentalPrice) && i.OutfitNameSnapshot == composition.OutfitName &&
+                i.IsAdditionalProductSnapshot) != 1)
+                return false;
+        }
+        return true;
     }
 
     public Task AddPaymentAsync(int bookingId, decimal amount, PaymentKind kind, PaymentMethod method, string note = "")

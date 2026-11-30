@@ -20,6 +20,7 @@ internal static class MigrationVerification
         await Scenario("failed migration rolls back and retries", () => RollbackRetryAsync());
         await Scenario("backup validates, preserves data, and restore retains safety copy", () => BackupRestoreAsync());
         await Scenario("booking outfit and product snapshots survive reload and restore", () => BookingSnapshotPersistenceAsync());
+        await Scenario("booking save integrates compositions atomically and preserves history on edit", () => BookingCompositionSaveAsync());
         await Scenario("outfit create, pricing, update, activation and persistence", () => OutfitWorkflowAsync());
         Console.WriteLine($"Migration verification: {passed} passed, 0 failed");
         return passed;
@@ -157,8 +158,10 @@ internal static class MigrationVerification
             db.Add(booking); await db.SaveChangesAsync();
             var replacementItem=new SuitRental.Domain.BookingItem { BookingId=booking.Id,Price=150m };
             BookingSnapshotFactory.ApplyProductSnapshot(replacementItem,new(replacementId,replacement.Code,replacement.Name,replacement.RentalPrice,replacement.Category,replacement.Kind,replacement.Size,replacement.Color),false);
+            replacementItem.OutfitIdSnapshot=outfitId; replacementItem.OutfitNameSnapshot="Snapshot Outfit";
             var additionalItem=new SuitRental.Domain.BookingItem { BookingId=booking.Id,Price=120m };
             BookingSnapshotFactory.ApplyProductSnapshot(additionalItem,new(additionalId,additional.Code,additional.Name,additional.RentalPrice,additional.Category,additional.Kind,additional.Size,additional.Color),true);
+            additionalItem.OutfitIdSnapshot=outfitId; additionalItem.OutfitNameSnapshot="Snapshot Outfit";
             db.AddRange(replacementItem,additionalItem); await db.SaveChangesAsync(); replacementItemId=replacementItem.Id;
 
             var composition=new BookingComposition
@@ -229,6 +232,200 @@ internal static class MigrationVerification
         if(afterRestore.Components.Single(c=>c.ComponentIdSnapshot==requiredComponentId).OriginalProductNameSnapshot!="Original Shirt" || restoredItems.Single(i=>i.ProductId==additionalId).ProductNameSnapshot!="Extra Vest" || restoredItems.Single(i=>i.ProductId==additionalId).RentalPriceSnapshot!=120m)
             throw new Exception("backup/restore did not preserve booking snapshots");
         await using var integrity=await factory.CreateDbContextAsync(); await CheckIntegrity(integrity);
+    }
+    private static async Task BookingCompositionSaveAsync()
+    {
+        var root=TempRoot(); await using var provider=await Start(root);
+        Authorization.SignIn(new SuitRental.Domain.Employee { IsOwner=true, IsActive=true });
+        var inventory=provider.GetRequiredService<SuitRental.Application.InventoryService>();
+        var customers=provider.GetRequiredService<SuitRental.Application.CustomerService>();
+        var outfits=provider.GetRequiredService<SuitRental.Application.ReadyMadeOutfitService>();
+        var bookings=provider.GetRequiredService<SuitRental.Application.BookingService>();
+        var products=new Dictionary<string,(int Id,string Name,string Code,string Category,decimal Price)>();
+        async Task<int> AddProduct(string code,string name,string category,decimal price)
+        {
+            var id=await inventory.SaveAsync(new SuitRental.Domain.Product { Code=code,Name=name,Category=category,Size="M",Color="Navy",RentalPrice=price });
+            products[code]=(id,name,code,category,price); return id;
+        }
+        var original=await AddProduct("COM-O","Original Shirt","Shirt",100m);
+        var optional=await AddProduct("COM-T","Original Tie","Tie",80m);
+        var replacement=await AddProduct("COM-R","Replacement Shirt","Shirt",150m);
+        var extra=await AddProduct("COM-X","Extra Vest","Vest",120m);
+        var individual=await AddProduct("COM-I","Independent Jacket","Jacket",60m);
+        var sumA=await AddProduct("SUM-A","Sum Jacket","Jacket",45m);
+        var sumB=await AddProduct("SUM-B","Sum Trousers","Trousers",55m);
+        var sumExtra=await AddProduct("SUM-X","Sum Shoes","Shoes",30m);
+        var customer=await customers.SaveAsync(new SuitRental.Domain.Customer { FullName="Composition Customer",Phone="01055556666" });
+        var fixedOutfitId=await outfits.SaveAsync(new SuitRental.Application.OutfitDraft
+        {
+            Name="Fixed Composition",PricingMode=SuitRental.Domain.OutfitPricingMode.Fixed,FixedPrice=1500m,
+            Components=[new(original,true,0),new(optional,false,1)]
+        },null);
+        var sumOutfitId=await outfits.SaveAsync(new SuitRental.Application.OutfitDraft
+        {
+            Name="Sum Composition",PricingMode=SuitRental.Domain.OutfitPricingMode.SumOfComponents,
+            Components=[new(sumA,true,0),new(sumB,true,1)]
+        },null);
+        var secondSumOutfitId=await outfits.SaveAsync(new SuitRental.Application.OutfitDraft
+        {
+            Name="Second Sum Composition",PricingMode=SuitRental.Domain.OutfitPricingMode.SumOfComponents,
+            Components=[new(individual,true,0),new(optional,true,1)]
+        },null);
+        var fixedOutfit=await outfits.GetAsync(fixedOutfitId);
+        var sumOutfit=await outfits.GetAsync(sumOutfitId);
+        var secondSumOutfit=await outfits.GetAsync(secondSumOutfitId);
+        SuitRental.Application.BookingProductSnapshot Snap(string code)
+        {
+            var p=products[code];
+            return new(p.Id,p.Code,p.Name,p.Price,p.Category,SuitRental.Domain.ProductKind.Rental,"M","Navy");
+        }
+        var fixedComposition=new SuitRental.Application.BookingComposition
+        {
+            OutfitId=fixedOutfitId,OutfitName=fixedOutfit.Name,PricingMode=SuitRental.Domain.OutfitPricingMode.Fixed,OriginalConfiguredPrice=1500m,
+            OriginalComponents=[
+                new(fixedOutfit.Components.Single(c=>c.ProductId==original).Id,Snap("COM-O"),true),
+                new(fixedOutfit.Components.Single(c=>c.ProductId==optional).Id,Snap("COM-T"),false)
+            ],
+            Replacements=[new(fixedOutfit.Components.Single(c=>c.ProductId==original).Id,Snap("COM-R"))],
+            RemovedOptionalComponentIds=[fixedOutfit.Components.Single(c=>c.ProductId==optional).Id],
+            AdditionalProducts=[new(Snap("COM-X"))]
+        };
+        var sumComposition=new SuitRental.Application.BookingComposition
+        {
+            OutfitId=sumOutfitId,OutfitName=sumOutfit.Name,PricingMode=SuitRental.Domain.OutfitPricingMode.SumOfComponents,OriginalConfiguredPrice=100m,
+            OriginalComponents=sumOutfit.Components.Select(c=>new SuitRental.Application.BookingOutfitComponent(c.Id,
+                Snap(c.ProductId==sumA?"SUM-A":"SUM-B"),c.IsRequired)).ToList(),
+            AdditionalProducts=[new(Snap("SUM-X"))]
+        };
+        var secondSumComposition=new SuitRental.Application.BookingComposition
+        {
+            OutfitId=secondSumOutfitId,OutfitName=secondSumOutfit.Name,PricingMode=SuitRental.Domain.OutfitPricingMode.SumOfComponents,
+            OriginalConfiguredPrice=140m,
+            OriginalComponents=secondSumOutfit.Components.Select(c=>new SuitRental.Application.BookingOutfitComponent(c.Id,
+                Snap(c.ProductId==individual?"COM-I":"COM-T"),c.IsRequired)).ToList()
+        };
+        var from=DateOnly.FromDateTime(DateTime.Today).AddDays(15);
+        var to=from.AddDays(2);
+        var fixedBookingId=await bookings.SaveAsync(new SuitRental.Application.BookingDraft
+        {
+            CustomerId=customer,PickupDate=from,ReturnDate=to,OutfitCompositions=[fixedComposition],
+            Lines=[new SuitRental.Application.BookingLine(individual,60m)],Deposit=100m
+        });
+        var fixedBooking=await bookings.GetAsync(fixedBookingId);
+        if(fixedBooking.Total!=1650m || fixedBooking.Collected!=100m || fixedBooking.Items.Count!=3 || fixedBooking.OutfitSnapshots.Count!=1)
+            throw new Exception("fixed outfit, additional, or independent line totals were not saved");
+        var fixedSnapshot=fixedBooking.OutfitSnapshots.Single();
+        var replaced=fixedSnapshot.Components.Single(c=>c.Status==SuitRental.Domain.BookingComponentSnapshotStatus.Replaced);
+        var removed=fixedSnapshot.Components.Single(c=>c.Status==SuitRental.Domain.BookingComponentSnapshotStatus.Removed);
+        if(fixedSnapshot.FinalPrice!=1590m || replaced.BookingItemId is null || fixedBooking.Items.Single(i=>i.Id==replaced.BookingItemId).ProductId!=replacement ||
+            removed.BookingItemId is not null || !fixedBooking.Items.Single(i=>i.ProductId==extra).IsAdditionalProductSnapshot ||
+            fixedBooking.Items.Single(i=>i.ProductId==individual).IsAdditionalProductSnapshot ||
+            fixedBooking.Items.Single(i=>i.ProductId==replacement).ProductNameSnapshot!="Replacement Shirt" ||
+            fixedBooking.Items.Single(i=>i.ProductId==replacement).RentalPriceSnapshot!=150m)
+            throw new Exception("fixed outfit component links or product snapshots were not saved");
+
+        var retail=await inventory.SaveAsync(new SuitRental.Domain.Product
+        {
+            Kind=SuitRental.Domain.ProductKind.Retail,Code="COM-RETAIL",Name="Retail Shirt",Category="Shirt",RentalPrice=20m,SalePrice=40m,Quantity=2
+        });
+        var retailRejected=false;
+        try
+        {
+            await bookings.SaveAsync(new SuitRental.Application.BookingDraft
+            {
+                CustomerId=customer,PickupDate=from.AddDays(5),ReturnDate=to.AddDays(5),
+                Lines=[new SuitRental.Application.BookingLine(retail,20m)]
+            });
+        }
+        catch(SuitRental.Domain.RuleException) { retailRejected=true; }
+        if(!retailRejected) throw new Exception("retail product became bookable through composition-aware save");
+
+        var sumBookingId=await bookings.SaveAsync(new SuitRental.Application.BookingDraft
+        {
+            CustomerId=customer,PickupDate=from.AddDays(10),ReturnDate=to.AddDays(10),OutfitCompositions=[sumComposition,secondSumComposition]
+        });
+        var sumBooking=await bookings.GetAsync(sumBookingId);
+        if(sumBooking.Total!=270m || sumBooking.Items.Count!=5 || sumBooking.OutfitSnapshots.Count!=2 ||
+            sumBooking.OutfitSnapshots.Single(s=>s.OutfitIdSnapshot==sumOutfitId).FinalPrice!=130m ||
+            sumBooking.OutfitSnapshots.Single(s=>s.OutfitIdSnapshot==secondSumOutfitId).FinalPrice!=140m ||
+            sumBooking.Items.Single(i=>i.ProductId==sumExtra).RentalPriceSnapshot!=30m)
+            throw new Exception("multiple sum-of-components outfits were not saved correctly");
+
+        await using(var db=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+        {
+            var product=db.Set<SuitRental.Domain.Product>().Single(p=>p.Id==replacement);
+            product.Name="Renamed Replacement"; product.Code="COM-R2"; product.RentalPrice=500m;
+            await db.SaveChangesAsync();
+        }
+        await outfits.SaveAsync(new SuitRental.Application.OutfitDraft
+        {
+            Id=fixedOutfitId,Name="Renamed Fixed Outfit",PricingMode=SuitRental.Domain.OutfitPricingMode.Fixed,FixedPrice=2000m,
+            Components=[new(extra,true,0)]
+        },null);
+        await outfits.SetActiveAsync(fixedOutfitId,false);
+        var beforeEdit=await bookings.GetAsync(fixedBookingId);
+        var preserved=beforeEdit.OutfitSnapshots.Single();
+        if(preserved.OutfitNameSnapshot!="Fixed Composition" || preserved.OriginalConfiguredPrice!=1500m || preserved.FinalPrice!=1590m ||
+            preserved.Components.Single(c=>c.Status==SuitRental.Domain.BookingComponentSnapshotStatus.Replaced).ReplacementProductNameSnapshot!="Replacement Shirt" ||
+            beforeEdit.Items.Single(i=>i.ProductId==replacement).ProductNameSnapshot!="Replacement Shirt" ||
+            beforeEdit.Items.Single(i=>i.ProductId==replacement).Product?.Name!="Renamed Replacement" || beforeEdit.Total!=1650m)
+            throw new Exception("current product/outfit edits rewrote historical booking values");
+
+        await bookings.SaveAsync(new SuitRental.Application.BookingDraft
+        {
+            Id=fixedBookingId,CustomerId=customer,PickupDate=from,ReturnDate=to,
+            OutfitCompositions=[fixedComposition],Lines=[new SuitRental.Application.BookingLine(individual,60m)]
+        });
+        var afterEdit=await bookings.GetAsync(fixedBookingId);
+        if(afterEdit.OutfitSnapshots.Count!=1 || afterEdit.Items.Count!=3 || afterEdit.Payments.Count!=1 || afterEdit.Total!=1650m ||
+            afterEdit.OutfitSnapshots.Single().FinalPrice!=1590m)
+            throw new Exception("editing a booking duplicated or overwrote composition history or payments");
+        var omittedCompositionRejected=false;
+        try { await bookings.SaveAsync(new SuitRental.Application.BookingDraft { Id=fixedBookingId,CustomerId=customer,PickupDate=from,ReturnDate=to,Lines=[new(replacement,150m),new(extra,120m),new(individual,60m)] }); }
+        catch(SuitRental.Domain.RuleException) { omittedCompositionRejected=true; }
+        if(!omittedCompositionRejected) throw new Exception("legacy edit silently dropped a saved outfit composition");
+        var changedCompositionRejected=false;
+        var changedFixed=new SuitRental.Application.BookingComposition
+        {
+            OutfitId=fixedComposition.OutfitId,OutfitName="Changed Composition",PricingMode=fixedComposition.PricingMode,
+            OriginalConfiguredPrice=fixedComposition.OriginalConfiguredPrice,OriginalComponents=fixedComposition.OriginalComponents,
+            Replacements=fixedComposition.Replacements,RemovedOptionalComponentIds=fixedComposition.RemovedOptionalComponentIds,
+            AdditionalProducts=fixedComposition.AdditionalProducts
+        };
+        try { await bookings.SaveAsync(new SuitRental.Application.BookingDraft { Id=fixedBookingId,CustomerId=customer,PickupDate=from,ReturnDate=to,OutfitCompositions=[changedFixed],Lines=[new(individual,60m)] }); }
+        catch(SuitRental.Domain.RuleException) { changedCompositionRejected=true; }
+        if(!changedCompositionRejected || (await bookings.GetAsync(fixedBookingId)).OutfitSnapshots.Single().OutfitNameSnapshot!="Fixed Composition")
+            throw new Exception("composition edit overwrote immutable history");
+
+        long Count<T>() where T:SuitRental.Domain.Entity
+        { using var db=provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext(); return db.Set<T>().LongCount(); }
+        var beforeFailureBookings=Count<SuitRental.Domain.Booking>();
+        var beforeFailureItems=Count<SuitRental.Domain.BookingItem>();
+        var beforeFailureSnapshots=Count<SuitRental.Domain.BookingOutfitSnapshot>();
+        await using(var db=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+            await Exec(db,"CREATE TRIGGER FailCompositionSnapshot BEFORE INSERT ON BookingOutfitSnapshot BEGIN SELECT RAISE(ABORT, 'forced snapshot write failure'); END;");
+        var saveFailed=false;
+        try
+        {
+            await bookings.SaveAsync(new SuitRental.Application.BookingDraft
+            {
+                CustomerId=customer,PickupDate=from.AddDays(30),ReturnDate=to.AddDays(30),OutfitCompositions=[sumComposition]
+            });
+        }
+        catch { saveFailed=true; }
+        await using(var db=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+        {
+            await Exec(db,"DROP TRIGGER FailCompositionSnapshot;");
+            if(!saveFailed || db.Set<SuitRental.Domain.Booking>().LongCount()!=beforeFailureBookings ||
+                db.Set<SuitRental.Domain.BookingItem>().LongCount()!=beforeFailureItems ||
+                db.Set<SuitRental.Domain.BookingOutfitSnapshot>().LongCount()!=beforeFailureSnapshots)
+                throw new Exception("failed booking save left partial records or was not rejected");
+        }
+        await using var integrity=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        if(await Scalar(integrity,"SELECT count(*) FROM BookingOutfitSnapshot")!="3" ||
+            await Scalar(integrity,"SELECT count(*) FROM BookingItem")!="8")
+            throw new Exception("failed booking save left partial items or outfit snapshots");
+        await CheckIntegrity(integrity);
     }
     private static async Task OutfitWorkflowAsync()
     {

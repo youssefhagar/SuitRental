@@ -72,7 +72,7 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.ReplacementRentalPriceSnapshot).HasPrecision(12, 2);
             e.HasIndex(x => new { x.BookingOutfitSnapshotId, x.ComponentIdSnapshot }).IsUnique();
             e.HasIndex(x => x.BookingItemId).IsUnique();
-            e.HasOne<BookingItem>().WithMany().HasForeignKey(x => x.BookingItemId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.BookingItem).WithMany().HasForeignKey(x => x.BookingItemId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<ReadyMadeOutfit>(e =>
         {

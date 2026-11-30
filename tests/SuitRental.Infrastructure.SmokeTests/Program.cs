@@ -82,7 +82,10 @@ try
     {
         var bookings = app.GetRequiredService<BookingService>();
         var b = await bookings.GetAsync(booking);
-        Check(b.Customer?.FullName == "عميل اختبار" && b.Items.Single().Product?.Code == "T-1", "booking relations survive a restart");
+        Check(b.Customer?.FullName == "عميل اختبار" && b.Items.Single().Product?.Code == "T-1" &&
+              b.Items.Single().ProductNameSnapshot == "بدلة اختبار" && b.Items.Single().ProductCodeSnapshot == "T-1" &&
+              b.Items.Single().RentalPriceSnapshot == 500.25m && !b.Items.Single().IsAdditionalProductSnapshot,
+            "booking relations and individual product snapshots survive a restart");
         Check(b.Total == 500.25m && b.Collected == 150m && b.Remaining == 350.25m, "decimal amounts survive a restart");
         var product = (await app.GetRequiredService<InventoryService>().ListAsync()).Single().Product;
         Check(app.GetRequiredService<IImageStore>().Resolve(product.ImageFile) is not null, "product image survives a restart");
