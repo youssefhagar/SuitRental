@@ -14,6 +14,7 @@ public static class BookingCompositionDraftMapper
         {
             Id = draft.Id,
             CustomerId = draft.CustomerId,
+            NewCustomer = draft.NewCustomer,
             PickupDate = draft.PickupDate,
             ReturnDate = draft.ReturnDate,
             Lines = draft.Lines.ToList(),

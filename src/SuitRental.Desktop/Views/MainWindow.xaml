@@ -68,9 +68,9 @@
             <Grid>
                 <ContentControl Content="{Binding Current}" IsTabStop="False"/>
                 <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Top" Visibility="{Binding Current.IsBusy, Converter={StaticResource Show}}"/>
-                <v:ToastHost HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="20"/>
             </Grid>
         </DockPanel>
+        <v:ToastHost Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
     </Grid>
     <Window.InputBindings>
         <KeyBinding Key="N" Modifiers="Control" Command="{Binding NewBookingCommand}"/>

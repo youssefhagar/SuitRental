@@ -1,0 +1,99 @@
+<UserControl x:Class="SuitRental.Desktop.Views.BookingReviewPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="20">
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Padding="12" Margin="0,12,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Content="&#x627;&#x644;&#x639;&#x648;&#x62F;&#x629; &#x644;&#x644;&#x62A;&#x639;&#x62F;&#x64A;&#x644;" Command="{Binding BackToEditCommand}" Margin="0,0,8,0"/>
+                    <Button Content="&#x625;&#x62A;&#x645;&#x627;&#x645; &#x627;&#x644;&#x62D;&#x62C;&#x632;" Style="{StaticResource Primary}" Command="{Binding CompleteBookingCommand}" MinWidth="170"/>
+                </StackPanel>
+                <ProgressBar IsIndeterminate="True" Width="100" Height="3" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="{Binding IsSaving, Converter={StaticResource Show}}"/>
+                <Border Background="{StaticResource DangerSoft}" Padding="8" CornerRadius="6" Visibility="{Binding Error, Converter={StaticResource Show}}">
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
+                </Border>
+            </DockPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="0.75*"/></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <Border Style="{StaticResource Panel}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="&#x645;&#x639;&#x644;&#x648;&#x645;&#x627;&#x62A; &#x627;&#x644;&#x639;&#x645;&#x64A;&#x644;" Style="{StaticResource H2}"/>
+                            <TextBlock Text="{Binding CustomerName}" FontWeight="Bold" FontSize="16"/>
+                            <TextBlock Text="{Binding CustomerPhone}" Style="{StaticResource Muted}"/>
+                            <TextBlock Text="{Binding CustomerAddress}" Style="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Panel}" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <StackPanel><TextBlock Text="&#x628;&#x62F;&#x627;&#x64A;&#x629; &#x627;&#x644;&#x625;&#x64A;&#x62C;&#x627;&#x631;" Style="{StaticResource Muted}"/><TextBlock Text="{Binding PickupText}" FontWeight="SemiBold"/></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="&#x646;&#x647;&#x627;&#x64A;&#x629; &#x627;&#x644;&#x625;&#x64A;&#x62C;&#x627;&#x631;" Style="{StaticResource Muted}"/><TextBlock Text="{Binding ReturnText}" FontWeight="SemiBold"/></StackPanel>
+                            <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Duration}" Style="{StaticResource Muted}" Margin="0,8,0,0"/>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="&#x627;&#x644;&#x623;&#x637;&#x642;&#x645; &#x627;&#x644;&#x645;&#x62E;&#x62A;&#x627;&#x631;&#x629;" Style="{StaticResource H2}"/>
+                    <ItemsControl ItemsSource="{Binding Editor.OutfitCompositions}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Border Style="{StaticResource Panel}" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding TotalText}" FontWeight="Bold" Foreground="{StaticResource Navy}"/>
+                                        <StackPanel><TextBlock Text="{Binding OutfitName}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding PricingLabel}" Style="{StaticResource Muted}"/></StackPanel>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding EditRestriction}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" Margin="0,4"/>
+                                    <ItemsControl ItemsSource="{Binding Components}">
+                                        <ItemsControl.ItemTemplate><DataTemplate>
+                                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="5">
+                                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                    <StackPanel><DockPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="  &#x645;&#x637;&#x644;&#x648;&#x628;" Foreground="{StaticResource Danger}" Visibility="{Binding IsRequired, Converter={StaticResource Show}}"/></DockPanel>
+                                                        <TextBlock Text="{Binding SelectedName}"/>
+                                                        <TextBlock Text="{Binding StateLabel}" Style="{StaticResource Muted}"/>
+                                                        <TextBlock Text="&#x62D;&#x630;&#x641; &#x627;&#x62E;&#x62A;&#x64A;&#x627;&#x631;&#x64A;" Foreground="{StaticResource Warning}" Visibility="{Binding IsRemoved, Converter={StaticResource Show}}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding SelectedPrice}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding AdditionalProducts}">
+                                        <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4"><TextBlock DockPanel.Dock="Left" Text="{Binding Price}"/><TextBlock Text="{Binding Product.Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="&#x642;&#x637;&#x639; &#x625;&#x64A;&#x62C;&#x627;&#x631; &#x645;&#x633;&#x62A;&#x642;&#x644;&#x629;" Style="{StaticResource H2}" Margin="0,8,0,0"/>
+                    <ItemsControl ItemsSource="{Binding Editor.Lines}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="8">
+                                <DockPanel><TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="SemiBold"/><StackPanel><TextBlock Text="{Binding Suit.Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Suit.Details}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Notes}" Style="{StaticResource Muted}"/></StackPanel></DockPanel>
+                            </Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <Border Grid.Column="2" Style="{StaticResource Panel}" Background="{StaticResource Background}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="&#x645;&#x644;&#x62E;&#x635; &#x627;&#x644;&#x645;&#x628;&#x627;&#x644;&#x63A;" Style="{StaticResource H2}"/>
+                        <Grid Margin="0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions><TextBlock Text="&#x627;&#x644;&#x645;&#x62C;&#x645;&#x648;&#x639; &#x627;&#x644;&#x641;&#x631;&#x639;&#x64A;"/><TextBlock Grid.Column="1" Text="{Binding Subtotal}" HorizontalAlignment="Right" FontWeight="SemiBold"/></Grid>
+                        <Grid Margin="0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions><TextBlock Text="&#x627;&#x644;&#x62E;&#x635;&#x645;"/><TextBlock Grid.Column="1" Text="{Binding Discount}" HorizontalAlignment="Right"/></Grid>
+                        <Grid Margin="0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions><TextBlock Text="&#x631;&#x633;&#x648;&#x645; &#x625;&#x636;&#x627;&#x641;&#x64A;&#x629;"/><TextBlock Grid.Column="1" Text="{Binding ExtraCharges}" HorizontalAlignment="Right"/></Grid>
+                        <Border Height="1" Background="{StaticResource LineStrong}" Margin="0,10"/>
+                        <Grid Margin="0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions><TextBlock Text="&#x625;&#x62C;&#x645;&#x627;&#x644;&#x64A; &#x627;&#x644;&#x62D;&#x62C;&#x632;" FontWeight="Bold" FontSize="16"/><TextBlock Grid.Column="1" Text="{Binding Total}" HorizontalAlignment="Right" FontWeight="Bold" FontSize="16"/></Grid>
+                        <Grid Margin="0,8,0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions><TextBlock Text="&#x627;&#x644;&#x645;&#x62F;&#x641;&#x648;&#x639;"/><TextBlock Grid.Column="1" Text="{Binding Paid}" HorizontalAlignment="Right"/></Grid>
+                        <Grid Margin="0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions><TextBlock Text="&#x627;&#x644;&#x645;&#x62A;&#x628;&#x642;&#x64A;" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding Remaining}" HorizontalAlignment="Right" FontWeight="Bold" Foreground="{StaticResource Danger}"/></Grid>
+                        <TextBlock Text="&#x645;&#x644;&#x627;&#x62D;&#x638;&#x627;&#x62A; &#x627;&#x644;&#x62D;&#x62C;&#x632;" Style="{StaticResource Label}" Margin="0,12,0,3" Visibility="{Binding Editor.Notes, Converter={StaticResource Show}}"/>
+                        <TextBlock Text="{Binding Editor.Notes}" TextWrapping="Wrap" Visibility="{Binding Editor.Notes, Converter={StaticResource Show}}"/>
+                        <TextBlock Text="&#x633;&#x64A;&#x62A;&#x645; &#x62D;&#x641;&#x638; &#x627;&#x644;&#x62D;&#x62C;&#x632; &#x628;&#x639;&#x62F; &#x627;&#x644;&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x627;&#x644;&#x646;&#x647;&#x627;&#x626;&#x64A;." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

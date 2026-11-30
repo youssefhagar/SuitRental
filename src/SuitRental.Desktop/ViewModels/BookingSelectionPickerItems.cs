@@ -3,6 +3,8 @@ using SuitRental.Application;
 
 namespace SuitRental.Desktop.ViewModels;
 
+public sealed record BookingSelectionSummaryRow(string Name, string Price);
+
 public sealed class BookingOutfitPickerItem : ObservableObject
 {
     private bool _isSelected;

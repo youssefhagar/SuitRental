@@ -10,6 +10,7 @@
     <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><v:DashboardView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:BookingsViewModel}"><v:BookingsView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:BookingCreationPageViewModel}"><v:BookingCreationPageView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:BookingReviewPageViewModel}"><v:BookingReviewPageView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CustomersViewModel}"><v:CustomersView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:InventoryViewModel}"><v:InventoryView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ReadyMadeOutfitsViewModel}"><v:ReadyMadeOutfitsView/></DataTemplate>

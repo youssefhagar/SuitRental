@@ -151,6 +151,38 @@ try
     }
 
     // Sample data on a second, empty database.
+    root += "-booking-customer-transaction";
+    await using (var app = await Start())
+    {
+        var inventory = app.GetRequiredService<InventoryService>();
+        var customers = app.GetRequiredService<CustomerService>();
+        var bookings = app.GetRequiredService<BookingService>();
+        var productId = await inventory.SaveAsync(new Product { Code = "ATOMIC-1", Name = "Atomic test rental", Category = "Test", RentalPrice = 120m });
+        var draft = new BookingDraft
+        {
+            NewCustomer = new BookingCustomerDraft("Atomic customer", "01012344321", "Test address"),
+            PickupDate = today.AddDays(10), ReturnDate = today.AddDays(11),
+            Lines = [new BookingLine(-999, 120m)], OutfitCompositions = [], Notes = "Atomic booking notes"
+        };
+        var rejected = false;
+        try { await bookings.SaveAsync(draft); } catch (RuleException) { rejected = true; }
+        Check(rejected, "invalid booking with new customer is rejected");
+        Check((await customers.ListAsync()).Count == 0, "failed booking transaction rolls back the new customer");
+
+        draft.Lines = [new BookingLine(productId, 120m)];
+        var bookingId = await bookings.SaveAsync(draft);
+        var saved = await bookings.GetAsync(bookingId);
+        Check(saved.Customer?.FullName == "Atomic customer" && saved.Customer.Phone == "01012344321", "new customer and booking persist together");
+        Check(saved.Notes == "Atomic booking notes", "booking notes persist on the booking");
+        await bookings.SaveAsync(new BookingDraft { CustomerId = saved.CustomerId, PickupDate = today.AddDays(30), ReturnDate = today.AddDays(31), Lines = [new BookingLine(productId, 120m)] });
+        Check((await customers.ListAsync()).Count == 1, "booking reuses an existing customer without duplication");
+        var duplicateRejected = false;
+        try { await bookings.SaveAsync(new BookingDraft { NewCustomer = new BookingCustomerDraft("Duplicate", "٠١٠١٢٣٤٤٣٢١", ""), PickupDate = today.AddDays(20), ReturnDate = today.AddDays(21), Lines = [new BookingLine(productId, 120m)] }); }
+        catch (RuleException) { duplicateRejected = true; }
+        Check(duplicateRejected && (await customers.ListAsync()).Count == 1, "normalized duplicate phone cannot create another customer");
+    }
+
+    // Sample data on a second, empty database.
     root += "-sample";
     await using (var app = await Start())
     {

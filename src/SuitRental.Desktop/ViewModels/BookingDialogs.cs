@@ -68,9 +68,9 @@ public sealed class BookingEditorViewModel : DialogViewModel
     private Customer? _customer;
     private string _customerSearch = "", _suitSearch = "", _outfitSearch = "", _productSearch = "";
     private string _newCustomerName = "", _newCustomerPhone = "", _newCustomerAddress = "", _inlineCustomerError = "";
-    private bool _creatingCustomer;
     private bool _isOutfitPickerOpen, _isIndependentProductPickerOpen;
     private string _pickerError = "";
+    private string _productPickerCategory = "الكل";
     private readonly HashSet<int> _pendingOutfitIds = new();
     private readonly HashSet<int> _pendingProductIds = new();
     private string _selectionError = "";
@@ -91,12 +91,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
             if (_allSuits.Count > 0) RefreshAvailability();
             else FilterSuits();
         };
-        PickCustomerCommand = Commands.For<CustomerRow>(r => { Customer = r.Customer; IsCreatingCustomer = false; });
-        ChangeCustomerCommand = new RelayCommand(() => { Customer = null; IsCreatingCustomer = false; });
-        NewCustomerCommand = new AsyncRelayCommand(NewCustomerAsync);
-        CreateCustomerCommand = new AsyncRelayCommand(CreateCustomerAsync);
-        ShowNewCustomerCommand = new RelayCommand(() => { IsCreatingCustomer = true; InlineCustomerError = ""; });
-        CancelNewCustomerCommand = new RelayCommand(() => { IsCreatingCustomer = false; InlineCustomerError = ""; });
+        PickCustomerCommand = Commands.For<CustomerRow>(r => Customer = r.Customer);
+        ChangeCustomerCommand = new RelayCommand(() => Customer = null);
         AddOutfitCommand = new RelayCommand<OutfitCatalogChoice>(AddOutfit);
         OpenOutfitPickerCommand = new RelayCommand(OpenOutfitPicker, () => SuitsEditable);
         OpenIndependentProductPickerCommand = new RelayCommand(OpenIndependentProductPicker, () => SuitsEditable);
@@ -130,15 +126,19 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public ObservableCollection<BookingProductOption> AdditionalProducts { get; } = new();
     public ObservableCollection<BookingOutfitPickerItem> OutfitPickerItems { get; } = new();
     public ObservableCollection<BookingProductPickerItem> ProductPickerItems { get; } = new();
+    public ObservableCollection<string> ProductPickerCategories { get; } = new();
+    public ObservableCollection<BookingSelectionSummaryRow> OutfitPickerSelectionSummary { get; } = new();
+    public ObservableCollection<BookingSelectionSummaryRow> ProductPickerSelectionSummary { get; } = new();
     public IReadOnlyList<Product> CompositionProducts { get; private set; } = [];
     public bool IsCompositionAware { get; private set; }
     public string? CompositionHistoryError { get; private set; }
-    public bool CanCreateCustomer => Authorization.Allows("AddCustomer");
-    public bool IsCreatingCustomer { get => _creatingCustomer; set { if (SetProperty(ref _creatingCustomer, value)) OnPropertyChanged(nameof(CustomerPickerVisible)); } }
-    public bool CustomerPickerVisible => Customer is null && !IsCreatingCustomer;
-    public string NewCustomerName { get => _newCustomerName; set => SetProperty(ref _newCustomerName, value); }
-    public string NewCustomerPhone { get => _newCustomerPhone; set => SetProperty(ref _newCustomerPhone, value); }
-    public string NewCustomerAddress { get => _newCustomerAddress; set => SetProperty(ref _newCustomerAddress, value); }
+    public bool CustomerPickerVisible => Customer is null;
+    public string DraftCustomerName => Customer?.FullName ?? NewCustomerName.Trim();
+    public string DraftCustomerPhone => Customer?.Phone ?? CustomerService.NormalizePhone(NewCustomerPhone);
+    public string DraftCustomerAddress => Customer?.Address ?? NewCustomerAddress.Trim();
+    public string NewCustomerName { get => _newCustomerName; set { if (SetProperty(ref _newCustomerName, value)) OnPropertyChanged(nameof(DraftCustomerName)); } }
+    public string NewCustomerPhone { get => _newCustomerPhone; set { if (SetProperty(ref _newCustomerPhone, value)) OnPropertyChanged(nameof(DraftCustomerPhone)); } }
+    public string NewCustomerAddress { get => _newCustomerAddress; set { if (SetProperty(ref _newCustomerAddress, value)) OnPropertyChanged(nameof(DraftCustomerAddress)); } }
     public string InlineCustomerError { get => _inlineCustomerError; set => SetProperty(ref _inlineCustomerError, value); }
     public string SelectionError { get => _selectionError; set => SetProperty(ref _selectionError, value); }
     public bool IsOutfitPickerOpen { get => _isOutfitPickerOpen; private set => SetProperty(ref _isOutfitPickerOpen, value); }
@@ -146,6 +146,13 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public string PickerError { get => _pickerError; private set => SetProperty(ref _pickerError, value); }
     public string OutfitPickerCount => $"تم تحديد {_pendingOutfitIds.Count} طقم";
     public string ProductPickerCount => $"تم تحديد {_pendingProductIds.Count} قطعة";
+    public string OutfitPickerTotal => Ar.Money(_pendingOutfitIds.Sum(OutfitSelectionPrice));
+    public string ProductPickerTotal => Ar.Money(ProductOptions.Where(x => _pendingProductIds.Contains(x.Product.Id)).Sum(x => x.Product.RentalPrice));
+    public string ProductPickerCategory
+    {
+        get => _productPickerCategory;
+        set { if (SetProperty(ref _productPickerCategory, value)) RefreshProductPickerItems(); }
+    }
     public string OutfitSearch { get => _outfitSearch; set { if (SetProperty(ref _outfitSearch, value)) FilterOutfits(); } }
     public string ProductSearch { get => _productSearch; set { if (SetProperty(ref _productSearch, value)) FilterProducts(); } }
     public OutfitCatalogChoice? SelectedOutfit { get => _selectedOutfit; set => SetProperty(ref _selectedOutfit, value); }
@@ -158,10 +165,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
 
     public IRelayCommand<object> PickCustomerCommand { get; }
     public IRelayCommand ChangeCustomerCommand { get; }
-    public IAsyncRelayCommand NewCustomerCommand { get; }
-    public IAsyncRelayCommand CreateCustomerCommand { get; }
-    public IRelayCommand ShowNewCustomerCommand { get; }
-    public IRelayCommand CancelNewCustomerCommand { get; }
     public IRelayCommand<OutfitCatalogChoice> AddOutfitCommand { get; }
     public IRelayCommand OpenOutfitPickerCommand { get; }
     public IRelayCommand OpenIndependentProductPickerCommand { get; }
@@ -199,7 +202,9 @@ public sealed class BookingEditorViewModel : DialogViewModel
             OnPropertyChanged(nameof(CustomerPhone));
             OnPropertyChanged(nameof(MeasurementSummary));
             OnPropertyChanged(nameof(CustomerPickerVisible));
-            OnPropertyChanged(nameof(ReviewCustomer));
+            OnPropertyChanged(nameof(DraftCustomerName));
+            OnPropertyChanged(nameof(DraftCustomerPhone));
+            OnPropertyChanged(nameof(DraftCustomerAddress));
         }
     }
     public bool HasCustomer => Customer is not null;
@@ -257,6 +262,11 @@ public sealed class BookingEditorViewModel : DialogViewModel
         foreach (var product in inventoryRows.Select(r => r.Product).Where(p => p.Kind == ProductKind.Rental))
             _allSuits.Add(new SuitChoice(product, _images.Resolve(product.ImageFile)));
         ProductOptions.Reset(_allSuits.Select(s => new BookingProductOption { Product = s.Product, ImagePath = s.ImagePath }));
+        ProductPickerCategories.Reset(new[] { "الكل" }.Concat(ProductOptions
+            .Where(x => !x.Product.IsArchived && x.Product.Quantity > 0).Select(x => x.Product.Category)
+            .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)));
+        ProductPickerCategory = "الكل";
         FilterOutfits();
 
         if (original is { OutfitSnapshots.Count: > 0 })
@@ -276,6 +286,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
         var today = _clock.Today;
         _pickup = (original?.PickupDate ?? today).ToDateTime(TimeOnly.MinValue);
         _return = (original?.ReturnDate ?? today.AddDays(1)).ToDateTime(TimeOnly.MinValue);
+        OnPropertyChanged(nameof(Pickup));
+        OnPropertyChanged(nameof(Return));
 
         if (original is not null)
         {
@@ -374,6 +386,16 @@ public sealed class BookingEditorViewModel : DialogViewModel
             .Select(choice => new BookingOutfitPickerItem(choice, confirmed.Contains(choice.Outfit.Id),
                 choice.CanBook && !choice.Outfit.Components.Any(component =>
                     SelectedBookingProductIds().Contains(component.ProductId)), selected.Contains(choice.Outfit.Id), OutfitSelectionChanged)));
+        RefreshOutfitPickerSummary();
+    }
+
+    private void RefreshOutfitPickerSummary()
+    {
+        OutfitPickerSelectionSummary.Reset(_pendingOutfitIds.Select(id => new BookingSelectionSummaryRow(
+            OutfitCompositions.FirstOrDefault(x => x.OutfitId == id)?.OutfitName ?? _outfitRows.FirstOrDefault(x => x.Outfit.Id == id)?.Name ?? "",
+            Ar.Money(OutfitSelectionPrice(id)))).Where(x => x.Name.Length > 0));
+        OnPropertyChanged(nameof(OutfitPickerCount));
+        OnPropertyChanged(nameof(OutfitPickerTotal));
     }
 
     private void RefreshProductPickerItems()
@@ -382,23 +404,36 @@ public sealed class BookingEditorViewModel : DialogViewModel
         ProductPickerItems.Reset(ProductOptions
             .Where(option => Input.Matches(ProductSearch, option.Product.Name, option.Product.Code,
                 option.Product.Category, option.Product.Model, option.Product.Size, option.Product.Color))
+            .Where(option => ProductPickerCategory == "الكل" || string.Equals(option.Product.Category, ProductPickerCategory, StringComparison.CurrentCultureIgnoreCase))
             .Where(option => !SelectedCompositionProductIds.Contains(option.Product.Id) || confirmed.Contains(option.Product.Id))
             .Select(option => new BookingProductPickerItem(option, confirmed.Contains(option.Product.Id),
                 _pendingProductIds.Contains(option.Product.Id), ProductSelectionChanged)));
+        RefreshProductPickerSummary();
     }
+
+    private void RefreshProductPickerSummary()
+    {
+        ProductPickerSelectionSummary.Reset(ProductOptions.Where(x => _pendingProductIds.Contains(x.Product.Id))
+            .Select(x => new BookingSelectionSummaryRow(x.Product.Name, Ar.Money(x.Product.RentalPrice))));
+        OnPropertyChanged(nameof(ProductPickerCount));
+        OnPropertyChanged(nameof(ProductPickerTotal));
+    }
+
+    private decimal OutfitSelectionPrice(int outfitId) => OutfitCompositions.FirstOrDefault(x => x.OutfitId == outfitId)?.Total
+        ?? _outfitRows.FirstOrDefault(x => x.Outfit.Id == outfitId)?.Row.Price ?? 0m;
 
     private void OutfitSelectionChanged(BookingOutfitPickerItem item, bool selected)
     {
         if (selected) _pendingOutfitIds.Add(item.OutfitId);
         else _pendingOutfitIds.Remove(item.OutfitId);
-        OnPropertyChanged(nameof(OutfitPickerCount));
+        RefreshOutfitPickerSummary();
     }
 
     private void ProductSelectionChanged(BookingProductPickerItem item, bool selected)
     {
         if (selected) _pendingProductIds.Add(item.ProductId);
         else _pendingProductIds.Remove(item.ProductId);
-        OnPropertyChanged(nameof(ProductPickerCount));
+        RefreshProductPickerSummary();
     }
 
     private void ConfirmOutfitPicker()
@@ -518,7 +553,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public bool HasConflict => Lines.Any(l => !l.Suit.IsAvailable) ||
         (SuitsEditable && SelectedCompositionProductIds.Any(id => _allSuits.FirstOrDefault(s => s.Product.Id == id) is not { IsAvailable: true }));
 
-    public string ReviewCustomer => Customer is null ? "يلزم اختيار عميل" : $"{Customer.FullName} · {Customer.Phone} · {Customer.Address}";
     public string ReviewDates => Pickup is { } from && Return is { } to
         ? $"{Ar.Date(DateOnly.FromDateTime(from))} – {Ar.Date(DateOnly.FromDateTime(to))}" : "يلزم تحديد المواعيد";
 
@@ -572,57 +606,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
 
     private static BookingProductSnapshot Snapshot(Product product) => new(product.Id, product.Code, product.Name,
         product.RentalPrice, product.Category, product.Kind, product.Size, product.Color);
-
-    private async Task NewCustomerAsync()
-    {
-        var editor = new CustomerEditorViewModel(Ui, _customers, null);
-        if (!await Ui.Dialogs.ShowAsync(editor)) return;
-        await Ui.RunAsync(async () =>
-        {
-            _allCustomers = await _customers.ListAsync();
-            Customer = _allCustomers.First(c => c.Customer.Id == editor.SavedId).Customer;
-            FilterCustomers();
-        });
-    }
-
-    private async Task CreateCustomerAsync()
-    {
-        InlineCustomerError = "";
-        try
-        {
-            if (!Authorization.Allows("AddCustomer")) throw new RuleException("لا تملك صلاحية إضافة العملاء.");
-            var name = NewCustomerName.Trim();
-            var phone = CustomerService.NormalizePhone(NewCustomerPhone);
-            if (name.Length < 2) throw new RuleException("اكتب اسم العميل (حرفين على الأقل).");
-            if (phone.Count(char.IsDigit) < 8) throw new RuleException("اكتب رقم هاتف صحيحًا من 8 أرقام على الأقل.");
-            var duplicate = _allCustomers.FirstOrDefault(x => CustomerService.NormalizePhone(x.Customer.Phone) == phone);
-            if (duplicate is not null)
-            {
-                Customer = duplicate.Customer;
-                IsCreatingCustomer = false;
-                InlineCustomerError = "رقم الهاتف مسجل بالفعل؛ تم اختيار سجل العميل الموجود.";
-                return;
-            }
-
-            var input = new Customer { FullName = name, Phone = phone, Address = NewCustomerAddress.Trim() };
-            var id = await _customers.SaveAsync(input);
-            // The customer write is separate from BookingService. Keep it selected if booking save fails.
-            Customer = new Customer { Id = id, FullName = name, Phone = phone, Address = input.Address };
-            IsCreatingCustomer = false;
-            NewCustomerName = NewCustomerPhone = NewCustomerAddress = "";
-            if (Authorization.Allows("ViewCustomers"))
-            {
-                try { _allCustomers = await _customers.ListAsync(); }
-                catch (Exception ex) { Ui.Log.Write(ex); }
-            }
-            FilterCustomers();
-        }
-        catch (Exception ex)
-        {
-            if (ex is not RuleException) Ui.Log.Write(ex);
-            InlineCustomerError = ex is RuleException rule ? rule.Message : "تعذر إنشاء العميل. راجع البيانات وحاول مرة أخرى.";
-        }
-    }
 
     private void AddOutfit(OutfitCatalogChoice? choice)
     {
@@ -701,7 +684,62 @@ public sealed class BookingEditorViewModel : DialogViewModel
         Recalculate();
     }
 
+    public BookingDraft CreateDraftForReview() => CreateValidatedDraft();
+
+    public void ShowReviewValidationError(string message) => Error = message;
+
+    public async Task<int> SaveReviewedBookingAsync()
+    {
+        if (!IsNew) throw new InvalidOperationException("Only a new booking can be saved from the review page.");
+        var draft = CreateValidatedDraft();
+        return await _bookings.SaveAsync(draft);
+    }
+
+    public async Task ResetForNewBookingAsync()
+    {
+        foreach (var suit in _allSuits) suit.IsSelected = false;
+        Customer = null;
+        NewCustomerName = NewCustomerPhone = NewCustomerAddress = "";
+        InlineCustomerError = CustomerSearch = "";
+        SuitSearch = OutfitSearch = ProductSearch = "";
+        SelectedOutfit = null;
+        SelectedIndependentProduct = null;
+        SelectedAdditionalProduct = null;
+        ProductPickerCategory = "الكل";
+        Discount = Extra = ExtraNote = Notes = Deposit = "";
+        DepositMethod = Options.Methods[0];
+        _availableOnly = true;
+        _original = null;
+        IsCompositionAware = false;
+        CompositionHistoryError = null;
+        OnPropertyChanged(nameof(CompositionHistoryError));
+        _pendingOutfitIds.Clear();
+        _pendingProductIds.Clear();
+        IsOutfitPickerOpen = IsIndependentProductPickerOpen = false;
+        PickerError = SelectionError = "";
+        OutfitPickerItems.Clear();
+        ProductPickerItems.Clear();
+        OutfitPickerSelectionSummary.Clear();
+        ProductPickerSelectionSummary.Clear();
+        Lines.Clear();
+        OutfitCompositions.Clear();
+        _pickup = _return = null;
+        OnPropertyChanged(nameof(Pickup));
+        OnPropertyChanged(nameof(Return));
+        OnPropertyChanged(nameof(AvailableOnly));
+        OnPropertyChanged(nameof(IsNew));
+        Error = "";
+        await InitializeAsync(null, null, null);
+    }
+
     protected override async Task SubmitAsync()
+    {
+        if (IsNew) throw new RuleException("يجب إتمام تأكيد الحجز من صفحة المراجعة.");
+        var draft = CreateValidatedDraft();
+        await _bookings.SaveAsync(draft);
+    }
+
+    private BookingDraft CreateValidatedDraft()
     {
         if (CompositionHistoryError is not null) throw new RuleException(CompositionHistoryError);
         foreach (var composition in OutfitCompositions)
@@ -712,12 +750,16 @@ public sealed class BookingEditorViewModel : DialogViewModel
             return state.OriginalComponents.All(x => state.RemovedOptionalComponentIds.Contains(x.ComponentId)) && state.AdditionalProducts.Count == 0;
         }))
             throw new RuleException("أضف قطعة مستقلة أو طقمًا يحتوي على قطعة مختارة واحدة على الأقل.");
-        if (Customer is null) throw new RuleException("اختر العميل أولًا.");
+        if (Customer is null && !IsNew) throw new RuleException("اختر العميل أولًا.");
+        var newCustomer = Customer is null
+            ? CustomerService.ValidateBookingCustomer(NewCustomerName, NewCustomerPhone, NewCustomerAddress)
+            : null;
         if (Pickup is not { } from || Return is not { } to) throw new RuleException("حدد تاريخ الاستلام والإرجاع.");
         var draft = new BookingDraft
         {
             Id = _original?.Id,
-            CustomerId = Customer.Id,
+            CustomerId = Customer?.Id ?? 0,
+            NewCustomer = newCustomer,
             PickupDate = DateOnly.FromDateTime(from),
             ReturnDate = DateOnly.FromDateTime(to),
             Lines = Lines.Select(l => new BookingLine(l.Suit.Product.Id, Input.Amount(l.Price, "سعر الإيجار"), l.Notes)).ToList(),
@@ -739,8 +781,13 @@ public sealed class BookingEditorViewModel : DialogViewModel
             })).ToList();
         if (assigned.Distinct().Count() != assigned.Count) throw new RuleException("لا يمكن إضافة القطعة نفسها أكثر من مرة للحجز.");
         if (HasConflict) throw new RuleException("توجد قطعة مختارة غير متاحة في هذه المواعيد.");
-        await _bookings.SaveAsync(BookingCompositionDraftMapper.ApplyCompositionState(
-            draft, OutfitCompositions.Select(c => c.ToComposition()), IsCompositionAware || OutfitCompositions.Count > 0));
+        if (draft.Discount > SubtotalValue + draft.ExtraCharges)
+            throw new RuleException("الخصم أكبر من قيمة الحجز.");
+        if (IsNew && draft.Deposit > TotalValue)
+            throw new RuleException("العربون أكبر من إجمالي الحجز.");
+        if (draft.Discount > 0) Authorization.Demand("ApplyDiscount");
+        return BookingCompositionDraftMapper.ApplyCompositionState(
+            draft, OutfitCompositions.Select(c => c.ToComposition()), IsCompositionAware || OutfitCompositions.Count > 0);
     }
 }
 

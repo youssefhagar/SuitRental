@@ -9,7 +9,7 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                         <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621; &#x648;&#x627;&#x644;&#x639;&#x648;&#x62F;&#x629;" Command="{Binding BackCommand}" MinWidth="120" Margin="0,0,8,0"/>
-                        <Button Content="&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x627;&#x644;&#x62D;&#x62C;&#x632;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmCommand}" MinWidth="150"/>
+                        <Button Content="&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x627;&#x644;&#x62D;&#x62C;&#x632;" Style="{StaticResource Primary}" Command="{Binding ReviewCommand}" MinWidth="150"/>
                     </StackPanel>
                     <Border Background="{StaticResource DangerSoft}" Padding="8" CornerRadius="6"
                             Visibility="{Binding Editor.HasError, Converter={StaticResource Show}}">
@@ -36,14 +36,24 @@
                         </DockPanel>
                         <TextBox Text="{Binding Editor.OutfitSearch, UpdateSourceTrigger=PropertyChanged}" Margin="0,10,0,4" c:Ux.Hint="&#x627;&#x628;&#x62D;&#x62B; &#x628;&#x627;&#x633;&#x645; &#x627;&#x644;&#x637;&#x642;&#x645; &#x623;&#x648; &#x645;&#x643;&#x648;&#x646;&#x627;&#x62A;&#x647;"/>
                     </StackPanel>
-                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <TextBlock Text="{Binding Editor.OutfitPickerCount}" Style="{StaticResource Strong}" VerticalAlignment="Center"/>
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                            <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621;" Command="{Binding Editor.CancelSelectionPickerCommand}" Margin="0,0,8,0"/>
-                            <Button Content="&#x625;&#x636;&#x627;&#x641;&#x629; &#x627;&#x644;&#x623;&#x637;&#x642;&#x645;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmOutfitPickerCommand}"/>
-                        </StackPanel>
-                        <TextBlock Text="{Binding Editor.PickerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,12,0"/>
-                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <Border Style="{StaticResource Panel}" Padding="8" Margin="0,0,0,8">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Margin="12,0,0,0"><TextBlock Text="{Binding Editor.OutfitPickerCount}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding Editor.OutfitPickerTotal}" Foreground="{StaticResource Navy}" FontWeight="Bold"/></StackPanel>
+                                <ItemsControl ItemsSource="{Binding Editor.OutfitPickerSelectionSummary}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4,2"><TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="SemiBold" Margin="6,0"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="210"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621;" Command="{Binding Editor.CancelSelectionPickerCommand}" Margin="0,0,8,0"/>
+                                <Button Content="&#x625;&#x636;&#x627;&#x641;&#x629; &#x627;&#x644;&#x623;&#x637;&#x642;&#x645;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmOutfitPickerCommand}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Editor.PickerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                        </DockPanel>
+                    </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding Editor.OutfitPickerItems}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -81,16 +91,29 @@
                                 <TextBlock Text="&#x645;&#x646;&#x62A;&#x62C;&#x627;&#x62A; &#x627;&#x644;&#x625;&#x64A;&#x62C;&#x627;&#x631; &#x627;&#x644;&#x645;&#x62A;&#x627;&#x62D;&#x629; &#x641;&#x642;&#x637;" Style="{StaticResource Muted}"/>
                             </StackPanel>
                         </DockPanel>
-                        <TextBox Text="{Binding Editor.ProductSearch, UpdateSourceTrigger=PropertyChanged}" Margin="0,10,0,4" c:Ux.Hint="&#x627;&#x628;&#x62D;&#x62B; &#x628;&#x627;&#x644;&#x627;&#x633;&#x645; &#x623;&#x648; &#x627;&#x644;&#x641;&#x626;&#x629; &#x623;&#x648; &#x627;&#x644;&#x645;&#x642;&#x627;&#x633; &#x623;&#x648; &#x627;&#x644;&#x644;&#x648;&#x646;"/>
+                        <Grid Margin="0,10,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="190"/></Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding Editor.ProductSearch, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="&#x627;&#x628;&#x62D;&#x62B; &#x628;&#x627;&#x644;&#x627;&#x633;&#x645; &#x623;&#x648; &#x627;&#x644;&#x643;&#x648;&#x62F; &#x623;&#x648; &#x627;&#x644;&#x641;&#x626;&#x629; &#x623;&#x648; &#x627;&#x644;&#x645;&#x642;&#x627;&#x633; &#x623;&#x648; &#x627;&#x644;&#x644;&#x648;&#x646;"/>
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding Editor.ProductPickerCategories}" SelectedItem="{Binding Editor.ProductPickerCategory}" ToolTip="&#x627;&#x644;&#x641;&#x626;&#x629;"/>
+                        </Grid>
                     </StackPanel>
-                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <TextBlock Text="{Binding Editor.ProductPickerCount}" Style="{StaticResource Strong}" VerticalAlignment="Center"/>
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                            <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621;" Command="{Binding Editor.CancelSelectionPickerCommand}" Margin="0,0,8,0"/>
-                            <Button Content="&#x625;&#x636;&#x627;&#x641;&#x629; &#x627;&#x644;&#x642;&#x637;&#x639;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmIndependentProductPickerCommand}"/>
-                        </StackPanel>
-                        <TextBlock Text="{Binding Editor.PickerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,12,0"/>
-                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <Border Style="{StaticResource Panel}" Padding="8" Margin="0,0,0,8">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Margin="12,0,0,0"><TextBlock Text="{Binding Editor.ProductPickerCount}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding Editor.ProductPickerTotal}" Foreground="{StaticResource Navy}" FontWeight="Bold"/></StackPanel>
+                                <ItemsControl ItemsSource="{Binding Editor.ProductPickerSelectionSummary}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4,2"><TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="SemiBold" Margin="6,0"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="190"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621;" Command="{Binding Editor.CancelSelectionPickerCommand}" Margin="0,0,8,0"/>
+                                <Button Content="&#x625;&#x636;&#x627;&#x641;&#x629; &#x627;&#x644;&#x642;&#x637;&#x639;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmIndependentProductPickerCommand}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Editor.PickerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                        </DockPanel>
+                    </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding Editor.ProductPickerItems}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

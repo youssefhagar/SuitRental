@@ -16,11 +16,13 @@ using SuitRental.Infrastructure;
 
 namespace SuitRental.Desktop.Services;
 
-public sealed record Toast(string Message, Tone Tone, string IconKey);
+public sealed record Toast(string Message, Tone Tone, string IconKey, bool IsBookingCreated = false,
+    string CustomerName = "", string CustomerPhone = "", string Paid = "", string Remaining = "");
 
 /// <summary>Short messages shown at the bottom of whichever window is in front.</summary>
 public sealed class ToastService : INotifier
 {
+    private readonly Dictionary<Toast, DispatcherTimer> _timers = new();
     public ObservableCollection<Toast> Items { get; } = new();
 
     /// <summary>Lets the toast control in every window show the same list.</summary>
@@ -28,7 +30,22 @@ public sealed class ToastService : INotifier
 
     public ToastService() => Current = this;
 
-    public void Clear() => Items.Clear();
+    public void Clear() => DismissAll();
+
+    public void Dismiss(Toast toast)
+    {
+        if (_timers.Remove(toast, out var timer))
+        {
+            timer.Stop();
+            timer.Tick -= OnTimerTick;
+        }
+        Items.Remove(toast);
+    }
+
+    public void DismissAll()
+    {
+        foreach (var toast in Items.ToArray()) Dismiss(toast);
+    }
 
     public void Show(ToastKind kind, string message)
     {
@@ -39,11 +56,31 @@ public sealed class ToastService : INotifier
             ToastKind.Error => new Toast(message, Tone.Danger, "Icon.TriangleAlert"),
             _ => new Toast(message, Tone.Info, "Icon.Info")
         };
+        Add(toast, TimeSpan.FromSeconds(kind == ToastKind.Success ? 3.5 : 7));
+    }
+
+    public void BookingCreated(BookingCreatedNotification notification)
+    {
+        var toast = new Toast("", Tone.Success, "Icon.CircleCheck", true,
+            notification.CustomerName, notification.CustomerPhone, notification.Paid, notification.Remaining);
+        Add(toast, TimeSpan.FromSeconds(7));
+    }
+
+    private void Add(Toast toast, TimeSpan duration)
+    {
+        DismissAll();
         Items.Add(toast);
-        while (Items.Count > 3) Items.RemoveAt(0);
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(kind == ToastKind.Success ? 3.5 : 7) };
-        timer.Tick += (_, _) => { timer.Stop(); Items.Remove(toast); };
+        var timer = new DispatcherTimer { Interval = duration };
+        timer.Tick += OnTimerTick;
+        _timers.Add(toast, timer);
         timer.Start();
+    }
+
+    private void OnTimerTick(object? sender, EventArgs e)
+    {
+        if (sender is not DispatcherTimer timer) return;
+        var toast = _timers.FirstOrDefault(pair => ReferenceEquals(pair.Value, timer)).Key;
+        if (toast is not null) Dismiss(toast);
     }
 }
 

@@ -1,5 +1,6 @@
 using SuitRental.Application;
 using SuitRental.Domain;
+using SuitRental.Desktop.ViewModels;
 
 namespace SuitRental.Tests;
 
@@ -23,7 +24,23 @@ public sealed class MemoryStore : IDataStore, IDataSession
     public void Remove<T>(T entity) where T : Entity => Set(typeof(T)).Remove(entity);
 
     public Task<TResult> ReadAsync<TResult>(Func<IDataSession, TResult> query) => Run(query);
-    public Task<TResult> WriteAsync<TResult>(Func<IDataSession, TResult> change) => Run(change);
+    public async Task<TResult> WriteAsync<TResult>(Func<IDataSession, TResult> change)
+    {
+        var originalKeys = _sets.Keys.ToHashSet();
+        var originalCounts = _sets.ToDictionary(pair => pair.Key, pair => pair.Value.Count);
+        var originalNextId = _nextId;
+        try { return await Run(change); }
+        catch
+        {
+            foreach (var key in _sets.Keys.ToArray())
+            {
+                if (!originalKeys.Contains(key)) _sets.Remove(key);
+                else if (_sets[key].Count > originalCounts[key]) _sets[key].RemoveRange(originalCounts[key], _sets[key].Count - originalCounts[key]);
+            }
+            _nextId = originalNextId;
+            throw;
+        }
+    }
 
     private Task<TResult> Run<TResult>(Func<IDataSession, TResult> work)
     {
@@ -50,6 +67,41 @@ public sealed class FakeImages : IImageStore
     public string Import(string sourcePath) => $"img{++_n}.png";
     public void Delete(string? fileName) { if (fileName is not null) Deleted.Add(fileName); }
     public string? Resolve(string? fileName) => fileName;
+}
+
+public sealed class RecordingNotifier : INotifier
+{
+    public List<(ToastKind Kind, string Message)> Messages { get; } = new();
+    public List<BookingCreatedNotification> BookingNotifications { get; } = new();
+    public Action? BookingCreatedCallback { get; set; }
+    public void Show(ToastKind kind, string message) => Messages.Add((kind, message));
+    public void BookingCreated(BookingCreatedNotification notification)
+    {
+        BookingNotifications.Add(notification);
+        BookingCreatedCallback?.Invoke();
+    }
+}
+
+public sealed class QuietUiSounds : IUiSounds
+{
+    public void Play(UiSound sound) { }
+    public void Configure(bool enabled, int volume) { }
+}
+
+public sealed class TestErrorLog : IErrorLog
+{
+    public List<Exception> Errors { get; } = new();
+    public void Write(Exception exception) => Errors.Add(exception);
+}
+
+public sealed class NoopDialogService : IDialogService
+{
+    public Task<bool> ShowAsync(DialogViewModel dialog) => Task.FromResult(false);
+    public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool destructive = false) => Task.FromResult(false);
+    public string? PickImage() => null;
+    public bool CanDecodeImage(string path) => false;
+    public string? PickSaveFile(string suggestedName, string filter) => null;
+    public void OpenFolder(string path) { }
 }
 
 public sealed class World

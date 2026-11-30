@@ -3,11 +3,14 @@ using SuitRental.Domain;
 namespace SuitRental.Application;
 
 public sealed record BookingLine(int ProductId, decimal Price, string Notes = "");
+public sealed record BookingCustomerDraft(string FullName, string Phone, string Address);
 
 public sealed class BookingDraft
 {
     public int? Id { get; set; }
     public int CustomerId { get; set; }
+    /// <summary>New customer details created within the booking unit of work.</summary>
+    public BookingCustomerDraft? NewCustomer { get; set; }
     public DateOnly PickupDate { get; set; }
     public DateOnly ReturnDate { get; set; }
     /// <summary>Legacy independent lines. When compositions are supplied, these remain outside outfits.</summary>
@@ -47,22 +50,33 @@ public sealed class BookingService
     {
         Authorization.Demand(d.Id is null ? "CreateBooking" : "EditBooking");
         if (d.Discount > 0) Authorization.Demand("ApplyDiscount");
-        var booking = await _store.WriteAsync(s => Save(s, d));
+        var booking = await _store.WriteAsync(s =>
+        {
+            Customer? newCustomer = null;
+            if (d.NewCustomer is not null)
+            {
+                if (d.Id is not null) throw new RuleException("A new customer cannot be supplied while editing a booking.");
+                if (d.CustomerId != 0) throw new RuleException("Supply either an existing customer or new customer details, not both.");
+                Authorization.Demand("AddCustomer");
+                newCustomer = CustomerService.CreateForBooking(s, _clock, d.NewCustomer);
+            }
+            return Save(s, d, newCustomer);
+        });
         return booking.Id;
     }
 
-    private Booking Save(IDataSession s, BookingDraft d)
+    private Booking Save(IDataSession s, BookingDraft d, Customer? newCustomer = null)
     {
         if (d.Id is int existingId && d.OutfitCompositions is null &&
             s.Require<Booking>(existingId, Missing).OutfitSnapshots.Count > 0)
             throw new RuleException("ÙŠØ¬Ø¨ Ø¥Ø±Ø³Ø§Ù„ ØªÙƒÙˆÙŠÙ†Ø§Øª Ø§Ù„Ø£Ø·Ù‚Ù… Ø§Ù„Ù…Ø­ÙÙˆØ¸Ø© Ù…Ø¹ Ø§Ù„ØªØ¹Ø¯ÙŠÙ„ Ù„Ù„Ø­ÙØ§Ø¸ Ø¹Ù„Ù‰ Ø§Ù„Ø³Ø¬Ù„ Ø§Ù„ØªØ§Ø±ÙŠØ®ÙŠ.");
-        if (d.OutfitCompositions is not null) return SaveWithCompositions(s, d);
+        if (d.OutfitCompositions is not null) return SaveWithCompositions(s, d, newCustomer);
         var today = _clock.Today;
         var existing = d.Id is int id ? s.Require<Booking>(id, Missing) : null;
         if (existing is not null && existing.Status is BookingStatus.Returned or BookingStatus.Cancelled)
             throw new RuleException("لا يمكن تعديل حجز منتهٍ أو ملغى.");
 
-        var customer = s.Require<Customer>(d.CustomerId, "اختر العميل أولًا.");
+        var customer = newCustomer ?? s.Require<Customer>(d.CustomerId, "اختر العميل أولًا.");
         if (d.Lines.Count == 0) throw new RuleException("أضف بدلة واحدة على الأقل إلى الحجز.");
         if (d.Lines.Select(l => l.ProductId).Distinct().Count() != d.Lines.Count)
             throw new RuleException("تمت إضافة نفس القطعة أكثر من مرة.");
@@ -162,13 +176,13 @@ public sealed class BookingService
         return booking;
     }
 
-    private Booking SaveWithCompositions(IDataSession s, BookingDraft d)
+    private Booking SaveWithCompositions(IDataSession s, BookingDraft d, Customer? newCustomer = null)
     {
         var today = _clock.Today;
         var existing = d.Id is int id ? s.Require<Booking>(id, Missing) : null;
         if (existing is not null && existing.Status is BookingStatus.Returned or BookingStatus.Cancelled)
             throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ¹Ø¯ÙŠÙ„ Ø­Ø¬Ø² Ù…Ù†ØªÙ‡Ù Ø£Ùˆ Ù…Ù„ØºÙ‰.");
-        var customer = s.Require<Customer>(d.CustomerId, "Ø§Ø®ØªØ± Ø§Ù„Ø¹Ù…ÙŠÙ„ Ø£ÙˆÙ„Ù‹Ø§.");
+        var customer = newCustomer ?? s.Require<Customer>(d.CustomerId, "اختر العميل أولًا.");
         if (d.ReturnDate < d.PickupDate) throw new RuleException("ØªØ§Ø±ÙŠØ® Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹ ÙŠØ¬Ø¨ Ø£Ù† ÙŠÙƒÙˆÙ† ÙÙŠ ÙŠÙˆÙ… Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù… Ø£Ùˆ Ø¨Ø¹Ø¯Ù‡.");
         if (d.PickupDate < today && (existing is null || existing.PickupDate != d.PickupDate))
             throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø£Ù† ÙŠÙƒÙˆÙ† ØªØ§Ø±ÙŠØ® Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù… ÙÙŠ Ø§Ù„Ù…Ø§Ø¶ÙŠ.");

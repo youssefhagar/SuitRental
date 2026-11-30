@@ -9,9 +9,13 @@ namespace SuitRental.Desktop.ViewModels;
 
 public enum ToastKind { Success, Warning, Error, Info }
 
+public sealed record BookingCreatedNotification(string CustomerName, string CustomerPhone, string Paid, string Remaining);
+
 public interface INotifier
 {
     void Show(ToastKind kind, string message);
+    void BookingCreated(BookingCreatedNotification notification) =>
+        Show(ToastKind.Success, $"تم إنشاء الحجز بنجاح · {notification.CustomerName} · {notification.CustomerPhone} · المدفوع {notification.Paid} · المتبقي {notification.Remaining}");
 }
 
 public interface IDialogService

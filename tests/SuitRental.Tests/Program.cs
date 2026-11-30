@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using SuitRental.Application;
 using SuitRental.Domain;
 using SuitRental.Desktop.ViewModels;
+using SuitRental.Desktop.Services;
 using SuitRental.Tests;
 
 int passed = 0, failed = 0;
@@ -672,7 +673,232 @@ await Test("booking product selection labels omit product codes", _ =>
     return Task.CompletedTask;
 });
 
+Ui TestUi(RecordingNotifier notifier, TestErrorLog? log = null) =>
+    new(notifier, new NoopDialogService(), new QuietUiSounds(), log ?? new TestErrorLog());
+
+async Task<BookingEditorViewModel> NewBookingEditor(World world, Ui ui, ReadyMadeOutfitService outfits)
+{
+    var editor = new BookingEditorViewModel(ui, world.Bookings, world.Customers, world.Inventory,
+        world.Settings, outfits, world.Images, world.Clock);
+    await editor.InitializeAsync(null, null, null);
+    return editor;
+}
+
+Console.WriteLine("Booking selection sessions and review workflow");
+await Test("outfit and independent product sessions support multi-select, category filters, cancellation, and reopen", async w =>
+{
+    var notifier = new RecordingNotifier();
+    var ui = TestUi(notifier);
+    var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    foreach (var (name, price) in new[] { ("Outfit A", 500m), ("Outfit B", 600m), ("Outfit C", 700m) })
+    {
+        var productId = await w.Inventory.SaveAsync(new Product { Code = $"COMP-{name[^1]}", Name = $"Component {name[^1]}",
+            Category = "Shirts", Size = "M", Kind = ProductKind.Rental, RentalPrice = 100m, SalePrice = 0, Quantity = 1 });
+        var outfit = new ReadyMadeOutfit { Name = name, PricingMode = OutfitPricingMode.Fixed, FixedPrice = price, IsActive = true };
+        w.Store.Add(outfit);
+        var component = new ReadyMadeOutfitComponent { OutfitId = outfit.Id, ProductId = productId, IsRequired = true, DisplayOrder = 0 };
+        w.Store.Add(component);
+        outfit.Components.Add(component);
+    }
+    var shirtId = await w.Inventory.SaveAsync(new Product { Code = "SKU-SHIRT", Name = "Rental Shirt", Category = "Shirts", Size = "L",
+        Kind = ProductKind.Rental, RentalPrice = 120m, SalePrice = 0, Quantity = 1 });
+    var accessoryId = await w.Inventory.SaveAsync(new Product { Code = "SKU-ACC", Name = "Rental Accessory", Category = "Accessories", Color = "Gold",
+        Kind = ProductKind.Rental, RentalPrice = 80m, SalePrice = 0, Quantity = 1 });
+    var otherProductId = await w.Inventory.SaveAsync(new Product { Code = "SKU-OTHER", Name = "Extra Rental Item", Category = "Accessories",
+        Kind = ProductKind.Rental, RentalPrice = 45m, SalePrice = 0, Quantity = 1 });
+    var retailId = await w.Inventory.SaveAsync(new Product { Code = "SKU-RETAIL", Name = "Retail only", Category = "Accessories",
+        Kind = ProductKind.Retail, RentalPrice = 90m, SalePrice = 200m, Quantity = 5 });
+    var editor = await NewBookingEditor(w, ui, outfits);
+
+    editor.OpenOutfitPickerCommand.Execute(null);
+    Equal(3, editor.OutfitPickerItems.Count);
+    Check(editor.OutfitPickerItems.All(x => x.CanToggle), string.Join(" | ", editor.OutfitPickerItems.Select(x => $"{x.Name}:{x.CanToggle}:{x.Choice.CanBook}")));
+    editor.OutfitPickerItems[0].IsSelected = true;
+    editor.OutfitPickerItems[1].IsSelected = true;
+    Equal(2, editor.OutfitPickerSelectionSummary.Count);
+    Equal(Ar.Money(1100m), editor.OutfitPickerTotal);
+    editor.ConfirmOutfitPickerCommand.Execute(null);
+    Equal(2, editor.OutfitCompositions.Count);
+
+    editor.OpenOutfitPickerCommand.Execute(null);
+    editor.OutfitPickerItems.Single(x => x.Name == "Outfit C").IsSelected = true;
+    editor.CancelSelectionPickerCommand.Execute(null);
+    Equal(2, editor.OutfitCompositions.Count);
+    editor.OpenOutfitPickerCommand.Execute(null);
+    var third = editor.OutfitPickerItems.Single(x => x.Name == "Outfit C");
+    third.IsSelected = true;
+    Equal(3, editor.OutfitPickerSelectionSummary.Count);
+    editor.ConfirmOutfitPickerCommand.Execute(null);
+    Equal(3, editor.OutfitCompositions.Count);
+    editor.OpenOutfitPickerCommand.Execute(null);
+    editor.ConfirmOutfitPickerCommand.Execute(null);
+    Equal(3, editor.OutfitCompositions.Count);
+
+    editor.OpenIndependentProductPickerCommand.Execute(null);
+    Check(editor.ProductPickerCategories.Contains("الكل") && editor.ProductPickerCategories.Contains("Shirts") && editor.ProductPickerCategories.Contains("Accessories"));
+    editor.ProductPickerCategory = "Accessories";
+    Check(editor.ProductPickerItems.All(x => x.Category == "Accessories"));
+    Check(editor.ProductPickerItems.All(x => x.ProductId != retailId));
+    editor.ProductPickerItems.Single(x => x.ProductId == accessoryId).IsSelected = true;
+    editor.CancelSelectionPickerCommand.Execute(null);
+    Equal(0, editor.Lines.Count);
+
+    editor.OpenIndependentProductPickerCommand.Execute(null);
+    editor.ProductPickerCategory = "الكل";
+    editor.ProductPickerItems.Single(x => x.ProductId == shirtId).IsSelected = true;
+    editor.ProductPickerItems.Single(x => x.ProductId == accessoryId).IsSelected = true;
+    Equal(2, editor.ProductPickerSelectionSummary.Count);
+    Equal(Ar.Money(200m), editor.ProductPickerTotal);
+    editor.ConfirmIndependentProductPickerCommand.Execute(null);
+    Equal(2, editor.Lines.Count);
+    Check(editor.Lines.All(x => x.Suit.Product.Id != retailId));
+    editor.OpenIndependentProductPickerCommand.Execute(null);
+    editor.ProductPickerItems.Single(x => x.ProductId == otherProductId).IsSelected = true;
+    editor.CancelSelectionPickerCommand.Execute(null);
+    Equal(2, editor.Lines.Count);
+    editor.OpenIndependentProductPickerCommand.Execute(null);
+    editor.ConfirmIndependentProductPickerCommand.Execute(null);
+    Equal(2, editor.Lines.Count);
+});
+
+await Test("review navigation does not save, back preserves draft, and final save notifies then resets", async w =>
+{
+    var notifier = new RecordingNotifier();
+    var ui = TestUi(notifier);
+    var bookingCountAtNotification = -1;
+    notifier.BookingCreatedCallback = () => bookingCountAtNotification = w.Store.All<Booking>().Count;
+    var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    var customerId = await w.Customer("01044556677", "Review Customer");
+    var productId = await w.Suit("REVIEW-SUIT", 500m);
+    var editor = await NewBookingEditor(w, ui, outfits);
+    editor.PickCustomerCommand.Execute((await w.Customers.ListAsync()).Single());
+    editor.ToggleSuitCommand.Execute(editor.Suits.Single(x => x.Product.Id == productId));
+    editor.Lines[0].Notes = "Keep these notes";
+    editor.Deposit = "125";
+    editor.ProductSearch = "temporary filter";
+
+    var page = new BookingCreationPageViewModel(ui, editor);
+    BookingReviewPageViewModel? review = null;
+    page.ReviewRequested += value => review = value;
+    editor.Discount = "600";
+    page.ReviewCommand.Execute(null);
+    Check(review is null && editor.HasError);
+    editor.Discount = "";
+    page.ReviewCommand.Execute(null);
+    Check(review is not null);
+    Equal(0, (await w.Bookings.ListAsync()).Count);
+    Equal("Review Customer", review!.CustomerName);
+    Equal("01044556677", review.CustomerPhone);
+    Equal(Ar.Money(500m), review.Subtotal);
+    Equal(Ar.Money(125m), review.Paid);
+    var retainedEditor = review.Editor;
+    var retainedNote = editor.Lines[0].Notes;
+    var retainedSearch = editor.ProductSearch;
+    var returnedToEdit = false;
+    review.BackRequested += () => returnedToEdit = true;
+    review.BackToEditCommand.Execute(null);
+    Check(returnedToEdit && ReferenceEquals(editor, retainedEditor));
+    Equal(retainedNote, editor.Lines[0].Notes);
+    Equal(retainedSearch, editor.ProductSearch);
+
+    review = null;
+    // A command reuses the same editor while creating a fresh review projection.
+    page.ReviewRequested += value => review = value;
+    page.ReviewCommand.Execute(null);
+    Check(review is not null);
+    await review!.CompleteBookingCommand.ExecuteAsync(null);
+    var savedRows = await w.Bookings.ListAsync();
+    Equal(1, savedRows.Count);
+    var saved = await w.Bookings.GetAsync(savedRows[0].Id);
+    Equal(1, saved.Items.Count);
+    Equal(productId, saved.Items[0].ProductId);
+    Equal(1, notifier.BookingNotifications.Count);
+    Equal(1, bookingCountAtNotification);
+    Equal("Review Customer", notifier.BookingNotifications[0].CustomerName);
+    Equal("01044556677", notifier.BookingNotifications[0].CustomerPhone);
+    Equal(Ar.Money(125m), notifier.BookingNotifications[0].Paid);
+    Equal(Ar.Money(375m), notifier.BookingNotifications[0].Remaining);
+    Check(editor.Customer is null && editor.Lines.Count == 0 && editor.OutfitCompositions.Count == 0);
+    Equal("", editor.ProductSearch);
+    Equal("", editor.Deposit);
+    Equal(w.Clock.Now.Date, editor.Pickup!.Value.Date);
+    Equal(1, (await w.Customers.ListAsync()).Count(x => x.Customer.Id == customerId));
+});
+
+await Test("review validation and failed final save retain the draft and do not notify success", async w =>
+{
+    var notifier = new RecordingNotifier();
+    var ui = TestUi(notifier);
+    var bookingCountAtNotification = -1;
+    notifier.BookingCreatedCallback = () => bookingCountAtNotification = w.Store.All<Booking>().Count;
+    var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    var productId = await w.Suit("CONFLICT-SUIT", 450m);
+    var editor = await NewBookingEditor(w, ui, outfits);
+    var page = new BookingCreationPageViewModel(ui, editor);
+    BookingReviewPageViewModel? review = null;
+    page.ReviewRequested += value => review = value;
+    page.ReviewCommand.Execute(null);
+    Check(review is null && editor.HasError);
+
+    editor.NewCustomerName = "Inline Customer";
+    editor.NewCustomerPhone = "01099887766";
+    editor.NewCustomerAddress = "Test address";
+    editor.ToggleSuitCommand.Execute(editor.Suits.Single(x => x.Product.Id == productId));
+    editor.Deposit = "50";
+    editor.Notes = "Preserve on failure";
+    var conflictCustomerId = await w.Customers.SaveAsync(new Customer { FullName = "Conflict Customer", Phone = "01111112222" });
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = conflictCustomerId, PickupDate = w.Day(0), ReturnDate = w.Day(1),
+        Lines = [new BookingLine(productId, 450m)] });
+
+    page.ReviewCommand.Execute(null);
+    Check(review is not null);
+    await review!.CompleteBookingCommand.ExecuteAsync(null);
+    Check(review.Error.Length > 0);
+    Equal(0, notifier.BookingNotifications.Count);
+    Check((await w.Bookings.ListAsync()).Count == 1, "conflict booking retained");
+    Check(editor.Customer is null && editor.Lines.Count == 1);
+    Equal("Inline Customer", editor.NewCustomerName);
+    Equal("01099887766", editor.NewCustomerPhone);
+    Equal("Preserve on failure", editor.Notes);
+    Equal("50", editor.Deposit);
+    Check((await w.Customers.ListAsync()).Count == 1, "failed atomic save leaves only the conflict customer");
+
+    review.BackToEditCommand.Execute(null);
+    Equal("Inline Customer", editor.NewCustomerName);
+    Equal("01099887766", editor.NewCustomerPhone);
+    Equal("Test address", editor.NewCustomerAddress);
+    Equal("Preserve on failure", editor.Notes);
+    Equal(1, editor.Lines.Count);
+    editor.Pickup = w.Clock.Now.AddDays(5);
+    editor.Return = w.Clock.Now.AddDays(6);
+    review = null;
+    page.ReviewRequested += value => review = value;
+    page.ReviewCommand.Execute(null);
+    await review!.CompleteBookingCommand.ExecuteAsync(null);
+    Check(review.Error.Length == 0, "retry failed: " + review.Error);
+    Equal(1, notifier.BookingNotifications.Count);
+    Equal(2, bookingCountAtNotification);
+    Check((await w.Customers.ListAsync()).Count == 2, "successful retry creates exactly one customer");
+    Check(editor.Customer is null && editor.Lines.Count == 0);
+    Check((await w.Bookings.ListAsync()).Count == 2, "successful retry creates exactly one booking");
+});
+
 Console.WriteLine("Text, input, sounds");
+await Test("toast replacement and dismissal clean up the active notification", w =>
+{
+    var toast = new ToastService();
+    toast.Show(ToastKind.Info, "First");
+    Equal(1, toast.Items.Count);
+    toast.BookingCreated(new BookingCreatedNotification("Customer", "01000000000", "100", "50"));
+    Equal(1, toast.Items.Count);
+    Check(toast.Items.Single().IsBookingCreated);
+    toast.Dismiss(toast.Items.Single());
+    Equal(0, toast.Items.Count);
+    toast.Show(ToastKind.Error, "Retry");
+    toast.Clear();
+    Equal(0, toast.Items.Count);
+    return Task.CompletedTask;
+});
 await Test("Arabic digits, separators and search folding", w =>
 {
     Check(Input.TryAmount("١٬٢٥٠٫٥", out var v) && v == 1250.5m);

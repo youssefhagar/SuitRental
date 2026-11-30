@@ -4,48 +4,23 @@
              xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
     <Grid>
         <Grid Margin="2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="0.85*"/></Grid.ColumnDefinitions>
-            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel>
-                <TextBlock Text="العميل" Style="{StaticResource H2}"/>
-                <Border Style="{StaticResource Panel}" Padding="12" Margin="0,0,0,10" Visibility="{Binding HasCustomer, Converter={StaticResource Show}}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Left" Style="{StaticResource Small}" Content="تغيير" Command="{Binding ChangeCustomerCommand}"/>
-                        <StackPanel>
-                            <TextBlock Text="{Binding CustomerName}" FontWeight="Bold"/>
-                            <TextBlock Text="{Binding CustomerPhone}" Style="{StaticResource Muted}"/>
-                            <TextBlock Text="{Binding Customer.Address}" Style="{StaticResource Muted}"/>
-                            <TextBlock Text="{Binding MeasurementSummary}" Style="{StaticResource Muted}"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-                <StackPanel Visibility="{Binding CustomerPickerVisible, Converter={StaticResource Show}}">
-                    <DockPanel Margin="0,0,0,5">
-                        <Button DockPanel.Dock="Left" Content="عميل جديد" Command="{Binding ShowNewCustomerCommand}" IsEnabled="{Binding CanCreateCustomer}" Margin="8,0,0,0"/>
-                        <TextBox Text="{Binding CustomerSearch, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث باسم العميل أو رقم الهاتف"/>
-                    </DockPanel>
-                    <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding CustomerResults}" MaxHeight="100">
-                        <ListBox.ItemTemplate><DataTemplate>
-                            <Button Style="{StaticResource Link}" Command="{Binding DataContext.PickCustomerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                                <DockPanel><TextBlock DockPanel.Dock="Left" Text="{Binding Customer.Phone}" Style="{StaticResource Muted}" Margin="10,0"/><TextBlock Text="{Binding Customer.FullName}"/></DockPanel>
-                            </Button>
-                        </DataTemplate></ListBox.ItemTemplate>
-                    </ListBox>
-                </StackPanel>
-                <Border Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,10" Visibility="{Binding IsCreatingCustomer, Converter={StaticResource Show}}">
-                    <StackPanel>
-                        <TextBlock Text="إنشاء عميل داخل الحجز" Style="{StaticResource Strong}"/>
-                        <TextBox Text="{Binding NewCustomerName, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="اسم العميل" Margin="0,5"/>
-                        <TextBox Text="{Binding NewCustomerPhone, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="رقم الهاتف" Margin="0,5"/>
-                        <TextBox Text="{Binding NewCustomerAddress, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="العنوان" Margin="0,5"/>
-                        <TextBlock Text="{Binding InlineCustomerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                            <Button Content="إنشاء واختيار" Style="{StaticResource Primary}" Command="{Binding CreateCustomerCommand}"/>
-                            <Button Content="العودة للبحث" Command="{Binding CancelNewCustomerCommand}" Margin="8,0,0,0"/>
-                        </StackPanel>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
+                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel>
+                    <TextBlock Text="&#x645;&#x639;&#x644;&#x648;&#x645;&#x627;&#x62A; &#x627;&#x644;&#x639;&#x645;&#x64A;&#x644;" Style="{StaticResource H2}"/>
+                    <Border Style="{StaticResource Panel}" Padding="12" Margin="0,0,0,10" Visibility="{Binding HasCustomer, Converter={StaticResource Show}}"><DockPanel><Button DockPanel.Dock="Left" Style="{StaticResource Small}" Content="&#x62A;&#x63A;&#x64A;&#x64A;&#x631;" Command="{Binding ChangeCustomerCommand}"/><StackPanel><TextBlock Text="{Binding CustomerName}" FontWeight="Bold"/><TextBlock Text="{Binding CustomerPhone}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Customer.Address}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding MeasurementSummary}" Style="{StaticResource Muted}"/></StackPanel></DockPanel></Border>
+                    <StackPanel Visibility="{Binding CustomerPickerVisible, Converter={StaticResource Show}}">
+                        <TextBox Text="{Binding CustomerSearch, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="&#x627;&#x628;&#x62D;&#x62B; &#x628;&#x627;&#x633;&#x645; &#x627;&#x644;&#x639;&#x645;&#x64A;&#x644; &#x623;&#x648; &#x631;&#x642;&#x645; &#x627;&#x644;&#x647;&#x627;&#x62A;&#x641;" Margin="0,0,0,6"/>
+                        <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding CustomerResults}" MaxHeight="150" Margin="0,0,0,10"><ListBox.ItemTemplate><DataTemplate><Button Style="{StaticResource Link}" Command="{Binding DataContext.PickCustomerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"><DockPanel><TextBlock DockPanel.Dock="Left" Text="{Binding Customer.Phone}" Style="{StaticResource Muted}" Margin="10,0"/><TextBlock Text="{Binding Customer.FullName}"/></DockPanel></Button></DataTemplate></ListBox.ItemTemplate></ListBox>
+                        <TextBlock Text="&#x623;&#x648; &#x625;&#x62F;&#x62E;&#x627;&#x644; &#x628;&#x64A;&#x627;&#x646;&#x627;&#x62A; &#x639;&#x645;&#x64A;&#x644; &#x62C;&#x62F;&#x64A;&#x62F;" Style="{StaticResource Strong}" Margin="0,0,0,6"/>
+                        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBox Text="{Binding NewCustomerName, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="&#x627;&#x633;&#x645; &#x627;&#x644;&#x639;&#x645;&#x64A;&#x644;"/><TextBox Grid.Column="2" Text="{Binding NewCustomerPhone, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="&#x631;&#x642;&#x645; &#x627;&#x644;&#x647;&#x627;&#x62A;&#x641;"/></Grid>
+                        <TextBox Text="{Binding NewCustomerAddress, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="&#x627;&#x644;&#x639;&#x646;&#x648;&#x627;&#x646;" Margin="0,8,0,0"/><TextBlock Text="{Binding InlineCustomerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,5"/>
                     </StackPanel>
-                </Border>
-
+                    <TextBlock Text="&#x645;&#x644;&#x627;&#x62D;&#x638;&#x627;&#x62A; &#x627;&#x644;&#x62D;&#x62C;&#x632;" Style="{StaticResource Label}" Margin="0,12,0,4"/><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Multiline}" MinHeight="160" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+            </ScrollViewer>
+<ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel>
                 <TextBlock Text="مواعيد الحجز" Style="{StaticResource H2}"/>
                 <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <StackPanel><TextBlock Text="الاستلام" Style="{StaticResource Muted}"/><DatePicker SelectedDate="{Binding Pickup}" IsEnabled="{Binding SuitsEditable}"/></StackPanel>
@@ -143,16 +118,11 @@
                         </Border>
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
-            </ScrollViewer>
 
-            <Border Grid.Column="2" Style="{StaticResource Panel}" Background="{StaticResource Background}" Padding="12">
-                <StackPanel>
                     <TextBlock Text="مراجعة الحجز والأسعار" Style="{StaticResource H2}"/>
                     <Border Background="{StaticResource DangerSoft}" Padding="8" CornerRadius="6" Margin="0,0,0,8" Visibility="{Binding HasConflict, Converter={StaticResource Show}}">
                         <TextBlock Text="توجد قطعة غير متاحة في هذه المواعيد. غيّر التاريخ أو الاختيار؛ وسيعاد التحقق عند الحفظ." Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
                     </Border>
-                    <TextBlock Text="العميل" Style="{StaticResource Muted}"/><TextBlock Text="{Binding ReviewCustomer}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <TextBlock Text="المواعيد" Style="{StaticResource Muted}"/><TextBlock Text="{Binding ReviewDates}" Margin="0,0,0,8"/>
                     <TextBlock Text="إجمالي الأطقم" Style="{StaticResource Strong}"/>
                     <ItemsControl ItemsSource="{Binding OutfitPrices}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3"><TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontWeight="Bold"/><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding PricingMode}" Style="{StaticResource Muted}" Margin="6,0"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
@@ -168,9 +138,9 @@
                     <Grid Margin="0,8" Visibility="{Binding IsNew, Converter={StaticResource Show}}"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="100"/><ColumnDefinition Width="10"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions><TextBlock Text="العربون" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding Deposit, UpdateSourceTrigger=PropertyChanged}"/><ComboBox Grid.Column="3" ItemsSource="{Binding Methods}" SelectedItem="{Binding DepositMethod}"/></Grid>
                     <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions><TextBlock Text="المدفوع"/><TextBlock Grid.Column="1" Text="{Binding Paid}" HorizontalAlignment="Right"/></Grid>
                     <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions><TextBlock Text="المتبقي" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding Remaining}" HorizontalAlignment="Right" FontWeight="Bold"/></Grid>
-                    <TextBlock Text="ملاحظات الحجز" Style="{StaticResource Label}" Margin="0,12,0,3"/><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Multiline}" MinHeight="80"/>
-                </StackPanel>
-            </Border>
+
+                        </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>

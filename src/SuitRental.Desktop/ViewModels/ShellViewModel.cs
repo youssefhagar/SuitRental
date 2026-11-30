@@ -64,9 +64,16 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
                 creation.BackCommand.Execute(null);
                 return;
             }
+            if (Current is BookingReviewPageViewModel review)
+            {
+                review.BackToEditCommand.Execute(null);
+                return;
+            }
             await _ui.RunAsync(() => _workflow.NewAsync());
         }, () => Current is BookingCreationPageViewModel creation
             ? creation.BackCommand.CanExecute(null)
+            : Current is BookingReviewPageViewModel review
+                ? review.BackToEditCommand.CanExecute(null)
             : Authorization.Allows("CreateBooking"));
         LogoutCommand = new AsyncRelayCommand(async () =>
         {
@@ -94,9 +101,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             NewBookingCommand.NotifyCanExecuteChanged();
         }
     }
-    public string BookingHeaderActionText => Current is BookingCreationPageViewModel
-        ? "العودة إلى الحجوزات" : "إنشاء حجز";
-    public string BookingHeaderIconKey => Current is BookingCreationPageViewModel ? "Icon.ChevronRight" : "Icon.Plus";
+    public string BookingHeaderActionText => Current is BookingReviewPageViewModel
+        ? "العودة للتعديل" : Current is BookingCreationPageViewModel ? "العودة إلى الحجوزات" : "إنشاء حجز";
+    public string BookingHeaderIconKey => Current is BookingCreationPageViewModel or BookingReviewPageViewModel
+        ? "Icon.ChevronRight" : "Icon.Plus";
     public IAsyncRelayCommand<object> NavigateCommand { get; }
     public IAsyncRelayCommand NewBookingCommand { get; }
     public IAsyncRelayCommand LogoutCommand { get; }
@@ -113,13 +121,18 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     {
         foreach (var item in Items) item.IsActive = item.Section == Section.Bookings;
         page.Finished += saved => _ = ReturnFromBookingAsync(saved);
+        page.ReviewRequested += review =>
+        {
+            review.BackRequested += () => Current = page;
+            review.Completed += () => Current = page;
+            Current = review;
+        };
         Current = page;
         return Task.CompletedTask;
     }
 
     private async Task ReturnFromBookingAsync(bool saved)
     {
-        if (saved) _ui.Succeeded("تم تأكيد الحجز.");
         var bookings = Items.FirstOrDefault(i => i.Section == Section.Bookings);
         if (bookings is not null) await OpenAsync(bookings, null);
     }

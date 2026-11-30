@@ -78,6 +78,21 @@ public sealed class CustomerService
         return saved.Id;
     }
 
+    /// <summary>Creates a customer inside the caller's data session so the customer and booking commit together.</summary>
+    internal static Customer CreateForBooking(IDataSession session, IClock clock, BookingCustomerDraft input)
+    {
+        var valid = ValidateBookingCustomer(input.FullName, input.Phone, input.Address);
+        var name = valid.FullName;
+        var phone = valid.Phone;
+        var duplicate = session.All<Customer>().FirstOrDefault(c => NormalizePhone(c.Phone) == phone);
+        if (duplicate is not null) throw new RuleException($"رقم الهاتف مسجل باسم «{duplicate.FullName}».");
+
+        var customer = new Customer { FullName = name, Phone = phone, Address = valid.Address, CreatedAt = clock.Now };
+        session.Add(customer);
+        session.Log(clock, ActivityKind.Customer, $"عميل جديد: {customer.FullName}");
+        return customer;
+    }
+
     public Task DeleteAsync(int id) { Authorization.Demand("DeleteCustomer"); return _store.WriteAsync(s =>
     {
         var c = s.Require<Customer>(id, Missing);
@@ -90,6 +105,16 @@ public sealed class CustomerService
 
     public static string NormalizePhone(string? phone) =>
         new(Input.NormalizeDigits(phone).Where(ch => char.IsDigit(ch) || ch == '+').ToArray());
+
+    public static BookingCustomerDraft ValidateBookingCustomer(string fullName, string phone, string address)
+    {
+        Authorization.Demand("AddCustomer");
+        var name = fullName.Trim();
+        var normalizedPhone = NormalizePhone(phone);
+        if (name.Length < 2) throw new RuleException("اكتب اسم العميل.");
+        if (normalizedPhone.Count(char.IsDigit) < 8) throw new RuleException("اكتب رقم هاتف صحيحًا (8 أرقام على الأقل).");
+        return new BookingCustomerDraft(name, normalizedPhone, address.Trim());
+    }
 
     private static bool Same(Measurement? a, Measurement b) =>
         a is not null && a.Shoulder == b.Shoulder && a.Chest == b.Chest && a.Waist == b.Waist && a.Hips == b.Hips &&

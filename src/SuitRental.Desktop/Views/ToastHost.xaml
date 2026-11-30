@@ -1,20 +1,46 @@
 <UserControl x:Class="SuitRental.Desktop.Views.ToastHost"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
-
-    <ItemsControl x:Name="List" IsTabStop="False">
-        <ItemsControl.ItemTemplate>
-            <DataTemplate>
-                <Border Background="{StaticResource NavyDark}" CornerRadius="8" Padding="14,10" Margin="0,8,0,0" MaxWidth="460" MinWidth="280">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Right" Style="{StaticResource ToneMark}" Width="30" Height="30" CornerRadius="15" Margin="0,0,0,0" VerticalAlignment="Top">
-                            <c:Icon Key="{Binding IconKey}" Foreground="White" HorizontalAlignment="Center" Width="16" Height="16"/>
-                        </Border>
-                        <TextBlock Text="{Binding Message}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0"/>
-                    </DockPanel>
-                </Border>
-            </DataTemplate>
-        </ItemsControl.ItemTemplate>
-    </ItemsControl>
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls"
+             IsHitTestVisible="True">
+    <Grid>
+        <ItemsControl x:Name="List" IsTabStop="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="20">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Tag="ToastCard" Background="{StaticResource NavyDark}" CornerRadius="8" Padding="14,10" Margin="0,8,0,0" MaxWidth="460" MinWidth="280">
+                        <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding IsBookingCreated}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource ToneMark}" Width="30" Height="30" CornerRadius="15" VerticalAlignment="Top">
+                                <c:Icon Key="{Binding IconKey}" Foreground="White" HorizontalAlignment="Center" Width="16" Height="16"/>
+                            </Border>
+                            <TextBlock Text="{Binding Message}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0"/>
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding ItemsSource, ElementName=List}" IsTabStop="False"
+                      HorizontalAlignment="Center" VerticalAlignment="Top" Margin="20,76,20,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Tag="ToastCard" Background="#EAF6ED" BorderBrush="#84C694" BorderThickness="1" CornerRadius="10" Padding="16,12" Margin="0,0,0,8" MinWidth="360" MaxWidth="560">
+                        <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsBookingCreated}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <c:Icon Grid.Column="0" Key="{Binding IconKey}" Foreground="#287A3D" Width="20" Height="20" VerticalAlignment="Top"/>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                <TextBlock Text="&#x62A;&#x645; &#x625;&#x646;&#x634;&#x627;&#x621; &#x627;&#x644;&#x62D;&#x62C;&#x632; &#x628;&#x646;&#x62C;&#x627;&#x62D;" Foreground="#205A2D" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding CustomerName}" Foreground="#243B2A" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                <TextBlock Text="{Binding CustomerPhone}" Foreground="#405A47"/>
+                                <Grid Margin="0,7,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <StackPanel><TextBlock Text="&#x627;&#x644;&#x645;&#x62F;&#x641;&#x648;&#x639;" Foreground="#4A6650" FontSize="11"/><TextBlock Text="{Binding Paid}" Foreground="#205A2D" FontWeight="Bold"/></StackPanel>
+                                    <StackPanel Grid.Column="1"><TextBlock Text="&#x627;&#x644;&#x645;&#x62A;&#x628;&#x642;&#x64A;" Foreground="#4A6650" FontSize="11"/><TextBlock Text="{Binding Remaining}" Foreground="#B42318" FontWeight="Bold"/></StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
 </UserControl>
