@@ -19,6 +19,23 @@ async Task Rejects(Func<Task> action)
     try { await action(); } catch (RuleException) { return; }
     throw new Exception("expected the rule to reject this");
 }
+BookingProductSnapshot Snapshot(int id, decimal price) => new(id, $"P{id}", $"Product {id}", price);
+BookingComposition Composition(OutfitPricingMode mode = OutfitPricingMode.Fixed) => new()
+{
+    OutfitId = 1, OutfitName = "Classic", PricingMode = mode,
+    OriginalConfiguredPrice = mode == OutfitPricingMode.Fixed ? 1500m : 380m,
+    OriginalComponents =
+    [
+        new(10, Snapshot(1, 100m), true),
+        new(20, Snapshot(2, 200m), true),
+        new(30, Snapshot(3, 80m), false)
+    ]
+};
+Task RejectsComposition(Func<decimal> calculate)
+{
+    try { calculate(); } catch (RuleException) { return Task.CompletedTask; }
+    throw new Exception("expected composition pricing to reject this state");
+}
 
 Console.WriteLine("Availability");
 await Test("overlapping dates on the same suit are rejected", async w =>
@@ -372,6 +389,115 @@ await Test("week list stops at Friday", async w =>
     await w.Book(c, s, 4, 4);  // Sunday
     var r = await w.Reports.BuildAsync(ReportType.Bookings, w.Day(0), w.Day(10));
     Equal(1, r.Tables[0].Rows.Count);
+});
+
+Console.WriteLine("Booking composition pricing");
+await Test("fixed outfit without modifications keeps its configured price", _ =>
+{
+    Equal(1500m, BookingCompositionPricing.Calculate(Composition()));
+    return Task.CompletedTask;
+});
+await Test("fixed outfit replacement adds the rental price difference", _ =>
+{
+    var c = Composition();
+    c.Replacements = [new(10, Snapshot(11, 150m))];
+    Equal(1550m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("fixed outfit supports multiple replacements", _ =>
+{
+    var c = Composition();
+    c.Replacements = [new(10, Snapshot(11, 150m)), new(20, Snapshot(12, 250m))];
+    Equal(1600m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("fixed outfit removes one optional component at its original rental price", _ =>
+{
+    var c = Composition(); c.RemovedOptionalComponentIds = [30];
+    Equal(1420m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("fixed outfit removes multiple optional components", _ =>
+{
+    var c = Composition();
+    c.OriginalComponents = c.OriginalComponents.Append(new(40, Snapshot(4, 40m), false)).ToList();
+    c.RemovedOptionalComponentIds = [30, 40];
+    Equal(1380m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("fixed outfit combines replacements, removals, and independent items", _ =>
+{
+    var c = Composition();
+    c.Replacements = [new(10, Snapshot(11, 150m))];
+    c.RemovedOptionalComponentIds = [30];
+    c.AdditionalProducts = [new(Snapshot(4, 120m))];
+    Equal(1590m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("sum-of-components outfit uses captured component prices", _ =>
+{
+    Equal(380m, BookingCompositionPricing.Calculate(Composition(OutfitPricingMode.SumOfComponents)));
+    return Task.CompletedTask;
+});
+await Test("sum-of-components replacement uses replacement rental price", _ =>
+{
+    var c = Composition(OutfitPricingMode.SumOfComponents);
+    c.Replacements = [new(10, Snapshot(11, 150m))];
+    Equal(430m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("sum-of-components removes optional component price", _ =>
+{
+    var c = Composition(OutfitPricingMode.SumOfComponents); c.RemovedOptionalComponentIds = [30];
+    Equal(300m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("additional products are charged separately", _ =>
+{
+    var c = Composition(OutfitPricingMode.SumOfComponents); c.AdditionalProducts = [new(Snapshot(4, 120m))];
+    Equal(500m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("required outfit components cannot be removed", _ =>
+{
+    var c = Composition(); c.RemovedOptionalComponentIds = [10];
+    return RejectsComposition(() => BookingCompositionPricing.Calculate(c));
+});
+await Test("negative captured monetary values are rejected", _ =>
+{
+    var c = Composition(); c.AdditionalProducts = [new(Snapshot(4, -1m))];
+    return RejectsComposition(() => BookingCompositionPricing.Calculate(c));
+});
+await Test("customization does not mutate the original outfit", _ =>
+{
+    var outfit = new ReadyMadeOutfit
+    {
+        Id = 1, Name = "Classic", PricingMode = OutfitPricingMode.Fixed, FixedPrice = 1500m,
+        Components =
+        [
+            new() { Id = 10, ProductId = 1, IsRequired = true },
+            new() { Id = 30, ProductId = 3, IsRequired = false }
+        ]
+    };
+    var c = Composition(); c.Replacements = [new(10, Snapshot(11, 150m))]; c.RemovedOptionalComponentIds = [30];
+    Equal(1470m, BookingCompositionPricing.Calculate(c));
+    Equal("Classic", outfit.Name); Equal(1500m, outfit.FixedPrice);
+    Equal(2, outfit.Components.Count); Equal(1, outfit.Components[0].ProductId); Equal(3, outfit.Components[1].ProductId);
+    return Task.CompletedTask;
+});
+await Test("recalculating the same composition is deterministic", _ =>
+{
+    var c = Composition();
+    c.Replacements = [new(10, Snapshot(11, 150m))]; c.RemovedOptionalComponentIds = [30];
+    c.AdditionalProducts = [new(Snapshot(4, 120m))];
+    Equal(1590m, BookingCompositionPricing.Calculate(c));
+    Equal(1590m, BookingCompositionPricing.Calculate(c));
+    return Task.CompletedTask;
+});
+await Test("duplicate selected products are rejected", _ =>
+{
+    var c = Composition(); c.AdditionalProducts = [new(Snapshot(1, 100m))];
+    return RejectsComposition(() => BookingCompositionPricing.Calculate(c));
 });
 
 Console.WriteLine("Text, input, sounds");

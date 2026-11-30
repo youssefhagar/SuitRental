@@ -30,7 +30,7 @@ public sealed class ReadyMadeOutfitService
             .OrderBy(o=>o.Name).Select(o=>new OutfitRow(o,CalculatePrice(o,s.All<Product>()),_images.Resolve(o.ImageFile))).ToList());
     }
     public Task<ReadyMadeOutfit> GetAsync(int id) { Authorization.Demand("ViewOutfits"); return _store.ReadAsync(s=>s.Require<ReadyMadeOutfit>(id,"الطقم غير موجود.")); }
-    public Task<List<Product>> SearchProductsAsync(string search="") { Authorization.Demand("ViewInventory"); return _store.ReadAsync(s=>s.All<Product>().Where(p=>p.Kind==ProductKind.Rental && !p.IsArchived && p.Quantity>0 && (string.IsNullOrWhiteSpace(search)||$"{p.Name} {p.Code} {p.Category} {p.Size}".Contains(search.Trim(),StringComparison.CurrentCultureIgnoreCase))).OrderBy(p=>p.Name).Take(100).ToList()); }
+    public Task<List<Product>> SearchProductsAsync(string search="") { Authorization.Demand("ViewInventory"); return _store.ReadAsync(s=>s.All<Product>().Where(p=>!p.IsArchived && p.Quantity>0 && (string.IsNullOrWhiteSpace(search)||$"{p.Name} {p.Code} {p.Category} {p.Size}".Contains(search.Trim(),StringComparison.CurrentCultureIgnoreCase))).OrderBy(p=>p.Category).ThenBy(p=>p.Name).ToList()); }
     public async Task<int> SaveAsync(OutfitDraft d, string? newImagePath)
     {
         Authorization.Demand("ManageOutfits");
@@ -50,7 +50,7 @@ public sealed class ReadyMadeOutfitService
         {
             var products=s.All<Product>();
             foreach(var c in d.Components)
-                if(!products.Any(p=>p.Id==c.ProductId && p.Kind==ProductKind.Rental && !p.IsArchived && p.Quantity>0)) throw new RuleException("إحدى القطع غير موجودة أو غير مؤهلة للتأجير.");
+                if(!products.Any(p=>p.Id==c.ProductId && !p.IsArchived && p.Quantity>0)) throw new RuleException("إحدى القطع غير موجودة أو غير مؤهلة لإضافتها إلى الطقم.");
             var outfit=d.Id is int id?s.Require<ReadyMadeOutfit>(id,"الطقم غير موجود."):new ReadyMadeOutfit();
             outfit.Name=name; outfit.Description=description; outfit.PricingMode=d.PricingMode; outfit.FixedPrice=d.PricingMode==OutfitPricingMode.Fixed?Money.Round(d.FixedPrice!.Value):null; outfit.IsActive=d.IsActive;
             if(imported is not null){obsolete=outfit.ImageFile;outfit.ImageFile=imported;}

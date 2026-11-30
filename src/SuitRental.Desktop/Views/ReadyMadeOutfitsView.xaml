@@ -53,13 +53,17 @@
                     <Button Style="{StaticResource Small}" Content="اختيار صورة" Command="{Binding PickImageCommand}"/>
                     <Border Background="{StaticResource GoldSoft}" Width="120" Height="90" Margin="0,8"><c:OutfitThumbnail Path="{Binding Preview}" Width="120" Height="90"/></Border>
                     <ComboBox ItemsSource="{Binding PricingModes}" SelectedItem="{Binding PricingMode}" DisplayMemberPath="Label" Margin="0,8"/>
-                    <TextBox Text="{Binding FixedPrice,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="السعر الثابت" Visibility="{Binding IsFixedPrice,Converter={StaticResource Show}}"/>
+                    <TextBox Text="{Binding FixedPrice,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="السعر الثابت (ج.م)" Visibility="{Binding IsFixedPrice,Converter={StaticResource Show}}"/>
                     <TextBlock Text="{Binding CalculatedPrice,StringFormat='السعر الحالي: {0}'}" Margin="0,6"/>
-                    <TextBox Text="{Binding ProductSearch,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث عن قطعة مخزون"/>
-                    <ListBox ItemsSource="{Binding Products}" MaxHeight="140"><ListBox.ItemTemplate><DataTemplate>
-                        <Button Style="{StaticResource Link}" Content="{Binding Name}" Command="{Binding DataContext.AddComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                    <TextBlock Text="اختيار من المخزون" Style="{StaticResource H2}" Margin="0,8,0,4"/>
+                    <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding ProductSearch,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث بالاسم أو الكود أو المقاس"/>
+                    <ListBox ItemsSource="{Binding Products}" MaxHeight="190" Margin="0,5,0,0"><ListBox.ItemTemplate><DataTemplate>
+                        <Button Style="{StaticResource Link}" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.AddComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                            <DockPanel><Border DockPanel.Dock="Left" CornerRadius="8" Padding="7,2" Background="{StaticResource GoldSoft}" Margin="0,0,8,0"><TextBlock Text="{Binding IsSelected,StringFormat='مختار: {0}'}"/></Border><TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Product.Code,StringFormat='  ·  {0}'}" Style="{StaticResource Muted}"/></DockPanel>
+                        </Button>
                     </DataTemplate></ListBox.ItemTemplate></ListBox>
-                    <TextBlock Text="مكونات الطقم" Style="{StaticResource H2}" Margin="0,10"/>
+                    <TextBlock Text="مكونات الطقم المحددة" Style="{StaticResource H2}" Margin="0,10"/>
                     <ItemsControl ItemsSource="{Binding Components}"><ItemsControl.ItemTemplate><DataTemplate>
                         <DockPanel Margin="0,3">
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
