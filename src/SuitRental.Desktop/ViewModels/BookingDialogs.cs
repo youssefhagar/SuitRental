@@ -43,12 +43,18 @@ public sealed class LineEdit : ObservableObject
     public string Price { get => _price; set { if (SetProperty(ref _price, value)) _changed(); } }
 }
 
+public sealed record OutfitPriceRow(int OutfitId, string Name, OutfitPricingMode PricingMode, decimal Total)
+{
+    public string TotalText => Ar.Money(Total);
+}
+
 public sealed class BookingEditorViewModel : DialogViewModel
 {
     private readonly BookingService _bookings;
     private readonly CustomerService _customers;
     private readonly InventoryService _inventory;
     private readonly SettingsService _settings;
+    private readonly ReadyMadeOutfitService _outfits;
     private readonly IImageStore _images;
     private readonly IClock _clock;
 
@@ -60,18 +66,39 @@ public sealed class BookingEditorViewModel : DialogViewModel
 
     private DateTime? _pickup, _return;
     private Customer? _customer;
-    private string _customerSearch = "", _suitSearch = "";
+    private string _customerSearch = "", _suitSearch = "", _outfitSearch = "", _productSearch = "";
+    private string _newCustomerName = "", _newCustomerPhone = "", _newCustomerAddress = "", _inlineCustomerError = "";
+    private bool _creatingCustomer;
+    private string _selectionError = "";
+    private OutfitCatalogChoice? _selectedOutfit;
+    private BookingProductOption? _selectedIndependentProduct;
+    private BookingProductOption? _selectedAdditionalProduct;
     private bool _availableOnly = true;
     private string _discount = "", _extra = "", _extraNote = "", _notes = "", _deposit = "";
     private Option<PaymentMethod> _depositMethod = Options.Methods[0];
 
     public BookingEditorViewModel(Ui ui, BookingService bookings, CustomerService customers, InventoryService inventory,
-        SettingsService settings, IImageStore images, IClock clock) : base(ui)
+        SettingsService settings, ReadyMadeOutfitService outfits, IImageStore images, IClock clock) : base(ui)
     {
-        _bookings = bookings; _customers = customers; _inventory = inventory; _settings = settings; _images = images; _clock = clock;
-        PickCustomerCommand = Commands.For<CustomerRow>(r => Customer = r.Customer);
-        ChangeCustomerCommand = new RelayCommand(() => Customer = null);
+        _bookings = bookings; _customers = customers; _inventory = inventory; _settings = settings; _outfits = outfits; _images = images; _clock = clock;
+        OutfitCompositions.CollectionChanged += (_, _) =>
+        {
+            Recalculate();
+            if (_allSuits.Count > 0) RefreshAvailability();
+            else FilterSuits();
+        };
+        PickCustomerCommand = Commands.For<CustomerRow>(r => { Customer = r.Customer; IsCreatingCustomer = false; });
+        ChangeCustomerCommand = new RelayCommand(() => { Customer = null; IsCreatingCustomer = false; });
         NewCustomerCommand = new AsyncRelayCommand(NewCustomerAsync);
+        CreateCustomerCommand = new AsyncRelayCommand(CreateCustomerAsync);
+        ShowNewCustomerCommand = new RelayCommand(() => { IsCreatingCustomer = true; InlineCustomerError = ""; });
+        CancelNewCustomerCommand = new RelayCommand(() => { IsCreatingCustomer = false; InlineCustomerError = ""; });
+        AddOutfitCommand = new RelayCommand<OutfitCatalogChoice>(AddOutfit);
+        RemoveOutfitCommand = new RelayCommand<BookingOutfitEditorState>(RemoveOutfit);
+        AddIndependentProductCommand = new RelayCommand(AddIndependentProduct);
+        RemoveIndependentProductCommand = Commands.For<LineEdit>(l => Toggle(l.Suit));
+        AddAdditionalProductCommand = new RelayCommand<BookingOutfitEditorState>(AddAdditionalProduct);
+        RemoveAdditionalProductCommand = new RelayCommand<BookingAdditionalProductEditorState>(RemoveAdditionalProduct);
         ToggleSuitCommand = Commands.For<SuitChoice>(Toggle);
         RemoveLineCommand = Commands.For<LineEdit>(l => Toggle(l.Suit));
     }
@@ -86,11 +113,45 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public ObservableCollection<CustomerRow> CustomerResults { get; } = new();
     public ObservableCollection<SuitChoice> Suits { get; } = new();
     public ObservableCollection<LineEdit> Lines { get; } = new();
+    public ObservableCollection<BookingOutfitEditorState> OutfitCompositions { get; } = new();
+    public ObservableCollection<OutfitPriceRow> OutfitPrices { get; } = new();
+    public ObservableCollection<OutfitCatalogChoice> OutfitChoices { get; } = new();
+    public ObservableCollection<BookingProductOption> ProductOptions { get; } = new();
+    public ObservableCollection<BookingProductOption> IndependentProducts { get; } = new();
+    public ObservableCollection<BookingProductOption> AdditionalProducts { get; } = new();
+    public IReadOnlyList<Product> CompositionProducts { get; private set; } = [];
+    public bool IsCompositionAware { get; private set; }
+    public string? CompositionHistoryError { get; private set; }
+    public bool CanCreateCustomer => Authorization.Allows("AddCustomer");
+    public bool IsCreatingCustomer { get => _creatingCustomer; set { if (SetProperty(ref _creatingCustomer, value)) OnPropertyChanged(nameof(CustomerPickerVisible)); } }
+    public bool CustomerPickerVisible => Customer is null && !IsCreatingCustomer;
+    public string NewCustomerName { get => _newCustomerName; set => SetProperty(ref _newCustomerName, value); }
+    public string NewCustomerPhone { get => _newCustomerPhone; set => SetProperty(ref _newCustomerPhone, value); }
+    public string NewCustomerAddress { get => _newCustomerAddress; set => SetProperty(ref _newCustomerAddress, value); }
+    public string InlineCustomerError { get => _inlineCustomerError; set => SetProperty(ref _inlineCustomerError, value); }
+    public string SelectionError { get => _selectionError; set => SetProperty(ref _selectionError, value); }
+    public string OutfitSearch { get => _outfitSearch; set { if (SetProperty(ref _outfitSearch, value)) FilterOutfits(); } }
+    public string ProductSearch { get => _productSearch; set { if (SetProperty(ref _productSearch, value)) FilterProducts(); } }
+    public OutfitCatalogChoice? SelectedOutfit { get => _selectedOutfit; set => SetProperty(ref _selectedOutfit, value); }
+    public BookingProductOption? SelectedIndependentProduct { get => _selectedIndependentProduct; set => SetProperty(ref _selectedIndependentProduct, value); }
+    public BookingProductOption? SelectedAdditionalProduct { get => _selectedAdditionalProduct; set => SetProperty(ref _selectedAdditionalProduct, value); }
+    public bool HasOutfits => OutfitChoices.Count > 0;
+    public bool HasSelectedOutfits => OutfitCompositions.Count > 0;
+    public bool HasIndependentProducts => Lines.Count > 0;
     public Option<PaymentMethod>[] Methods => Options.Methods;
 
     public IRelayCommand<object> PickCustomerCommand { get; }
     public IRelayCommand ChangeCustomerCommand { get; }
     public IAsyncRelayCommand NewCustomerCommand { get; }
+    public IAsyncRelayCommand CreateCustomerCommand { get; }
+    public IRelayCommand ShowNewCustomerCommand { get; }
+    public IRelayCommand CancelNewCustomerCommand { get; }
+    public IRelayCommand<OutfitCatalogChoice> AddOutfitCommand { get; }
+    public IRelayCommand<BookingOutfitEditorState> RemoveOutfitCommand { get; }
+    public IRelayCommand AddIndependentProductCommand { get; }
+    public IRelayCommand<LineEdit> RemoveIndependentProductCommand { get; }
+    public IRelayCommand<BookingOutfitEditorState> AddAdditionalProductCommand { get; }
+    public IRelayCommand<BookingAdditionalProductEditorState> RemoveAdditionalProductCommand { get; }
     public IRelayCommand<object> ToggleSuitCommand { get; }
     public IRelayCommand<object> RemoveLineCommand { get; }
 
@@ -116,6 +177,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
             OnPropertyChanged(nameof(CustomerName));
             OnPropertyChanged(nameof(CustomerPhone));
             OnPropertyChanged(nameof(MeasurementSummary));
+            OnPropertyChanged(nameof(CustomerPickerVisible));
+            OnPropertyChanged(nameof(ReviewCustomer));
         }
     }
     public bool HasCustomer => Customer is not null;
@@ -137,7 +200,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public Option<PaymentMethod> DepositMethod { get => _depositMethod; set => SetProperty(ref _depositMethod, value); }
 
     private static decimal Loose(string text) => Input.TryAmount(text, out var v) ? v : 0;
-    private decimal SubtotalValue => Lines.Sum(l => Loose(l.Price));
+    private decimal SubtotalValue => Money.Round(Lines.Sum(l => Money.Round(Loose(l.Price))) +
+        OutfitCompositions.Sum(c => c.Total));
     private decimal TotalValue => Math.Max(0, SubtotalValue - Loose(Discount) + Loose(Extra));
     private decimal PaidValue => _original?.Collected ?? Loose(Deposit);
     public string Subtotal => Ar.Money(SubtotalValue);
@@ -149,16 +213,43 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public async Task InitializeAsync(Booking? original, int? customerId, int? productId)
     {
         _original = original;
+        Lines.Clear();
+        OutfitCompositions.Clear();
+        CompositionHistoryError = null;
+        IsCompositionAware = original?.OutfitSnapshots.Count > 0;
         _allBookings = await _bookings.ListAsync();
-        _allCustomers = await _customers.ListAsync();
+        _allCustomers = Authorization.Allows("ViewCustomers") ? await _customers.ListAsync() : new List<CustomerRow>();
         _buffer = (await _settings.GetAsync()).CleaningBufferDays;
+        var inventoryRows = Authorization.Allows("ViewInventory") ? await _inventory.ListAsync() : new List<ProductRow>();
 
-        var ownIds = original?.Items.Select(i => i.ProductId).ToHashSet() ?? new HashSet<int>();
-        foreach (var row in await _inventory.ListAsync())
+        if (Authorization.Allows("ViewOutfits") && Authorization.Allows("ViewInventory"))
         {
-            var p = row.Product;
-            if (ownIds.Contains(p.Id) || p is { Kind: ProductKind.Rental, IsArchived: false, Quantity: > 0 })
-                _allSuits.Add(new SuitChoice(p, _images.Resolve(p.ImageFile)));
+            CompositionProducts = inventoryRows.Select(r => r.Product).ToList();
+            _outfitRows.Clear();
+            _outfitRows.AddRange((await _outfits.ListAsync(active: true)).Select(r => new OutfitCatalogChoice(r, CompositionProducts)));
+            OutfitChoices.Reset(_outfitRows);
+            OnPropertyChanged(nameof(CompositionProducts));
+        }
+
+        if (CompositionProducts.Count == 0) CompositionProducts = inventoryRows.Select(r => r.Product).ToList();
+        _allSuits.Clear();
+        foreach (var product in inventoryRows.Select(r => r.Product).Where(p => p.Kind == ProductKind.Rental))
+            _allSuits.Add(new SuitChoice(product, _images.Resolve(product.ImageFile)));
+        ProductOptions.Reset(_allSuits.Select(s => new BookingProductOption { Product = s.Product, ImagePath = s.ImagePath }));
+        FilterOutfits();
+
+        if (original is { OutfitSnapshots.Count: > 0 })
+        {
+            try
+            {
+                foreach (var composition in BookingCompositionDraftMapper.FromSavedBooking(original))
+                    OutfitCompositions.Add(new BookingOutfitEditorState(composition, null, true, ProductOptions.ToList(), Recalculate));
+            }
+            catch (RuleException ex)
+            {
+                CompositionHistoryError = ex.Message;
+                OnPropertyChanged(nameof(CompositionHistoryError));
+            }
         }
 
         var today = _clock.Today;
@@ -170,6 +261,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
             Customer = _allCustomers.FirstOrDefault(c => c.Customer.Id == original.CustomerId)?.Customer ?? original.Customer;
             foreach (var item in original.Items)
             {
+                if (item.OutfitIdSnapshot is int outfitId && original.OutfitSnapshots.Any(x => x.OutfitIdSnapshot == outfitId))
+                    continue;
                 var suit = _allSuits.FirstOrDefault(s => s.Product.Id == item.ProductId);
                 if (suit is null) continue;
                 suit.IsSelected = true;
@@ -190,6 +283,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
         if (productId is not null && _allSuits.FirstOrDefault(s => s.Product.Id == productId) is { IsAvailable: true } chosen)
             Toggle(chosen);
         Recalculate();
+        FilterProducts();
     }
 
     private void FilterCustomers() => CustomerResults.Reset(_allCustomers
@@ -198,10 +292,30 @@ public sealed class BookingEditorViewModel : DialogViewModel
     private void FilterSuits()
     {
         Suits.Reset(_allSuits
+            .Where(s => !SelectedCompositionProductIds.Contains(s.Product.Id))
             .Where(s => !AvailableOnly || s.IsAvailable || s.IsSelected)
             .Where(s => Input.Matches(SuitSearch, s.Product.Name, s.Product.Code, s.Product.Size, s.Product.Color, s.Product.Category, s.Product.Model))
             .OrderByDescending(s => s.IsAvailable).ThenBy(s => s.Product.Code));
         OnPropertyChanged(nameof(NoSuits));
+    }
+
+    private void FilterOutfits()
+    {
+        var search = OutfitSearch;
+        OutfitChoices.Reset(_outfitRows.Where(x => Input.Matches(search, x.Name, x.Description, x.Summary)));
+        OnPropertyChanged(nameof(HasOutfits));
+    }
+
+    private readonly List<OutfitCatalogChoice> _outfitRows = new();
+
+    private void FilterProducts()
+    {
+        var selected = Lines.Select(l => l.Suit.Product.Id).Concat(SelectedCompositionProductIds).ToHashSet();
+        foreach (var option in ProductOptions) option.IsAssigned = selected.Contains(option.Product.Id);
+        var found = ProductOptions.Where(p => p.IsAvailable && !selected.Contains(p.Product.Id) &&
+            Input.Matches(ProductSearch, p.Product.Name, p.Product.Code, p.Product.Category, p.Product.Model, p.Product.Size, p.Product.Color)).ToList();
+        IndependentProducts.Reset(found);
+        AdditionalProducts.Reset(found);
     }
 
     private void RefreshAvailability()
@@ -211,13 +325,17 @@ public sealed class BookingEditorViewModel : DialogViewModel
         {
             if (Pickup is not { } from || Return is not { } to)
             {
+                var unavailableOption = ProductOptions.FirstOrDefault(p => p.Product.Id == suit.Product.Id);
+                if (unavailableOption is not null) { unavailableOption.IsAvailable = false; unavailableOption.AvailabilityMessage = "Select pickup and return dates."; }
                 suit.IsAvailable = false; suit.Message = "حدد تاريخ الاستلام والإرجاع"; suit.Tone = Tone.Neutral;
                 continue;
             }
             var result = Availability.Check(suit.Product, _allBookings, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to),
                 today, _buffer, _original?.Id);
-            if (!SuitsEditable && suit.IsSelected)
+            if (!SuitsEditable && (suit.IsSelected || SelectedCompositionProductIds.Contains(suit.Product.Id)))
             {
+                var currentOption = ProductOptions.FirstOrDefault(p => p.Product.Id == suit.Product.Id);
+                if (currentOption is not null) { currentOption.IsAvailable = true; currentOption.AvailabilityMessage = "Already with this customer."; }
                 // Already with the customer: only the extension can clash, and the service verifies it on save.
                 suit.IsAvailable = true; suit.Message = "مع العميل حاليًا"; suit.Tone = Tone.Brand;
                 continue;
@@ -225,30 +343,83 @@ public sealed class BookingEditorViewModel : DialogViewModel
             suit.IsAvailable = result.IsAvailable;
             suit.Message = result.Warning ?? result.Message;
             suit.Tone = !result.IsAvailable ? Tone.Danger : result.Warning is null ? Tone.Success : Tone.Warning;
+            var productOption = ProductOptions.FirstOrDefault(p => p.Product.Id == suit.Product.Id);
+            if (productOption is not null)
+            {
+                productOption.IsAvailable = suit.IsAvailable;
+                productOption.AvailabilityMessage = suit.Message;
+            }
         }
         FilterSuits();
         OnPropertyChanged(nameof(Duration));
+        OnPropertyChanged(nameof(ReviewDates));
         OnPropertyChanged(nameof(HasConflict));
+        FilterProducts();
     }
 
-    public bool HasConflict => Lines.Any(l => !l.Suit.IsAvailable);
+    private HashSet<int> SelectedCompositionProductIds => OutfitCompositions
+        .SelectMany(c => c.ToComposition().OriginalComponents.Where(x => !c.ToComposition().RemovedOptionalComponentIds.Contains(x.ComponentId))
+            .Select(x => c.ToComposition().Replacements.FirstOrDefault(r => r.OriginalComponentId == x.ComponentId)?.Product.ProductId ?? x.OriginalProduct.ProductId)
+            .Concat(c.ToComposition().AdditionalProducts.Select(x => x.Product.ProductId)))
+        .ToHashSet();
+
+    public bool HasConflict => Lines.Any(l => !l.Suit.IsAvailable) ||
+        (SuitsEditable && SelectedCompositionProductIds.Any(id => _allSuits.FirstOrDefault(s => s.Product.Id == id) is not { IsAvailable: true }));
+
+    public string ReviewCustomer => Customer is null ? "يلزم اختيار عميل" : $"{Customer.FullName} · {Customer.Phone} · {Customer.Address}";
+    public string ReviewDates => Pickup is { } from && Return is { } to
+        ? $"{Ar.Date(DateOnly.FromDateTime(from))} – {Ar.Date(DateOnly.FromDateTime(to))}" : "يلزم تحديد المواعيد";
 
     private void Toggle(SuitChoice? suit)
     {
-        if (suit is null || !SuitsEditable || !suit.CanToggle) return;
+        if (suit is null || !SuitsEditable || SelectedCompositionProductIds.Contains(suit.Product.Id) || !suit.CanToggle) return;
         var line = Lines.FirstOrDefault(l => l.Suit == suit);
         if (line is not null) { Lines.Remove(line); suit.IsSelected = false; }
         else { suit.IsSelected = true; Lines.Add(new LineEdit(suit, suit.Product.RentalPrice, "", Recalculate)); }
         FilterSuits();
         Recalculate();
         OnPropertyChanged(nameof(HasConflict));
+        OnPropertyChanged(nameof(HasIndependentProducts));
+        FilterProducts();
     }
 
     private void Recalculate()
     {
+        OutfitPrices.Reset(OutfitCompositions.Select(c => new OutfitPriceRow(c.OutfitId, c.OutfitName,
+            c.PricingMode, c.Total)));
         foreach (var name in new[] { nameof(Subtotal), nameof(Total), nameof(Paid), nameof(Remaining), nameof(NoLines) })
             OnPropertyChanged(name);
+        OnPropertyChanged(nameof(HasConflict));
+        OnPropertyChanged(nameof(HasSelectedOutfits));
+        OnPropertyChanged(nameof(ReviewDates));
+        FilterProducts();
     }
+
+    public BookingComposition CreateComposition(ReadyMadeOutfit outfit)
+    {
+        var products = CompositionProducts.ToDictionary(p => p.Id);
+        var components = outfit.Components.OrderBy(c => c.DisplayOrder).Select(component =>
+        {
+            if (!products.TryGetValue(component.ProductId, out var product))
+                throw new RuleException("An outfit component is no longer available for booking.");
+            if (product.Kind != ProductKind.Rental || product.IsArchived || product.Quantity < 1)
+                throw new RuleException($"المكون {product.Name} غير مؤهل للحجز للإيجار.");
+            return new BookingOutfitComponent(component.Id, Snapshot(product), component.IsRequired);
+        }).ToList();
+        var composition = new BookingComposition
+        {
+            OutfitId = outfit.Id,
+            OutfitName = outfit.Name,
+            PricingMode = outfit.PricingMode,
+            OriginalConfiguredPrice = ReadyMadeOutfitService.CalculatePrice(outfit, products.Values),
+            OriginalComponents = components
+        };
+        _ = BookingCompositionPricing.Calculate(composition);
+        return composition;
+    }
+
+    private static BookingProductSnapshot Snapshot(Product product) => new(product.Id, product.Code, product.Name,
+        product.RentalPrice, product.Category, product.Kind, product.Size, product.Color);
 
     private async Task NewCustomerAsync()
     {
@@ -262,11 +433,131 @@ public sealed class BookingEditorViewModel : DialogViewModel
         });
     }
 
+    private async Task CreateCustomerAsync()
+    {
+        InlineCustomerError = "";
+        try
+        {
+            if (!Authorization.Allows("AddCustomer")) throw new RuleException("لا تملك صلاحية إضافة العملاء.");
+            var name = NewCustomerName.Trim();
+            var phone = CustomerService.NormalizePhone(NewCustomerPhone);
+            if (name.Length < 2) throw new RuleException("اكتب اسم العميل (حرفين على الأقل).");
+            if (phone.Count(char.IsDigit) < 8) throw new RuleException("اكتب رقم هاتف صحيحًا من 8 أرقام على الأقل.");
+            var duplicate = _allCustomers.FirstOrDefault(x => CustomerService.NormalizePhone(x.Customer.Phone) == phone);
+            if (duplicate is not null)
+            {
+                Customer = duplicate.Customer;
+                IsCreatingCustomer = false;
+                InlineCustomerError = "رقم الهاتف مسجل بالفعل؛ تم اختيار سجل العميل الموجود.";
+                return;
+            }
+
+            var input = new Customer { FullName = name, Phone = phone, Address = NewCustomerAddress.Trim() };
+            var id = await _customers.SaveAsync(input);
+            // The customer write is separate from BookingService. Keep it selected if booking save fails.
+            Customer = new Customer { Id = id, FullName = name, Phone = phone, Address = input.Address };
+            IsCreatingCustomer = false;
+            NewCustomerName = NewCustomerPhone = NewCustomerAddress = "";
+            if (Authorization.Allows("ViewCustomers"))
+            {
+                try { _allCustomers = await _customers.ListAsync(); }
+                catch (Exception ex) { Ui.Log.Write(ex); }
+            }
+            FilterCustomers();
+        }
+        catch (Exception ex)
+        {
+            if (ex is not RuleException) Ui.Log.Write(ex);
+            InlineCustomerError = ex is RuleException rule ? rule.Message : "تعذر إنشاء العميل. راجع البيانات وحاول مرة أخرى.";
+        }
+    }
+
+    private void AddOutfit(OutfitCatalogChoice? choice)
+    {
+        if (choice is null || !SuitsEditable) return;
+        if (OutfitCompositions.Any(x => x.OutfitId == choice.Outfit.Id))
+        {
+            SelectionError = "لا يمكن إضافة الطقم نفسه أكثر من مرة للحجز.";
+            return;
+        }
+        try
+        {
+            var composition = CreateComposition(choice.Outfit);
+            var assigned = SelectedBookingProductIds();
+            var outfitProducts = composition.OriginalComponents.Select(x => x.OriginalProduct.ProductId).ToList();
+            if (outfitProducts.Any(assigned.Contains))
+                throw new RuleException("يحتوي هذا الطقم على قطعة مختارة بالفعل في موضع آخر من الحجز.");
+            var state = new BookingOutfitEditorState(composition, choice.ImagePath, false, ProductOptions.ToList(), Recalculate)
+            { Description = choice.Description };
+            OutfitCompositions.Add(state);
+            SelectionError = "";
+            IsCompositionAware = true;
+            SelectedOutfit = null;
+            Recalculate();
+        }
+        catch (Exception ex)
+        {
+            if (ex is not RuleException) Ui.Log.Write(ex);
+            SelectionError = ex is RuleException rule ? rule.Message : "تعذر إضافة هذا الطقم.";
+        }
+    }
+
+    private void RemoveOutfit(BookingOutfitEditorState? state)
+    {
+        if (state is null || state.IsHistoricalLocked || !SuitsEditable) return;
+        OutfitCompositions.Remove(state);
+        IsCompositionAware = _original?.OutfitSnapshots.Count > 0 || OutfitCompositions.Count > 0;
+        Recalculate();
+    }
+
+    private void AddIndependentProduct()
+    {
+        var option = SelectedIndependentProduct;
+        if (option is null || !option.IsAvailable || SelectedBookingProductIds().Contains(option.Product.Id)) return;
+        var suit = _allSuits.FirstOrDefault(x => x.Product.Id == option.Product.Id);
+        if (suit is null) return;
+        Toggle(suit);
+        SelectedIndependentProduct = null;
+        FilterProducts();
+    }
+
+    private HashSet<int> SelectedBookingProductIds() => Lines.Select(l => l.Suit.Product.Id).Concat(SelectedCompositionProductIds).ToHashSet();
+
+    private void AddAdditionalProduct(BookingOutfitEditorState? outfit)
+    {
+        var option = SelectedAdditionalProduct;
+        if (outfit is null || option is null || outfit.IsHistoricalLocked || !option.IsAvailable ||
+            SelectedBookingProductIds().Contains(option.Product.Id)) return;
+        outfit.AdditionalProducts.Add(new BookingAdditionalProductEditorState(option));
+        SelectedAdditionalProduct = null;
+        FilterProducts();
+        Recalculate();
+    }
+
+    private void RemoveAdditionalProduct(BookingAdditionalProductEditorState? product)
+    {
+        if (product is null) return;
+        var outfit = OutfitCompositions.FirstOrDefault(x => x.AdditionalProducts.Contains(product));
+        if (outfit is null || outfit.IsHistoricalLocked) return;
+        outfit.AdditionalProducts.Remove(product);
+        FilterProducts();
+        Recalculate();
+    }
+
     protected override async Task SubmitAsync()
     {
+        if (CompositionHistoryError is not null) throw new RuleException(CompositionHistoryError);
+        foreach (var composition in OutfitCompositions)
+            if (composition.ValidationError.Length > 0) throw new RuleException(composition.ValidationError);
+        if (Lines.Count == 0 && OutfitCompositions.All(c =>
+        {
+            var state = c.ToComposition();
+            return state.OriginalComponents.All(x => state.RemovedOptionalComponentIds.Contains(x.ComponentId)) && state.AdditionalProducts.Count == 0;
+        }))
+            throw new RuleException("أضف قطعة مستقلة أو طقمًا يحتوي على قطعة مختارة واحدة على الأقل.");
         if (Customer is null) throw new RuleException("اختر العميل أولًا.");
         if (Pickup is not { } from || Return is not { } to) throw new RuleException("حدد تاريخ الاستلام والإرجاع.");
-        await _bookings.SaveAsync(new BookingDraft
+        var draft = new BookingDraft
         {
             Id = _original?.Id,
             CustomerId = Customer.Id,
@@ -279,7 +570,20 @@ public sealed class BookingEditorViewModel : DialogViewModel
             Notes = Notes,
             Deposit = IsNew ? Input.Amount(Deposit, "العربون") : 0,
             DepositMethod = DepositMethod.Value
-        });
+        };
+        if (to < from) throw new RuleException("يجب ألا يسبق تاريخ الإرجاع تاريخ الاستلام.");
+        var assigned = Lines.Select(l => l.Suit.Product.Id)
+            .Concat(OutfitCompositions.SelectMany(c =>
+            {
+                var composition = c.ToComposition();
+                return composition.OriginalComponents.Where(x => !composition.RemovedOptionalComponentIds.Contains(x.ComponentId))
+                    .Select(x => composition.Replacements.FirstOrDefault(r => r.OriginalComponentId == x.ComponentId)?.Product.ProductId ?? x.OriginalProduct.ProductId)
+                    .Concat(composition.AdditionalProducts.Select(x => x.Product.ProductId));
+            })).ToList();
+        if (assigned.Distinct().Count() != assigned.Count) throw new RuleException("لا يمكن إضافة القطعة نفسها أكثر من مرة للحجز.");
+        if (HasConflict) throw new RuleException("توجد قطعة مختارة غير متاحة في هذه المواعيد.");
+        await _bookings.SaveAsync(BookingCompositionDraftMapper.ApplyCompositionState(
+            draft, OutfitCompositions.Select(c => c.ToComposition()), IsCompositionAware || OutfitCompositions.Count > 0));
     }
 }
 

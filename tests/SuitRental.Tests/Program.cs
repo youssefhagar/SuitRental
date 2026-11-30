@@ -2,6 +2,7 @@
 using System.Xml.Linq;
 using SuitRental.Application;
 using SuitRental.Domain;
+using SuitRental.Desktop.ViewModels;
 using SuitRental.Tests;
 
 int passed = 0, failed = 0;
@@ -19,7 +20,7 @@ async Task Rejects(Func<Task> action)
     try { await action(); } catch (RuleException) { return; }
     throw new Exception("expected the rule to reject this");
 }
-BookingProductSnapshot Snapshot(int id, decimal price) => new(id, $"P{id}", $"Product {id}", price);
+BookingProductSnapshot Snapshot(int id, decimal price) => new(id, $"P{id}", $"Product {id}", price, "Category", ProductKind.Rental, "M", "Navy");
 BookingComposition Composition(OutfitPricingMode mode = OutfitPricingMode.Fixed) => new()
 {
     OutfitId = 1, OutfitName = "Classic", PricingMode = mode,
@@ -498,6 +499,165 @@ await Test("duplicate selected products are rejected", _ =>
 {
     var c = Composition(); c.AdditionalProducts = [new(Snapshot(1, 100m))];
     return RejectsComposition(() => BookingCompositionPricing.Calculate(c));
+});
+
+Console.WriteLine("Booking composition draft mapping");
+Booking SavedCompositionBooking(params BookingComposition[] compositions)
+{
+    var booking = new Booking();
+    var nextItemId = 100;
+    foreach (var composition in compositions)
+    {
+        var outfitSnapshot = BookingSnapshotFactory.CreateOutfitSnapshot(composition);
+        var replacements = composition.Replacements.ToDictionary(x => x.OriginalComponentId);
+        foreach (var row in outfitSnapshot.Components.Where(x => x.Status != BookingComponentSnapshotStatus.Removed))
+        {
+            var component = composition.OriginalComponents.Single(x => x.ComponentId == row.ComponentIdSnapshot);
+            var product = replacements.TryGetValue(component.ComponentId, out var replacement)
+                ? replacement.Product : component.OriginalProduct;
+            var item = SavedItem(product, composition, false, nextItemId++);
+            booking.Items.Add(item);
+            row.BookingItem = item;
+            row.BookingItemId = item.Id;
+        }
+        foreach (var addition in composition.AdditionalProducts)
+            booking.Items.Add(SavedItem(addition.Product, composition, true, nextItemId++));
+        booking.OutfitSnapshots.Add(outfitSnapshot);
+    }
+    return booking;
+}
+BookingItem SavedItem(BookingProductSnapshot product, BookingComposition composition, bool additional, int id)
+{
+    var item = new BookingItem { Id = id, Price = product.RentalPrice, OutfitIdSnapshot = composition.OutfitId,
+        OutfitNameSnapshot = composition.OutfitName, IsAdditionalProductSnapshot = additional };
+    BookingSnapshotFactory.ApplyProductSnapshot(item, product, additional);
+    return item;
+}
+
+await Test("one outfit maps required, removed, replaced, and additional state without duplicating component lines", _ =>
+{
+    var composition = Composition();
+    composition.Replacements = [new(10, Snapshot(4, 150m))];
+    composition.RemovedOptionalComponentIds = [30];
+    composition.AdditionalProducts = [new(Snapshot(5, 120m))];
+    var saved = SavedCompositionBooking(composition);
+    var mapped = BookingCompositionDraftMapper.FromSavedBooking(saved).Single();
+    Equal(10, mapped.OriginalComponents[0].ComponentId);
+    Check(mapped.OriginalComponents[0].IsRequired);
+    Check(!mapped.OriginalComponents.Single(x => x.ComponentId == 30).IsRequired);
+    Equal(30, mapped.RemovedOptionalComponentIds.Single());
+    Equal(10, mapped.Replacements.Single().OriginalComponentId);
+    Equal(4, mapped.Replacements.Single().Product.ProductId);
+    Equal(5, mapped.AdditionalProducts.Single().Product.ProductId);
+    Equal(120m, mapped.AdditionalProducts.Single().Product.RentalPrice);
+    Equal(1590m, BookingCompositionPricing.Calculate(mapped));
+    Equal(1590m, BookingCompositionPricing.Calculate(mapped));
+    var rebuiltSnapshot = BookingSnapshotFactory.CreateOutfitSnapshot(mapped);
+    var savedSnapshot = saved.OutfitSnapshots.Single();
+    Equal(savedSnapshot.OutfitIdSnapshot, rebuiltSnapshot.OutfitIdSnapshot);
+    Equal(savedSnapshot.OutfitNameSnapshot, rebuiltSnapshot.OutfitNameSnapshot);
+    Equal(savedSnapshot.PricingModeSnapshot, rebuiltSnapshot.PricingModeSnapshot);
+    Equal(savedSnapshot.OriginalConfiguredPrice, rebuiltSnapshot.OriginalConfiguredPrice);
+    Equal(savedSnapshot.FinalPrice, rebuiltSnapshot.FinalPrice);
+    foreach (var savedComponent in savedSnapshot.Components)
+    {
+        var rebuilt = rebuiltSnapshot.Components.Single(x => x.ComponentIdSnapshot == savedComponent.ComponentIdSnapshot);
+        Equal(savedComponent.Status, rebuilt.Status);
+        Equal(savedComponent.OriginalProductIdSnapshot, rebuilt.OriginalProductIdSnapshot);
+        Equal(savedComponent.ReplacementProductIdSnapshot, rebuilt.ReplacementProductIdSnapshot);
+        Equal(savedComponent.ReplacementRentalPriceSnapshot, rebuilt.ReplacementRentalPriceSnapshot);
+    }
+
+    var independent = new BookingLine(6, 60m, "standalone");
+    var baseDraft = new BookingDraft { Id = 42, CustomerId = 9, PickupDate = new(2026, 12, 1), ReturnDate = new(2026, 12, 3),
+        Lines = [independent], Discount = 5m, ExtraCharges = 7m, ExtraChargesNote = "charge", Notes = "booking",
+        Deposit = 20m, DepositMethod = PaymentMethod.Card };
+    var draft = BookingCompositionDraftMapper.ApplyCompositionState(baseDraft, [mapped], compositionAware: true);
+    Equal(1, draft.Lines.Count);
+    Equal(6, draft.Lines.Single().ProductId);
+    Equal(1, draft.OutfitCompositions!.Count);
+    Check(!draft.Lines.Any(x => new[] { 1, 4, 5 }.Contains(x.ProductId)));
+    Equal(42, draft.Id); Equal(9, draft.CustomerId); Equal(5m, draft.Discount); Equal(7m, draft.ExtraCharges);
+    Equal("charge", draft.ExtraChargesNote); Equal("booking", draft.Notes); Equal(20m, draft.Deposit);
+    Equal(PaymentMethod.Card, draft.DepositMethod);
+    Check(!ReferenceEquals(mapped, draft.OutfitCompositions.Single()));
+    return Task.CompletedTask;
+});
+await Test("multiple saved outfits map independently", _ =>
+{
+    var first = Composition();
+    var second = new BookingComposition
+    {
+        OutfitId = 2, OutfitName = "Second", PricingMode = OutfitPricingMode.SumOfComponents,
+        OriginalConfiguredPrice = 300m,
+        OriginalComponents = [new(100, Snapshot(7, 100m), true), new(200, Snapshot(8, 200m), false)]
+    };
+    var mapped = BookingCompositionDraftMapper.FromSavedBooking(SavedCompositionBooking(first, second));
+    Equal(2, mapped.Count); Equal(1, mapped[0].OutfitId); Equal(2, mapped[1].OutfitId);
+    Equal(300m, BookingCompositionPricing.Calculate(mapped[1]));
+    return Task.CompletedTask;
+});
+await Test("legacy line-only drafts retain null composition semantics and all independent lines", _ =>
+{
+    var legacy = new BookingDraft { CustomerId = 1, Lines = [new(20, 80m), new(21, 40m)] };
+    var mapped = BookingCompositionDraftMapper.ApplyCompositionState(legacy, [], compositionAware: false);
+    Check(mapped.OutfitCompositions is null);
+    Equal(2, mapped.Lines.Count); Equal(20, mapped.Lines[0].ProductId); Equal(21, mapped.Lines[1].ProductId);
+    return Task.CompletedTask;
+});
+await Test("incomplete saved composition history is rejected instead of fabricated or omitted", _ =>
+{
+    var saved = SavedCompositionBooking(Composition());
+    saved.OutfitSnapshots[0].Components[0].BookingItemId = null;
+    var rejected = false;
+    try { var ignored = BookingCompositionDraftMapper.FromSavedBooking(saved); }
+    catch (RuleException) { rejected = true; }
+    Check(rejected);
+    return Task.CompletedTask;
+});
+
+Console.WriteLine("Booking editor composition state");
+BookingProductOption Option(int id, decimal price) => new()
+{
+    Product = new Product { Id = id, Code = $"P{id}", Name = $"Product {id}", Category = "Category",
+        Kind = ProductKind.Rental, Size = "M", Color = "Navy", RentalPrice = price, Quantity = 1 },
+    IsAvailable = true
+};
+await Test("editor state maps replacements, optional removals, additions, and pricing deterministically", _ =>
+{
+    var original = Composition();
+    var replacement = Option(11, 150m);
+    var addition = Option(4, 120m);
+    var state = new BookingOutfitEditorState(original, null, false, [replacement, addition], () => { });
+    state.Components.Single(x => x.ComponentId == 10).ReplacementChoice = replacement;
+    state.Components.Single(x => x.ComponentId == 30).IsRemoved = true;
+    state.AdditionalProducts.Add(new BookingAdditionalProductEditorState(addition));
+    var mapped = state.ToComposition();
+    Equal(1590m, state.Total); Equal(1590m, BookingCompositionPricing.Calculate(mapped));
+    Equal(10, mapped.Replacements.Single().OriginalComponentId);
+    Equal(11, mapped.Replacements.Single().Product.ProductId);
+    Equal(30, mapped.RemovedOptionalComponentIds.Single());
+    Equal(4, mapped.AdditionalProducts.Single().Product.ProductId);
+    Equal(1590m, state.Total);
+    Check(state.Components.Single(x => x.ComponentId == 10).IsRequired);
+    Check(!state.Components.Single(x => x.ComponentId == 10).IsRemoved);
+    return Task.CompletedTask;
+});
+await Test("historical editor state preserves captured additional product snapshot and locks changes", _ =>
+{
+    var saved = Composition();
+    saved.Replacements = [new(10, Snapshot(11, 150m))];
+    saved.RemovedOptionalComponentIds = [30];
+    saved.AdditionalProducts = [new(Snapshot(4, 120m))];
+    var currentProduct = Option(4, 999m);
+    var state = new BookingOutfitEditorState(saved, null, true, [Option(11, 999m), currentProduct], () => { });
+    state.Components.Single(x => x.ComponentId == 20).IsRemoved = true;
+    var mapped = state.ToComposition();
+    Equal(1590m, state.Total);
+    Equal(120m, mapped.AdditionalProducts.Single().Product.RentalPrice);
+    Equal(150m, mapped.Replacements.Single().Product.RentalPrice);
+    Check(!mapped.RemovedOptionalComponentIds.Contains(20));
+    return Task.CompletedTask;
 });
 
 Console.WriteLine("Text, input, sounds");

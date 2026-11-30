@@ -11,14 +11,15 @@ public sealed class BookingWorkflow
     private readonly CustomerService _customers;
     private readonly InventoryService _inventory;
     private readonly SettingsService _settings;
+    private readonly ReadyMadeOutfitService _outfits;
     private readonly IImageStore _images;
     private readonly IClock _clock;
 
     public BookingWorkflow(Ui ui, BookingService bookings, CustomerService customers, InventoryService inventory,
-        SettingsService settings, IImageStore images, IClock clock)
+        SettingsService settings, ReadyMadeOutfitService outfits, IImageStore images, IClock clock)
     {
         _ui = ui; _bookings = bookings; _customers = customers; _inventory = inventory;
-        _settings = settings; _images = images; _clock = clock;
+        _settings = settings; _outfits = outfits; _images = images; _clock = clock;
     }
 
     public DateOnly Today => _clock.Today;
@@ -26,14 +27,14 @@ public sealed class BookingWorkflow
 
     public async Task NewAsync(int? customerId = null, int? productId = null)
     {
-        var editor = new BookingEditorViewModel(_ui, _bookings, _customers, _inventory, _settings, _images, _clock);
+        var editor = new BookingEditorViewModel(_ui, _bookings, _customers, _inventory, _settings, _outfits, _images, _clock);
         await editor.InitializeAsync(null, customerId, productId);
         if (await _ui.Dialogs.ShowAsync(editor)) _ui.Succeeded("تم تأكيد الحجز.");
     }
 
     public async Task EditAsync(int bookingId)
     {
-        var editor = new BookingEditorViewModel(_ui, _bookings, _customers, _inventory, _settings, _images, _clock);
+        var editor = new BookingEditorViewModel(_ui, _bookings, _customers, _inventory, _settings, _outfits, _images, _clock);
         await editor.InitializeAsync(await _bookings.GetAsync(bookingId), null, null);
         if (await _ui.Dialogs.ShowAsync(editor)) _ui.Succeeded("تم حفظ تعديلات الحجز.");
     }
