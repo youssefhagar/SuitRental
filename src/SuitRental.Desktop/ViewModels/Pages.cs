@@ -714,7 +714,7 @@ public sealed record DataLocations(string Database, string Images, string Backup
 public sealed class PermissionChoice : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
     private bool _selected;
-    public PermissionChoice(string section, string key, string label, bool selected) { Section=section; Key=key; Label=label; _selected=selected; CanGrant=Authorization.IsOwner || Authorization.Allows(key); }
+    public PermissionChoice(string section, string key, string label, bool selected) { Section=section; Key=key; Label=label; _selected=selected; CanGrant=Authorization.Allows(key); }
     public string Section { get; }
     public string Key { get; }
     public string Label { get; }
@@ -752,7 +752,7 @@ public sealed class EmployeesViewModel : PageViewModel
     public string Password { get=>_password; set=>SetProperty(ref _password,value); }
     public bool IsActive { get=>_active; set=>SetProperty(ref _active,value); }
     public bool IsOwner => Authorization.IsOwner;
-    public bool CanManageEmployees => Authorization.IsOwner || Authorization.Allows("ManageEmployees");
+    public bool CanManageEmployees => Authorization.Allows("ManageEmployees");
     public bool IsEditingOwner => Selected?.IsOwner == true;
     public string EmptyText => Rows.Count==0 ? "لا توجد حسابات موظفين." : "لا توجد نتائج مطابقة.";
     protected override async Task FetchAsync()

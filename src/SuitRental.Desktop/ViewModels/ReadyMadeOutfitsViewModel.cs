@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SuitRental.Application;
@@ -18,11 +19,11 @@ public sealed class OutfitComponentEdit : ObservableObject
 public sealed class ReadyMadeOutfitsViewModel : PageViewModel
 {
     private readonly ReadyMadeOutfitService _service; private readonly IImageStore _images; private int? _id;
-    private readonly ObservableCollection<OutfitComponentEdit> _components=new(); private List<Product> _products=[]; private string _productSearch="",_name="",_description="",_fixedPrice="",_error="",_preview=""; private bool? _active; private bool _editing;
+    private readonly ObservableCollection<OutfitComponentEdit> _components=new(); private readonly SemaphoreSlim _loadGate=new(1,1); private List<Product> _products=[]; private string _productSearch="",_name="",_description="",_fixedPrice="",_error="",_preview=""; private bool? _active; private bool _editing;
     public ReadyMadeOutfitsViewModel(Ui ui,ReadyMadeOutfitService service,IImageStore images):base(ui)
     {
         _service=service;_images=images; PricingModes=[new(OutfitPricingMode.SumOfComponents,"مجموع أسعار القطع"),new(OutfitPricingMode.Fixed,"سعر ثابت")];PricingMode=PricingModes[0];
-        NewCommand=new RelayCommand(New); SaveCommand=new AsyncRelayCommand(SaveAsync); AddComponentCommand=Commands.For<Product>(Add); RemoveComponentCommand=Commands.For<OutfitComponentEdit>(x=>{Components.Remove(x);NormalizeOrder();}); MoveUpCommand=Commands.For<OutfitComponentEdit>(x=>Move(x,-1)); MoveDownCommand=Commands.For<OutfitComponentEdit>(x=>Move(x,1)); EditCommand=Commands.For<OutfitRow>(Edit); ToggleCommand=new AsyncRelayCommand<OutfitRow>(ToggleAsync); DeleteCommand=new AsyncRelayCommand<OutfitRow>(DeleteAsync); PickImageCommand=new RelayCommand(PickImage); FilterCommand=new RelayCommand(ApplyFilter);
+        NewCommand=new RelayCommand(New); CancelEditCommand=new RelayCommand(()=>Editing=false); SaveCommand=new AsyncRelayCommand(SaveAsync); AddComponentCommand=Commands.For<Product>(Add); RemoveComponentCommand=Commands.For<OutfitComponentEdit>(x=>{Components.Remove(x);NormalizeOrder();}); MoveUpCommand=Commands.For<OutfitComponentEdit>(x=>Move(x,-1)); MoveDownCommand=Commands.For<OutfitComponentEdit>(x=>Move(x,1)); EditCommand=Commands.For<OutfitRow>(Edit); ToggleCommand=new AsyncRelayCommand<OutfitRow>(ToggleAsync); DeleteCommand=new AsyncRelayCommand<OutfitRow>(DeleteAsync); PickImageCommand=new RelayCommand(PickImage); FilterCommand=new RelayCommand(ApplyFilter);
     }
     public override string Title=>"الأطقم الجاهزة"; public override string Subtitle=>"إعداد تركيبات من قطع المخزون وأسعارها";
     public ObservableCollection<OutfitRow> Rows{get;}=[]; public ObservableCollection<Product> Products{get;}=[]; public ObservableCollection<OutfitComponentEdit> Components=>_components;
@@ -30,11 +31,13 @@ public sealed class ReadyMadeOutfitsViewModel : PageViewModel
     public string Search{get=>_search;set{if(SetProperty(ref _search,value))ApplyFilter();}} private string _search=""; public bool? ActiveFilter{get=>_active;set{SetProperty(ref _active,value);ApplyFilter();}}
     public string Name{get=>_name;set=>SetProperty(ref _name,value);} public string Description{get=>_description;set=>SetProperty(ref _description,value);}
     public string FixedPrice{get=>_fixedPrice;set=>SetProperty(ref _fixedPrice,value);} public string ProductSearch{get=>_productSearch;set{if(SetProperty(ref _productSearch,value))FilterProducts();}}
-    public string Error{get=>_error;set=>SetProperty(ref _error,value);} public string Preview{get=>_preview;set=>SetProperty(ref _preview,value);} public bool Editing{get=>_editing;set=>SetProperty(ref _editing,value);}
+    public string Error{get=>_error;set{if(SetProperty(ref _error,value)){OnPropertyChanged(nameof(HasError));OnPropertyChanged(nameof(IsEmpty));}}} public string Preview{get=>_preview;set=>SetProperty(ref _preview,value);} public bool Editing{get=>_editing;set=>SetProperty(ref _editing,value);}
+    public bool HasRows=>Rows.Count>0; public bool IsEmpty=>!IsBusy&&!HasError&&Rows.Count==0; public bool HasError=>Error.Length>0;
+    public bool IsFixedPrice=>PricingMode.Value==OutfitPricingMode.Fixed;
     public string CalculatedPrice=>PricingMode.Value==OutfitPricingMode.Fixed?FixedPrice:$"{Ar.Money(Components.Sum(c=>c.Product.RentalPrice))} ج.م";
-    public IRelayCommand NewCommand{get;} public IAsyncRelayCommand SaveCommand{get;} public IRelayCommand<object> AddComponentCommand{get;} public IRelayCommand<object> RemoveComponentCommand{get;} public IRelayCommand<object> MoveUpCommand{get;} public IRelayCommand<object> MoveDownCommand{get;} public IRelayCommand<object> EditCommand{get;} public IAsyncRelayCommand<OutfitRow> ToggleCommand{get;} public IAsyncRelayCommand<OutfitRow> DeleteCommand{get;} public IRelayCommand PickImageCommand{get;} public IRelayCommand FilterCommand{get;}
-    protected override async Task FetchAsync(){_products=await _service.SearchProductsAsync();FilterProducts();ApplyFilter();}
-    private async void ApplyFilter(){try{Rows.Reset(await _service.ListAsync(Search,ActiveFilter));}catch(Exception ex){Ui.Log.Write(ex);Error="تعذر تحميل الأطقم.";}}
+    public IRelayCommand NewCommand{get;} public IRelayCommand CancelEditCommand{get;} public IAsyncRelayCommand SaveCommand{get;} public IRelayCommand<object> AddComponentCommand{get;} public IRelayCommand<object> RemoveComponentCommand{get;} public IRelayCommand<object> MoveUpCommand{get;} public IRelayCommand<object> MoveDownCommand{get;} public IRelayCommand<object> EditCommand{get;} public IAsyncRelayCommand<OutfitRow> ToggleCommand{get;} public IAsyncRelayCommand<OutfitRow> DeleteCommand{get;} public IRelayCommand PickImageCommand{get;} public IRelayCommand FilterCommand{get;}
+    protected override async Task FetchAsync(){await _loadGate.WaitAsync();try{Error="";_products=await _service.SearchProductsAsync(ProductSearch);FilterProducts();Rows.Reset(await _service.ListAsync(Search,ActiveFilter));OnPropertyChanged(nameof(HasRows));OnPropertyChanged(nameof(IsEmpty));}catch(Exception ex){Ui.Log.Write(ex);Error=ex is RuleException rule?rule.Message:"تعذر تحميل الأطقم. أعد المحاولة.";}finally{_loadGate.Release();}}
+    private void ApplyFilter()=>_ = LoadAsync();
     private void FilterProducts()=>Products.Reset(_products.Where(p=>Input.Matches(ProductSearch,p.Name,p.Code,p.Category,p.Size)).Take(60));
     private void New(){_id=null;Editing=true;Name=Description=FixedPrice=Preview="";PricingMode=PricingModes[0];Components.Clear();Error="";}
     private async void Edit(OutfitRow? row){if(row is null)return;try{var o=await _service.GetAsync(row.Outfit.Id);_id=o.Id;Editing=true;Name=o.Name;Description=o.Description;FixedPrice=o.FixedPrice is decimal f?Ar.Number(f):"";PricingMode=PricingModes.First(x=>x.Value==o.PricingMode);Preview=_images.Resolve(o.ImageFile)??"";Components.Clear();foreach(var c in o.Components.OrderBy(c=>c.DisplayOrder)){var p=_products.FirstOrDefault(x=>x.Id==c.ProductId);if(p is not null)Components.Add(new(p,c.IsRequired,c.DisplayOrder));}Error="";}catch(Exception ex){Ui.Log.Write(ex);Error="تعذر فتح الطقم.";}}

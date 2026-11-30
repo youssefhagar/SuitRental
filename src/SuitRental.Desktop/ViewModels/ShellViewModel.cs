@@ -52,8 +52,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             new(Section.Analytics, "تحليلات المحل", "Icon.ChartPie", analytics),
             new(Section.Settings, "الإعدادات", "Icon.Settings", settings)
         };
-        if (Authorization.IsOwner) Items.Add(new NavItem(Section.Employees, "الموظفون والصلاحيات", "Icon.Users", employees));
-        foreach (var hidden in Items.Where(i => i.Section != Section.Employees && !CanOpen(i.Section)).ToArray()) Items.Remove(hidden);
+        if (Authorization.Allows("ManageEmployees")) Items.Add(new NavItem(Section.Employees, "الموظفون والصلاحيات", "Icon.Users", employees));
+        foreach (var hidden in Items.Where(i => !CanOpen(i.Section)).ToArray()) Items.Remove(hidden);
         _current = home;
         NavigateCommand = new AsyncRelayCommand<object>(o => o is NavItem item ? OpenAsync(item, null) : Task.CompletedTask);
         NewBookingCommand = new AsyncRelayCommand(async () =>
@@ -87,7 +87,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     private Task OpenAsync(NavItem item, int? selectId)
     {
-        if (item.Section != Section.Employees && !CanOpen(item.Section))
+        if (!CanOpen(item.Section))
         {
             _ui.Notify.Show(ToastKind.Warning, "ليس لديك صلاحية لعرض هذه الصفحة.");
             return Task.CompletedTask;
@@ -98,7 +98,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         return item.Page.LoadAsync();
     }
 
-    private static bool CanOpen(Section section) => Authorization.IsOwner || section switch
+    private static bool CanOpen(Section section) => section switch
     {
         Section.Home => Authorization.Allows("ViewDashboard"),
         Section.Bookings or Section.Preparation => Authorization.Allows("ViewBookings"),
@@ -109,6 +109,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         Section.Reports => Authorization.Allows("ViewReports"),
         Section.Analytics => Authorization.Allows("ViewAnalytics"),
         Section.Settings => Authorization.Allows("ManageSettings"),
+        Section.Employees => Authorization.Allows("ManageEmployees"),
         _ => false
     };
 }

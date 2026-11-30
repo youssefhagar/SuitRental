@@ -34,8 +34,10 @@ public static class Authorization
 {
     private static Employee? _current;
     public static Employee? Current => Volatile.Read(ref _current);
-    public static bool IsOwner => Current?.IsOwner == true;
-    public static bool Allows(string permission) => IsOwner || Current is { IsActive: true } user && ReadPermissions(user).Contains(permission);
+    public static bool IsOwner => Current is { IsOwner: true, IsActive: true };
+    public static bool Allows(string permission) =>
+        Current is { IsOwner: true, IsActive: true } ||
+        Current is { IsOwner: false, IsActive: true } user && ReadPermissions(user).Contains(permission);
     public static void Demand(string permission)
     {
         if (!Allows(permission)) throw new RuleException("ليس لديك صلاحية لتنفيذ هذه العملية.");
@@ -127,6 +129,5 @@ public sealed class EmployeeService(IDataStore store, IClock clock)
         if(string.IsNullOrWhiteSpace(username) || username.Trim().Length < 3) throw new RuleException("اسم المستخدم يجب ألا يقل عن 3 أحرف.");
         if(s.All<Employee>().Any(e=>e.Id!=id && string.Equals(e.Username,username.Trim(),StringComparison.OrdinalIgnoreCase))) throw new RuleException("اسم المستخدم مستخدم بالفعل.");
     }
-    private static void DemandOwner()
-    { if (!Authorization.IsOwner) throw new RuleException("إدارة حسابات الموظفين متاحة للمالك فقط."); }
+    private static void DemandOwner() => Authorization.Demand("ManageEmployees");
 }

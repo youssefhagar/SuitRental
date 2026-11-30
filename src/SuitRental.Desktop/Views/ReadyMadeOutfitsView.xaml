@@ -1,10 +1,80 @@
-<UserControl x:Class="SuitRental.Desktop.Views.ReadyMadeOutfitsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
-<Grid Margin="20"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="390"/></Grid.ColumnDefinitions>
-<DockPanel><DockPanel DockPanel.Dock="Top" Margin="0,0,0,12"><Button DockPanel.Dock="Left" Style="{StaticResource Primary}" Content="طقم جديد" Command="{Binding NewCommand}"/><ComboBox DockPanel.Dock="Right" Width="150" SelectedValue="{Binding ActiveFilter}" SelectedValuePath="Tag"><ComboBoxItem Content="الكل" Tag=""/><ComboBoxItem Content="نشط" Tag="True"/><ComboBoxItem Content="متوقف" Tag="False"/></ComboBox><TextBox Width="250" HorizontalAlignment="Right" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث باسم الطقم" Margin="0,0,8,0"/></DockPanel>
-<ListView ItemsSource="{Binding Rows}" BorderThickness="0"><ListView.ItemTemplate><DataTemplate><Border Style="{StaticResource Panel}" Padding="12" Margin="0,0,0,8"><DockPanel><StackPanel DockPanel.Dock="Left" Orientation="Horizontal"><Button Style="{StaticResource Small}" Content="تعديل" Command="{Binding DataContext.EditCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><Button Style="{StaticResource Small}" Content="تفعيل/إيقاف" Command="{Binding DataContext.ToggleCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/></StackPanel><c:OutfitThumbnail DockPanel.Dock="Right" Path="{Binding ImagePath}" Margin="0,0,12,0"/><StackPanel><TextBlock Text="{Binding Outfit.Name}" FontWeight="Bold" FontSize="16"/><TextBlock Text="{Binding Outfit.Description}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Outfit.Components.Count,StringFormat='القطع: {0}'}"/><TextBlock Text="{Binding Price,StringFormat='السعر: {0} ج.م'}" FontWeight="SemiBold"/><Button Style="{StaticResource Small}" Content="???" Command="{Binding DataContext.DeleteCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><TextBlock Text="{Binding Outfit.IsActive,StringFormat='نشط: {0}'}"/></StackPanel></DockPanel></Border></DataTemplate></ListView.ItemTemplate></ListView></DockPanel>
-<Border Grid.Column="2" Style="{StaticResource Panel}" Padding="14" Visibility="{Binding Editing,Converter={StaticResource Show}}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><TextBlock Text="بيانات الطقم" Style="{StaticResource H2}"/><TextBox Text="{Binding Name,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="اسم الطقم"/><TextBox Text="{Binding Description,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="وصف اختياري" Margin="0,8"/><Button Style="{StaticResource Small}" Content="اختيار صورة" Command="{Binding PickImageCommand}"/><Border Background="{StaticResource GoldSoft}" Width="120" Height="90" Margin="0,8"><c:OutfitThumbnail Path="{Binding Preview}" Width="120" Height="90"/></Border><ComboBox ItemsSource="{Binding PricingModes}" SelectedItem="{Binding PricingMode}" DisplayMemberPath="Label" Margin="0,8"/><TextBox Text="{Binding FixedPrice,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="السعر الثابت" Visibility="{Binding PricingMode.Value,Converter={StaticResource Show}}"/><TextBlock Text="{Binding CalculatedPrice,StringFormat='السعر الحالي: {0}'}" Margin="0,6"/><TextBox Text="{Binding ProductSearch,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث عن قطعة مخزون"/><ListBox ItemsSource="{Binding Products}" MaxHeight="140"><ListBox.ItemTemplate><DataTemplate><Button Style="{StaticResource Link}" Content="{Binding Name}" Command="{Binding DataContext.AddComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock Text="مكونات الطقم" Style="{StaticResource H2}" Margin="0,10"/><ItemsControl ItemsSource="{Binding Components}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3"><Button DockPanel.Dock="Left" Style="{StaticResource Link}" Content="إزالة" Command="{Binding DataContext.MoveUpCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><Button DockPanel.Dock="Left" Style="{StaticResource Link}" Content="?" Command="{Binding DataContext.MoveDownCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><Button DockPanel.Dock="Left" Style="{StaticResource Link}" Content="?????" Command="{Binding DataContext.RemoveComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><CheckBox DockPanel.Dock="Right" Content="إلزامي" IsChecked="{Binding IsRequired}"/><TextBlock Text="{Binding Product.Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,8"/><StackPanel Orientation="Horizontal"><Button Style="{StaticResource Primary}" Content="حفظ الطقم" Command="{Binding SaveCommand}"/><Button Style="{StaticResource Small}" Content="إغلاق" Command="{Binding NewCommand}"/></StackPanel></StackPanel></ScrollViewer></Border>
-</Grid></UserControl>
-
-
-
-
+<UserControl x:Class="SuitRental.Desktop.Views.ReadyMadeOutfitsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+    <Grid Margin="20">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Left" Style="{StaticResource Primary}" Content="طقم جديد" Command="{Binding NewCommand}"/>
+            <ComboBox DockPanel.Dock="Right" Width="140" SelectedValue="{Binding ActiveFilter}" SelectedValuePath="Tag">
+                <ComboBoxItem Content="الكل" Tag=""/><ComboBoxItem Content="نشط" Tag="True"/><ComboBoxItem Content="متوقف" Tag="False"/>
+            </ComboBox>
+            <TextBox Width="250" HorizontalAlignment="Right" Text="{Binding Search,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث باسم الطقم" Margin="0,0,8,0"/>
+        </DockPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="390"/></Grid.ColumnDefinitions>
+            <Grid>
+                <ListView ItemsSource="{Binding Rows}" BorderThickness="0" Visibility="{Binding HasRows,Converter={StaticResource Show}}">
+                    <ListView.ItemTemplate><DataTemplate>
+                        <Border Style="{StaticResource Panel}" Padding="12" Margin="0,0,0,8">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                    <Button Style="{StaticResource Small}" Content="تعديل" Command="{Binding DataContext.EditCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    <Button Style="{StaticResource Small}" Content="تفعيل/إيقاف" Command="{Binding DataContext.ToggleCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    <Button Style="{StaticResource Small}" Content="حذف" Command="{Binding DataContext.DeleteCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                </StackPanel>
+                                <Border DockPanel.Dock="Right" Background="{StaticResource GoldSoft}" Width="62" Height="62" Margin="0,0,12,0"><c:OutfitThumbnail Path="{Binding ImagePath}" Width="62" Height="62"/></Border>
+                                <StackPanel><TextBlock Text="{Binding Outfit.Name}" Style="{StaticResource Strong}" FontSize="16"/>
+                                    <TextBlock Text="{Binding Outfit.Description}" Style="{StaticResource Muted}"/>
+                                    <TextBlock Text="{Binding Outfit.Components.Count,StringFormat='القطع: {0}'}"/>
+                                    <TextBlock Text="{Binding Price,StringFormat='السعر: {0} ج.م'}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Outfit.IsActive,StringFormat='نشط: {0}'}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate></ListView.ItemTemplate>
+                </ListView>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty,Converter={StaticResource Show}}">
+                    <TextBlock Text="لا توجد أطقم جاهزة بعد." Style="{StaticResource H2}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="أنشئ طقمًا من قطع المخزون لتسريع العمل." Style="{StaticResource Muted}" Margin="0,0,0,12"/>
+                    <Button Style="{StaticResource Primary}" Content="إضافة طقم" Command="{Binding NewCommand}" HorizontalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasError,Converter={StaticResource Show}}">
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" MaxWidth="380"/>
+                    <Button Style="{StaticResource Small}" Content="إعادة المحاولة" Command="{Binding RefreshCommand}" HorizontalAlignment="Center" Margin="0,8"/>
+                </StackPanel>
+                <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Top" Visibility="{Binding IsBusy,Converter={StaticResource Show}}"/>
+            </Grid>
+            <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="14" Visibility="{Binding Editing,Converter={StaticResource Show}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+                    <TextBlock Text="بيانات الطقم" Style="{StaticResource H2}"/>
+                    <TextBox Text="{Binding Name,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="اسم الطقم"/>
+                    <TextBox Text="{Binding Description,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="وصف اختياري" Margin="0,8"/>
+                    <Button Style="{StaticResource Small}" Content="اختيار صورة" Command="{Binding PickImageCommand}"/>
+                    <Border Background="{StaticResource GoldSoft}" Width="120" Height="90" Margin="0,8"><c:OutfitThumbnail Path="{Binding Preview}" Width="120" Height="90"/></Border>
+                    <ComboBox ItemsSource="{Binding PricingModes}" SelectedItem="{Binding PricingMode}" DisplayMemberPath="Label" Margin="0,8"/>
+                    <TextBox Text="{Binding FixedPrice,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="السعر الثابت" Visibility="{Binding IsFixedPrice,Converter={StaticResource Show}}"/>
+                    <TextBlock Text="{Binding CalculatedPrice,StringFormat='السعر الحالي: {0}'}" Margin="0,6"/>
+                    <TextBox Text="{Binding ProductSearch,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث عن قطعة مخزون"/>
+                    <ListBox ItemsSource="{Binding Products}" MaxHeight="140"><ListBox.ItemTemplate><DataTemplate>
+                        <Button Style="{StaticResource Link}" Content="{Binding Name}" Command="{Binding DataContext.AddComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                    </DataTemplate></ListBox.ItemTemplate></ListBox>
+                    <TextBlock Text="مكونات الطقم" Style="{StaticResource H2}" Margin="0,10"/>
+                    <ItemsControl ItemsSource="{Binding Components}"><ItemsControl.ItemTemplate><DataTemplate>
+                        <DockPanel Margin="0,3">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                <Button Style="{StaticResource Link}" Content="↑" Command="{Binding DataContext.MoveUpCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <Button Style="{StaticResource Link}" Content="↓" Command="{Binding DataContext.MoveDownCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <Button Style="{StaticResource Link}" Content="إزالة" Command="{Binding DataContext.RemoveComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                            </StackPanel>
+                            <CheckBox DockPanel.Dock="Right" Content="إلزامي" IsChecked="{Binding IsRequired}"/>
+                            <TextBlock Text="{Binding Product.Name}"/>
+                        </DockPanel>
+                    </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,8"/>
+                    <StackPanel Orientation="Horizontal"><Button Style="{StaticResource Primary}" Content="حفظ الطقم" Command="{Binding SaveCommand}"/><Button Style="{StaticResource Small}" Content="إغلاق" Command="{Binding CancelEditCommand}"/></StackPanel>
+                </StackPanel></ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -16,6 +16,12 @@ async Task<ServiceProvider> Start()
     var employees=provider.GetRequiredService<EmployeeService>();
     if (!await employees.HasOwnerAsync()) await employees.CreateOwnerAsync("Owner", "owner", "owner-password-123");
     Authorization.SignIn((await employees.SignInAsync("owner", "owner-password-123"))!);
+    Check(Authorization.Allows("PermissionAddedInFuture") && Authorization.Allows("ManageOutfits") && Authorization.Allows("CreateBooking"), "owner centrally bypasses existing and future permissions");
+    Authorization.SignIn(new Employee { Id = 900, IsOwner = false, IsActive = true, PermissionsJson = "[]" });
+    Check(!Authorization.Allows("PermissionAddedInFuture") && !Authorization.Allows("ManageOutfits"), "admin or employee without permissions is denied");
+    Authorization.SignOut();
+    Check(!Authorization.Allows("PermissionAddedInFuture"), "unauthenticated principal is denied");
+    Authorization.SignIn((await employees.SignInAsync("owner", "owner-password-123"))!);
     return provider;
 }
 
