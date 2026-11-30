@@ -6,9 +6,34 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
             <Button DockPanel.Dock="Left" Style="{StaticResource NavyButton}" Content="طقم جديد" Command="{Binding NewCommand}" MinWidth="118"/>
-            <ComboBox DockPanel.Dock="Right" Width="140" SelectedValue="{Binding ActiveFilter}" SelectedValuePath="Tag" Margin="8,0,0,0">
-                <ComboBoxItem Content="الكل" Tag=""/><ComboBoxItem Content="نشط" Tag="True"/><ComboBoxItem Content="متوقف" Tag="False"/>
-            </ComboBox>
+            <StackPanel DockPanel.Dock="Right" Width="170" Margin="8,0,0,0">
+                <TextBlock Text="حالة الطقم" Foreground="{StaticResource NavyDark}" FontWeight="Bold" FontSize="12" Margin="2,0,0,3"/>
+                <Grid>
+                    <ComboBox Width="170" MinHeight="40" Background="{StaticResource InfoSoft}" Foreground="{StaticResource NavyDark}"
+                              BorderBrush="{StaticResource Info}" SelectedValue="{Binding ActiveFilter}" SelectedValuePath="Tag">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                <Setter Property="Padding" Value="12,8"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsHighlighted" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource InfoSoft}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource Info}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource Navy}"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                        <ComboBoxItem Content="الكل" Tag=""/><ComboBoxItem Content="نشط" Tag="True"/><ComboBoxItem Content="متوقف" Tag="False"/>
+                    </ComboBox>
+                    <Path Data="M 0,0 L 4,4 L 8,0" Stroke="{StaticResource NavyDark}" StrokeThickness="2"
+                          HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0"
+                          IsHitTestVisible="False"/>
+                </Grid>
+            </StackPanel>
             <TextBox Width="250" HorizontalAlignment="Right" Text="{Binding Search,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث باسم الطقم"/>
         </DockPanel>
         <Grid Grid.Row="1">
