@@ -1,0 +1,161 @@
+<Window x:Class="SuitRental.Desktop.Views.OutfitComponentPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:SuitRental.Desktop.Controls"
+        Title="{Binding Title}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip" MinWidth="760" MinHeight="560"
+        Style="{StaticResource AppWindow}" Background="{StaticResource Background}"
+        Loaded="OnLoaded">
+    <Window.Resources>
+        <Style x:Key="PickerProductToggle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineStrong}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="2,3,2,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Card" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="{StaticResource InfoSoft}"/><Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Info}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Card" Property="Background" Value="{StaticResource Selected}"/><Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Navy}"/><Setter TargetName="Card" Property="BorderThickness" Value="2"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Gold}"/><Setter TargetName="Card" Property="BorderThickness" Value="2"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Card" Property="Opacity" Value="0.82"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PickerListItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="20">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource NavyDark}" CornerRadius="12" Padding="22,17" Margin="0,0,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" Foreground="White" FontSize="23" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding Subtitle}" Foreground="#D7E3EF" FontSize="13" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Border Grid.Column="1" Background="{StaticResource Success}" CornerRadius="9" Padding="16,9" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding SelectedCount}" Foreground="White" FontSize="20" FontWeight="Bold"/><TextBlock Text=" قطعة مختارة" Foreground="White" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,0"/></StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBox x:Name="SearchBox" Grid.Column="0" MinHeight="44" FontSize="15" Padding="12,5"
+                     Text="{Binding Search,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث باسم القطعة أو الكود أو المقاس أو اللون"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category,UpdateSourceTrigger=PropertyChanged}"
+                      MinHeight="44" Margin="10,0" FontSize="14"/>
+            <Button Grid.Column="2" Style="{StaticResource NavyButton}" Content="{Binding SelectVisibleText}"
+                    Command="{Binding SelectVisibleCommand}" MinHeight="44" Padding="16,0" IsEnabled="{Binding HasVisibleProducts}"/>
+        </Grid>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="2,0,2,10">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding VisibleCount,StringFormat={}{0} نتيجة}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        <Border Background="{StaticResource InfoSoft}" CornerRadius="6" Padding="9,4"><TextBlock Text="{Binding FilterSummary}" Foreground="{StaticResource Info}" FontWeight="SemiBold"/></Border>
+                    </DockPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding FilteredProducts}" ItemContainerStyle="{StaticResource PickerListItem}"
+                             BorderThickness="0" Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             Visibility="{Binding HasVisibleProducts,Converter={StaticResource Show}}">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate><DataTemplate>
+                            <ToggleButton Style="{StaticResource PickerProductToggle}" IsChecked="{Binding IsSelected,Mode=TwoWay}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Border Width="22" Height="22" CornerRadius="6" BorderThickness="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="{StaticResource LineStrong}"/><Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Background" Value="{StaticResource Success}"/><Setter Property="BorderBrush" Value="{StaticResource Success}"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                                        <TextBlock Text="✓" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsSelected,Converter={StaticResource Show}}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Product.Name}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                            <TextBlock Text="{Binding Product.Category}" Foreground="{StaticResource Info}" FontSize="12.5" FontWeight="SemiBold"/>
+                                            <TextBlock Text=" · " Foreground="{StaticResource MutedBrush}"/>
+                                            <TextBlock Text="{Binding Attributes}" Foreground="{StaticResource MutedBrush}" FontSize="12.5"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Product.Code}" Foreground="{StaticResource MutedBrush}" FontSize="11.5" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center" MinWidth="100">
+                                        <TextBlock Text="{Binding PriceAmount}" Foreground="{StaticResource Navy}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding PriceCaption}" Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                            </ToggleButton>
+                        </DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="1" Text="لا توجد قطع تطابق البحث والفئة المحددين." Style="{StaticResource Empty}"
+                               Visibility="{Binding HasVisibleProducts,Converter={StaticResource Show},ConverterParameter=not}"/>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <StackPanel Margin="2,0,2,10">
+                        <TextBlock Text="قائمة الاختيار" Foreground="{StaticResource NavyDark}" FontWeight="Bold" FontSize="17"/>
+                        <TextBlock Text="تظل اختياراتك محفوظة أثناء البحث والتصفية." Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding SelectedProducts}" Visibility="{Binding SelectedCount,Converter={StaticResource Show}}">
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <Border Background="{StaticResource InfoSoft}" BorderBrush="#C6D9EC" BorderThickness="1" CornerRadius="8" Padding="10,9" Margin="0,0,0,8">
+                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0"><TextBlock Text="{Binding PriceAmount}" Foreground="{StaticResource Navy}" FontSize="12" FontWeight="SemiBold"/><TextBlock Text="{Binding PriceCaption}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="4,0,0,0"/></StackPanel>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Style="{StaticResource DangerOutline}" Content="إزالة" MinHeight="30" Padding="9,0" Margin="8,0,0,0"
+                                                Command="{Binding DataContext.RemoveSelectedCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Grid.Row="1" Text="لم تختر أي قطع بعد." Style="{StaticResource Empty}"
+                               Visibility="{Binding SelectedCount,Converter={StaticResource Show},ConverterParameter=not}"/>
+                    <Border Grid.Row="2" Background="{StaticResource NavyDark}" CornerRadius="8" Padding="12,9" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="الإجمالي" Foreground="White"/><TextBlock Text="{Binding SelectedCount}" Foreground="White" FontWeight="Bold" Margin="5,0,0,0"/><TextBlock Text=" قطعة" Foreground="White"/></StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="16,12" Margin="0,14,0,0">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Right" Text="سيتم تحديث مكونات الطقم عند الضغط على تم." Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Style="{StaticResource NavyButton}" Content="تم" Command="{Binding ConfirmCommand}" MinWidth="130" MinHeight="42" IsDefault="False" Margin="0,0,8,0"/>
+                    <Button Content="إلغاء" Command="{Binding CancelCommand}" IsCancel="True" MinWidth="110" MinHeight="42"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

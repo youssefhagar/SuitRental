@@ -102,6 +102,12 @@ public sealed class DialogService : IDialogService
         return Task.FromResult(window.ShowDialog() == true);
     }
 
+    public Task<bool> ShowOutfitComponentPickerAsync(OutfitComponentPickerViewModel picker)
+    {
+        var window = new OutfitComponentPickerWindow(picker) { Owner = ActiveWindow };
+        return Task.FromResult(window.ShowDialog() == true);
+    }
+
     public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool destructive = false) =>
         ShowAsync(new ConfirmViewModel(_ui(), title, message, confirmText, destructive));
 

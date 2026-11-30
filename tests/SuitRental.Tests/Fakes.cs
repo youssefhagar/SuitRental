@@ -97,6 +97,7 @@ public sealed class TestErrorLog : IErrorLog
 public sealed class NoopDialogService : IDialogService
 {
     public Task<bool> ShowAsync(DialogViewModel dialog) => Task.FromResult(false);
+    public Task<bool> ShowOutfitComponentPickerAsync(OutfitComponentPickerViewModel picker) => Task.FromResult(false);
     public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool destructive = false) => Task.FromResult(false);
     public string? PickImage() => null;
     public bool CanDecodeImage(string path) => false;

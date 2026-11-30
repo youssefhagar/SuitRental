@@ -883,6 +883,38 @@ await Test("review validation and failed final save retain the draft and do not 
     Check((await w.Bookings.ListAsync()).Count == 2, "successful retry creates exactly one booking");
 });
 
+Console.WriteLine("Ready-made outfit component picker");
+await Test("picker combines search and category filters and preserves hidden temporary selections", async _ =>
+{
+    var ui = TestUi(new RecordingNotifier());
+    var products = new[]
+    {
+        new Product { Id = 1, Name = "Classic Jacket", Code = "JK-001", Category = "Jackets", Size = "50", Color = "Navy", RentalPrice = 120m },
+        new Product { Id = 2, Name = "Slim Jacket", Code = "JK-002", Category = "Jackets", Size = "52", Color = "Black", RentalPrice = 140m },
+        new Product { Id = 3, Name = "Formal Shirt", Code = "SH-001", Category = "Shirts", Size = "L", RentalPrice = 60m }
+    };
+    var picker = new OutfitComponentPickerViewModel(ui, products, [2]);
+    Check(picker.Categories.Contains("الكل") && picker.Categories.Contains("Jackets") && picker.Categories.Contains("Shirts"));
+    Equal(1, picker.SelectedCount);
+    picker.Category = "Jackets";
+    picker.Search = "JK-001";
+    Equal(1, picker.VisibleCount);
+    Equal(1, picker.FilteredProducts.Single().Product.Id);
+    picker.FilteredProducts.Single().IsSelected = true;
+    Equal(2, picker.SelectedCount);
+    picker.Category = "Shirts";
+    picker.Search = "";
+    Equal(1, picker.VisibleCount);
+    Equal(2, picker.SelectedCount);
+    picker.SelectVisibleCommand.Execute(null);
+    Equal(3, picker.SelectedCount);
+    picker.SelectVisibleCommand.Execute(null);
+    Equal(2, picker.SelectedCount);
+    picker.RemoveSelectedCommand.Execute(picker.SelectedProducts.Single(x => x.Product.Id == 1));
+    Equal(1, picker.SelectedCount);
+    Check(picker.Products.Single(x => x.Product.Id == 2).IsSelected);
+});
+
 Console.WriteLine("Text, input, sounds");
 await Test("toast replacement and dismissal clean up the active notification", w =>
 {
