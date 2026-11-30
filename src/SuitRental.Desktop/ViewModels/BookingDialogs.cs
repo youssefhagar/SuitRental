@@ -69,6 +69,10 @@ public sealed class BookingEditorViewModel : DialogViewModel
     private string _customerSearch = "", _suitSearch = "", _outfitSearch = "", _productSearch = "";
     private string _newCustomerName = "", _newCustomerPhone = "", _newCustomerAddress = "", _inlineCustomerError = "";
     private bool _creatingCustomer;
+    private bool _isOutfitPickerOpen, _isIndependentProductPickerOpen;
+    private string _pickerError = "";
+    private readonly HashSet<int> _pendingOutfitIds = new();
+    private readonly HashSet<int> _pendingProductIds = new();
     private string _selectionError = "";
     private OutfitCatalogChoice? _selectedOutfit;
     private BookingProductOption? _selectedIndependentProduct;
@@ -94,6 +98,11 @@ public sealed class BookingEditorViewModel : DialogViewModel
         ShowNewCustomerCommand = new RelayCommand(() => { IsCreatingCustomer = true; InlineCustomerError = ""; });
         CancelNewCustomerCommand = new RelayCommand(() => { IsCreatingCustomer = false; InlineCustomerError = ""; });
         AddOutfitCommand = new RelayCommand<OutfitCatalogChoice>(AddOutfit);
+        OpenOutfitPickerCommand = new RelayCommand(OpenOutfitPicker, () => SuitsEditable);
+        OpenIndependentProductPickerCommand = new RelayCommand(OpenIndependentProductPicker, () => SuitsEditable);
+        ConfirmOutfitPickerCommand = new RelayCommand(ConfirmOutfitPicker);
+        ConfirmIndependentProductPickerCommand = new RelayCommand(ConfirmIndependentProductPicker);
+        CancelSelectionPickerCommand = new RelayCommand(CancelSelectionPicker);
         RemoveOutfitCommand = new RelayCommand<BookingOutfitEditorState>(RemoveOutfit);
         AddIndependentProductCommand = new RelayCommand(AddIndependentProduct);
         RemoveIndependentProductCommand = Commands.For<LineEdit>(l => Toggle(l.Suit));
@@ -119,6 +128,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public ObservableCollection<BookingProductOption> ProductOptions { get; } = new();
     public ObservableCollection<BookingProductOption> IndependentProducts { get; } = new();
     public ObservableCollection<BookingProductOption> AdditionalProducts { get; } = new();
+    public ObservableCollection<BookingOutfitPickerItem> OutfitPickerItems { get; } = new();
+    public ObservableCollection<BookingProductPickerItem> ProductPickerItems { get; } = new();
     public IReadOnlyList<Product> CompositionProducts { get; private set; } = [];
     public bool IsCompositionAware { get; private set; }
     public string? CompositionHistoryError { get; private set; }
@@ -130,6 +141,11 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public string NewCustomerAddress { get => _newCustomerAddress; set => SetProperty(ref _newCustomerAddress, value); }
     public string InlineCustomerError { get => _inlineCustomerError; set => SetProperty(ref _inlineCustomerError, value); }
     public string SelectionError { get => _selectionError; set => SetProperty(ref _selectionError, value); }
+    public bool IsOutfitPickerOpen { get => _isOutfitPickerOpen; private set => SetProperty(ref _isOutfitPickerOpen, value); }
+    public bool IsIndependentProductPickerOpen { get => _isIndependentProductPickerOpen; private set => SetProperty(ref _isIndependentProductPickerOpen, value); }
+    public string PickerError { get => _pickerError; private set => SetProperty(ref _pickerError, value); }
+    public string OutfitPickerCount => $"تم تحديد {_pendingOutfitIds.Count} طقم";
+    public string ProductPickerCount => $"تم تحديد {_pendingProductIds.Count} قطعة";
     public string OutfitSearch { get => _outfitSearch; set { if (SetProperty(ref _outfitSearch, value)) FilterOutfits(); } }
     public string ProductSearch { get => _productSearch; set { if (SetProperty(ref _productSearch, value)) FilterProducts(); } }
     public OutfitCatalogChoice? SelectedOutfit { get => _selectedOutfit; set => SetProperty(ref _selectedOutfit, value); }
@@ -147,6 +163,11 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public IRelayCommand ShowNewCustomerCommand { get; }
     public IRelayCommand CancelNewCustomerCommand { get; }
     public IRelayCommand<OutfitCatalogChoice> AddOutfitCommand { get; }
+    public IRelayCommand OpenOutfitPickerCommand { get; }
+    public IRelayCommand OpenIndependentProductPickerCommand { get; }
+    public IRelayCommand ConfirmOutfitPickerCommand { get; }
+    public IRelayCommand ConfirmIndependentProductPickerCommand { get; }
+    public IRelayCommand CancelSelectionPickerCommand { get; }
     public IRelayCommand<BookingOutfitEditorState> RemoveOutfitCommand { get; }
     public IRelayCommand AddIndependentProductCommand { get; }
     public IRelayCommand<LineEdit> RemoveIndependentProductCommand { get; }
@@ -303,6 +324,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
     {
         var search = OutfitSearch;
         OutfitChoices.Reset(_outfitRows.Where(x => Input.Matches(search, x.Name, x.Description, x.Summary)));
+        if (IsOutfitPickerOpen) RefreshOutfitPickerItems();
         OnPropertyChanged(nameof(HasOutfits));
     }
 
@@ -316,6 +338,136 @@ public sealed class BookingEditorViewModel : DialogViewModel
             Input.Matches(ProductSearch, p.Product.Name, p.Product.Code, p.Product.Category, p.Product.Model, p.Product.Size, p.Product.Color)).ToList();
         IndependentProducts.Reset(found);
         AdditionalProducts.Reset(found);
+        if (IsIndependentProductPickerOpen) RefreshProductPickerItems();
+    }
+
+    private void OpenOutfitPicker()
+    {
+        if (!SuitsEditable) return;
+        IsIndependentProductPickerOpen = false;
+        _pendingOutfitIds.Clear();
+        foreach (var state in OutfitCompositions) _pendingOutfitIds.Add(state.OutfitId);
+        PickerError = "";
+        IsOutfitPickerOpen = true;
+        RefreshOutfitPickerItems();
+        OnPropertyChanged(nameof(OutfitPickerCount));
+    }
+
+    private void OpenIndependentProductPicker()
+    {
+        if (!SuitsEditable) return;
+        IsOutfitPickerOpen = false;
+        _pendingProductIds.Clear();
+        foreach (var line in Lines) _pendingProductIds.Add(line.Suit.Product.Id);
+        PickerError = "";
+        IsIndependentProductPickerOpen = true;
+        RefreshProductPickerItems();
+        OnPropertyChanged(nameof(ProductPickerCount));
+    }
+
+    private void RefreshOutfitPickerItems()
+    {
+        var selected = _pendingOutfitIds;
+        var confirmed = OutfitCompositions.Select(x => x.OutfitId).ToHashSet();
+        OutfitPickerItems.Reset(_outfitRows
+            .Where(x => Input.Matches(OutfitSearch, x.Name, x.Description, x.Summary))
+            .Select(choice => new BookingOutfitPickerItem(choice, confirmed.Contains(choice.Outfit.Id),
+                choice.CanBook && !choice.Outfit.Components.Any(component =>
+                    SelectedBookingProductIds().Contains(component.ProductId)), selected.Contains(choice.Outfit.Id), OutfitSelectionChanged)));
+    }
+
+    private void RefreshProductPickerItems()
+    {
+        var confirmed = Lines.Select(x => x.Suit.Product.Id).ToHashSet();
+        ProductPickerItems.Reset(ProductOptions
+            .Where(option => Input.Matches(ProductSearch, option.Product.Name, option.Product.Code,
+                option.Product.Category, option.Product.Model, option.Product.Size, option.Product.Color))
+            .Where(option => !SelectedCompositionProductIds.Contains(option.Product.Id) || confirmed.Contains(option.Product.Id))
+            .Select(option => new BookingProductPickerItem(option, confirmed.Contains(option.Product.Id),
+                _pendingProductIds.Contains(option.Product.Id), ProductSelectionChanged)));
+    }
+
+    private void OutfitSelectionChanged(BookingOutfitPickerItem item, bool selected)
+    {
+        if (selected) _pendingOutfitIds.Add(item.OutfitId);
+        else _pendingOutfitIds.Remove(item.OutfitId);
+        OnPropertyChanged(nameof(OutfitPickerCount));
+    }
+
+    private void ProductSelectionChanged(BookingProductPickerItem item, bool selected)
+    {
+        if (selected) _pendingProductIds.Add(item.ProductId);
+        else _pendingProductIds.Remove(item.ProductId);
+        OnPropertyChanged(nameof(ProductPickerCount));
+    }
+
+    private void ConfirmOutfitPicker()
+    {
+        if (!SuitsEditable) return;
+        try
+        {
+            var alreadyAdded = OutfitCompositions.Select(x => x.OutfitId).ToHashSet();
+            var occupiedProducts = SelectedBookingProductIds();
+            var pendingStates = new List<BookingOutfitEditorState>();
+            foreach (var choice in _outfitRows.Where(x => _pendingOutfitIds.Contains(x.Outfit.Id) && !alreadyAdded.Contains(x.Outfit.Id)))
+            {
+                if (!choice.CanBook) throw new RuleException(choice.EligibilityMessage);
+                var composition = CreateComposition(choice.Outfit);
+                var productIds = composition.OriginalComponents.Select(x => x.OriginalProduct.ProductId).ToList();
+                if (productIds.Any(id => _allSuits.FirstOrDefault(suit => suit.Product.Id == id) is not { IsAvailable: true }))
+                    throw new RuleException("توجد قطعة من الطقم غير متاحة في المواعيد المحددة.");
+                if (productIds.Any(occupiedProducts.Contains) || productIds.Count != productIds.Distinct().Count())
+                    throw new RuleException("لا يمكن اختيار أطقم تحتوي على قطع مضافة بالفعل أو مكررة.");
+                foreach (var id in productIds) occupiedProducts.Add(id);
+                pendingStates.Add(new BookingOutfitEditorState(composition, choice.ImagePath, false,
+                    ProductOptions.ToList(), Recalculate) { Description = choice.Description });
+            }
+
+            foreach (var state in pendingStates) OutfitCompositions.Add(state);
+            if (pendingStates.Count > 0) IsCompositionAware = true;
+            SelectionError = "";
+            Recalculate();
+            RefreshAvailability();
+            IsOutfitPickerOpen = false;
+            _pendingOutfitIds.Clear();
+            PickerError = "";
+        }
+        catch (Exception ex)
+        {
+            if (ex is not RuleException) Ui.Log.Write(ex);
+            PickerError = ex is RuleException rule ? rule.Message : "تعذر تأكيد اختيار الأطقم.";
+        }
+    }
+
+    private void ConfirmIndependentProductPicker()
+    {
+        if (!SuitsEditable) return;
+        var occupied = SelectedBookingProductIds();
+        var pending = ProductOptions.Where(option => _pendingProductIds.Contains(option.Product.Id) &&
+            !Lines.Any(line => line.Suit.Product.Id == option.Product.Id)).ToList();
+        foreach (var option in pending)
+        {
+            if (option.Product.Kind != ProductKind.Rental || !option.IsAvailable || occupied.Contains(option.Product.Id))
+            {
+                PickerError = option.AvailabilityMessage.Length > 0
+                    ? option.AvailabilityMessage : "توجد قطعة غير متاحة أو مضافة بالفعل.";
+                return;
+            }
+            occupied.Add(option.Product.Id);
+        }
+        foreach (var option in pending) AddIndependentProduct(option);
+        IsIndependentProductPickerOpen = false;
+        _pendingProductIds.Clear();
+        PickerError = "";
+    }
+
+    private void CancelSelectionPicker()
+    {
+        IsOutfitPickerOpen = false;
+        IsIndependentProductPickerOpen = false;
+        _pendingOutfitIds.Clear();
+        _pendingProductIds.Clear();
+        PickerError = "";
     }
 
     private void RefreshAvailability()
@@ -512,13 +664,18 @@ public sealed class BookingEditorViewModel : DialogViewModel
 
     private void AddIndependentProduct()
     {
-        var option = SelectedIndependentProduct;
-        if (option is null || !option.IsAvailable || SelectedBookingProductIds().Contains(option.Product.Id)) return;
+        AddIndependentProduct(SelectedIndependentProduct);
+    }
+
+    private bool AddIndependentProduct(BookingProductOption? option)
+    {
+        if (option is null || !option.IsAvailable || SelectedBookingProductIds().Contains(option.Product.Id)) return false;
         var suit = _allSuits.FirstOrDefault(x => x.Product.Id == option.Product.Id);
-        if (suit is null) return;
+        if (suit is null || suit.Product.Kind != ProductKind.Rental) return false;
         Toggle(suit);
-        SelectedIndependentProduct = null;
+        if (SelectedIndependentProduct == option) SelectedIndependentProduct = null;
         FilterProducts();
+        return Lines.Any(line => line.Suit.Product.Id == option.Product.Id);
     }
 
     private HashSet<int> SelectedBookingProductIds() => Lines.Select(l => l.Suit.Product.Id).Concat(SelectedCompositionProductIds).ToHashSet();

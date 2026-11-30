@@ -1,20 +1,118 @@
 <UserControl x:Class="SuitRental.Desktop.Views.BookingCreationPageView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:v="clr-namespace:SuitRental.Desktop.Views">
-    <DockPanel Margin="20">
-        <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Padding="14" Margin="0,12,0,0">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <Button Content="إلغاء والعودة" Command="{Binding BackCommand}" MinWidth="120" Margin="0,0,8,0"/>
-                    <Button Content="تأكيد الحجز" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmCommand}" MinWidth="150"/>
-                </StackPanel>
-                <Border Background="{StaticResource DangerSoft}" Padding="8" CornerRadius="6"
-                        Visibility="{Binding Editor.HasError, Converter={StaticResource Show}}">
-                    <TextBlock Text="{Binding Editor.Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
-                </Border>
-            </DockPanel>
-        </Border>
-        <v:BookingEditorView DataContext="{Binding Editor}"/>
-    </DockPanel>
+             xmlns:v="clr-namespace:SuitRental.Desktop.Views"
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+    <Grid>
+        <DockPanel Margin="20">
+            <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Padding="14" Margin="0,12,0,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621; &#x648;&#x627;&#x644;&#x639;&#x648;&#x62F;&#x629;" Command="{Binding BackCommand}" MinWidth="120" Margin="0,0,8,0"/>
+                        <Button Content="&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x627;&#x644;&#x62D;&#x62C;&#x632;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmCommand}" MinWidth="150"/>
+                    </StackPanel>
+                    <Border Background="{StaticResource DangerSoft}" Padding="8" CornerRadius="6"
+                            Visibility="{Binding Editor.HasError, Converter={StaticResource Show}}">
+                        <TextBlock Text="{Binding Editor.Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
+                    </Border>
+                </DockPanel>
+            </Border>
+            <v:BookingEditorView DataContext="{Binding Editor}"/>
+        </DockPanel>
+
+        <!-- Selection sessions are overlays in the existing page/window, not navigation or dialogs. -->
+        <Grid Panel.ZIndex="20" Background="#990D1725"
+              Visibility="{Binding Editor.IsOutfitPickerOpen, Converter={StaticResource Show}}">
+            <Border Style="{StaticResource Panel}" Background="{StaticResource Background}" Margin="22"
+                    Padding="18" MaxWidth="1120" MaxHeight="720" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left" Content="&#x625;&#x63A;&#x644;&#x627;&#x642;" Command="{Binding Editor.CancelSelectionPickerCommand}"/>
+                            <StackPanel>
+                                <TextBlock Text="&#x627;&#x62E;&#x62A;&#x64A;&#x627;&#x631; &#x627;&#x644;&#x623;&#x637;&#x642;&#x645; &#x627;&#x644;&#x62C;&#x627;&#x647;&#x632;&#x629;" Style="{StaticResource H2}"/>
+                                <TextBlock Text="&#x627;&#x62E;&#x62A;&#x631; &#x623;&#x637;&#x642;&#x645;&#x627;&#x64B; &#x645;&#x62A;&#x639;&#x62F;&#x62F;&#x629;&#x64B; &#x62B;&#x645; &#x623;&#x643;&#x62F; &#x627;&#x644;&#x625;&#x636;&#x627;&#x641;&#x629;" Style="{StaticResource Muted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBox Text="{Binding Editor.OutfitSearch, UpdateSourceTrigger=PropertyChanged}" Margin="0,10,0,4" c:Ux.Hint="&#x627;&#x628;&#x62D;&#x62B; &#x628;&#x627;&#x633;&#x645; &#x627;&#x644;&#x637;&#x642;&#x645; &#x623;&#x648; &#x645;&#x643;&#x648;&#x646;&#x627;&#x62A;&#x647;"/>
+                    </StackPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <TextBlock Text="{Binding Editor.OutfitPickerCount}" Style="{StaticResource Strong}" VerticalAlignment="Center"/>
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621;" Command="{Binding Editor.CancelSelectionPickerCommand}" Margin="0,0,8,0"/>
+                            <Button Content="&#x625;&#x636;&#x627;&#x641;&#x629; &#x627;&#x644;&#x623;&#x637;&#x642;&#x645;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmOutfitPickerCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Editor.PickerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Editor.OutfitPickerItems}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <ToggleButton IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanToggle}" Width="330" MinHeight="190" Margin="5" Padding="0" BorderThickness="0" Background="Transparent">
+                                    <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border x:Name="Card" Background="{StaticResource Background}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="10"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Gold}"/><Setter TargetName="Card" Property="BorderThickness" Value="2"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Card" Property="Opacity" Value="0.62"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template>
+                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <c:ProductImage Path="{Binding ImagePath}" Height="84" Width="66" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                            <DockPanel><TextBlock Text="{Binding Price}" FontWeight="Bold" Foreground="{StaticResource Navy}"/><TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" TextWrapping="Wrap"/></DockPanel>
+                                            <TextBlock Text="{Binding PricingMode}" Style="{StaticResource Muted}" Margin="0,3"/>
+                                            <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding EligibilityMessage}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,4"/>
+                                            <TextBlock Text="&#x62A;&#x645; &#x627;&#x644;&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x633;&#x627;&#x628;&#x642;&#x627;&#x64B;" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsConfirmed, Converter={StaticResource Show}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </ToggleButton>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <Grid Panel.ZIndex="21" Background="#990D1725"
+              Visibility="{Binding Editor.IsIndependentProductPickerOpen, Converter={StaticResource Show}}">
+            <Border Style="{StaticResource Panel}" Background="{StaticResource Background}" Margin="22"
+                    Padding="18" MaxWidth="1120" MaxHeight="720" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left" Content="&#x625;&#x63A;&#x644;&#x627;&#x642;" Command="{Binding Editor.CancelSelectionPickerCommand}"/>
+                            <StackPanel>
+                                <TextBlock Text="&#x627;&#x62E;&#x62A;&#x64A;&#x627;&#x631; &#x642;&#x637;&#x639; &#x625;&#x64A;&#x62C;&#x627;&#x631; &#x645;&#x633;&#x62A;&#x642;&#x644;&#x629;" Style="{StaticResource H2}"/>
+                                <TextBlock Text="&#x645;&#x646;&#x62A;&#x62C;&#x627;&#x62A; &#x627;&#x644;&#x625;&#x64A;&#x62C;&#x627;&#x631; &#x627;&#x644;&#x645;&#x62A;&#x627;&#x62D;&#x629; &#x641;&#x642;&#x637;" Style="{StaticResource Muted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBox Text="{Binding Editor.ProductSearch, UpdateSourceTrigger=PropertyChanged}" Margin="0,10,0,4" c:Ux.Hint="&#x627;&#x628;&#x62D;&#x62B; &#x628;&#x627;&#x644;&#x627;&#x633;&#x645; &#x623;&#x648; &#x627;&#x644;&#x641;&#x626;&#x629; &#x623;&#x648; &#x627;&#x644;&#x645;&#x642;&#x627;&#x633; &#x623;&#x648; &#x627;&#x644;&#x644;&#x648;&#x646;"/>
+                    </StackPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <TextBlock Text="{Binding Editor.ProductPickerCount}" Style="{StaticResource Strong}" VerticalAlignment="Center"/>
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621;" Command="{Binding Editor.CancelSelectionPickerCommand}" Margin="0,0,8,0"/>
+                            <Button Content="&#x625;&#x636;&#x627;&#x641;&#x629; &#x627;&#x644;&#x642;&#x637;&#x639;" Style="{StaticResource Primary}" Command="{Binding Editor.ConfirmIndependentProductPickerCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Editor.PickerError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Editor.ProductPickerItems}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <ToggleButton IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanToggle}" Width="250" MinHeight="148" Margin="5" Padding="0" BorderThickness="0" Background="Transparent">
+                                    <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border x:Name="Card" Background="{StaticResource Background}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="10"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Gold}"/><Setter TargetName="Card" Property="BorderThickness" Value="2"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Card" Property="Opacity" Value="0.62"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template>
+                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <c:ProductImage Path="{Binding ImagePath}" Height="70" Width="54" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3"/>
+                                            <TextBlock Text="{Binding Price}" FontWeight="Bold" Foreground="{StaticResource Navy}"/>
+                                            <TextBlock Text="{Binding AvailabilityMessage}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="&#x62A;&#x645; &#x627;&#x644;&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x633;&#x627;&#x628;&#x642;&#x627;&#x64B;" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsConfirmed, Converter={StaticResource Show}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </ToggleButton>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
 </UserControl>
