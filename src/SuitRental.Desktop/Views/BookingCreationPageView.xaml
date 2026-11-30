@@ -3,16 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="clr-namespace:SuitRental.Desktop.Views">
     <DockPanel Margin="20">
-        <Border DockPanel.Dock="Top" Style="{StaticResource Panel}" Padding="18" Margin="0,0,0,12">
-            <DockPanel>
-                <Button DockPanel.Dock="Left" Content="العودة إلى الحجوزات" Command="{Binding BackCommand}" Margin="12,0,0,0"/>
-                <StackPanel>
-                    <TextBlock Text="إنشاء حجز جديد" Style="{StaticResource H2}" Margin="0"/>
-                    <TextBlock Text="اختر العميل والمواعيد والقطع، ثم راجع تفاصيل الحجز قبل التأكيد."
-                               Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
         <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Padding="14" Margin="0,12,0,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">

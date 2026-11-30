@@ -59,8 +59,15 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         NavigateCommand = new AsyncRelayCommand<object>(o => o is NavItem item ? OpenAsync(item, null) : Task.CompletedTask);
         NewBookingCommand = new AsyncRelayCommand(async () =>
         {
+            if (Current is BookingCreationPageViewModel creation)
+            {
+                creation.BackCommand.Execute(null);
+                return;
+            }
             await _ui.RunAsync(() => _workflow.NewAsync());
-        }, () => Authorization.Allows("CreateBooking") && Current is not BookingCreationPageViewModel);
+        }, () => Current is BookingCreationPageViewModel creation
+            ? creation.BackCommand.CanExecute(null)
+            : Authorization.Allows("CreateBooking"));
         LogoutCommand = new AsyncRelayCommand(async () =>
         {
             var confirmed = await _ui.Dialogs.ShowAsync(new LogoutConfirmationViewModel(_ui));
@@ -82,11 +89,14 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         private set
         {
             if (!SetProperty(ref _current, value)) return;
-            OnPropertyChanged(nameof(IsBookingCreation));
+            OnPropertyChanged(nameof(BookingHeaderActionText));
+            OnPropertyChanged(nameof(BookingHeaderIconKey));
             NewBookingCommand.NotifyCanExecuteChanged();
         }
     }
-    public bool IsBookingCreation => Current is BookingCreationPageViewModel;
+    public string BookingHeaderActionText => Current is BookingCreationPageViewModel
+        ? "العودة إلى الحجوزات" : "إنشاء حجز";
+    public string BookingHeaderIconKey => Current is BookingCreationPageViewModel ? "Icon.ChevronRight" : "Icon.Plus";
     public IAsyncRelayCommand<object> NavigateCommand { get; }
     public IAsyncRelayCommand NewBookingCommand { get; }
     public IAsyncRelayCommand LogoutCommand { get; }
