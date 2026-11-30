@@ -81,6 +81,7 @@ public class Booking : Entity
     public DateTime? ReturnedAt { get; set; }
     public bool IsSample { get; set; }
     public List<BookingItem> Items { get; set; } = new();
+    public List<BookingOutfitSnapshot> OutfitSnapshots { get; set; } = new();
     public List<Payment> Payments { get; set; } = new();
 
     public string Number => $"B-{Id:00000}";
@@ -121,9 +122,60 @@ public class BookingItem : Entity
     public int? OutfitIdSnapshot { get; set; }
     public string OutfitNameSnapshot { get; set; } = "";
     public string PricingSnapshot { get; set; } = "";
+    public string ProductNameSnapshot { get; set; } = "";
+    public string ProductCodeSnapshot { get; set; } = "";
+    public string ProductCategorySnapshot { get; set; } = "";
+    public ProductKind ProductKindSnapshot { get; set; }
+    public string ProductSizeSnapshot { get; set; } = "";
+    public string ProductColorSnapshot { get; set; } = "";
+    public decimal RentalPriceSnapshot { get; set; }
+    public bool IsAdditionalProductSnapshot { get; set; }
 }
 
 public enum OutfitPricingMode { Fixed, SumOfComponents }
+
+public enum BookingComponentSnapshotStatus { Included, Replaced, Removed }
+
+/// <summary>Booking-time copy of an outfit. OutfitIdSnapshot intentionally has no FK.</summary>
+public class BookingOutfitSnapshot : Entity
+{
+    public int BookingId { get; set; }
+    public int? OutfitIdSnapshot { get; set; }
+    public string OutfitNameSnapshot { get; set; } = "";
+    public OutfitPricingMode PricingModeSnapshot { get; set; }
+    public decimal OriginalConfiguredPrice { get; set; }
+    public decimal FinalPrice { get; set; }
+    public List<BookingOutfitComponentSnapshot> Components { get; set; } = new();
+}
+
+/// <summary>
+/// One original outfit component and its booking-time state. Product IDs are scalar snapshots,
+/// not foreign keys, so later inventory edits cannot rewrite or remove this history.
+/// </summary>
+public class BookingOutfitComponentSnapshot : Entity
+{
+    public int BookingOutfitSnapshotId { get; set; }
+    public int? BookingItemId { get; set; }
+    public int? ComponentIdSnapshot { get; set; }
+    public int? OriginalProductIdSnapshot { get; set; }
+    public string OriginalProductNameSnapshot { get; set; } = "";
+    public string OriginalProductCodeSnapshot { get; set; } = "";
+    public string OriginalProductCategorySnapshot { get; set; } = "";
+    public ProductKind OriginalProductKindSnapshot { get; set; }
+    public string OriginalProductSizeSnapshot { get; set; } = "";
+    public string OriginalProductColorSnapshot { get; set; } = "";
+    public decimal OriginalRentalPriceSnapshot { get; set; }
+    public bool IsRequiredSnapshot { get; set; }
+    public BookingComponentSnapshotStatus Status { get; set; }
+    public int? ReplacementProductIdSnapshot { get; set; }
+    public string ReplacementProductNameSnapshot { get; set; } = "";
+    public string ReplacementProductCodeSnapshot { get; set; } = "";
+    public string ReplacementProductCategorySnapshot { get; set; } = "";
+    public ProductKind? ReplacementProductKindSnapshot { get; set; }
+    public string ReplacementProductSizeSnapshot { get; set; } = "";
+    public string ReplacementProductColorSnapshot { get; set; } = "";
+    public decimal? ReplacementRentalPriceSnapshot { get; set; }
+}
 
 public class ReadyMadeOutfit : Entity
 {

@@ -6,7 +6,7 @@ namespace SuitRental.Infrastructure;
 public sealed class DatabaseInitializer
 {
     /// <summary>Raise this and add a step in <see cref="Upgrade"/> whenever the tables change.</summary>
-    public const int SchemaVersion = 3;
+    public const int SchemaVersion = 4;
 
     private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly AppPaths _paths;
@@ -65,6 +65,22 @@ public sealed class DatabaseInitializer
             await AddColumnIfMissing(db, "BookingItem", "OutfitNameSnapshot", "TEXT NOT NULL DEFAULT ''");
             await AddColumnIfMissing(db, "BookingItem", "PricingSnapshot", "TEXT NOT NULL DEFAULT ''");
         }
+        if (from < 4)
+        {
+            await AddColumnIfMissing(db, "BookingItem", "ProductNameSnapshot", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissing(db, "BookingItem", "ProductCodeSnapshot", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissing(db, "BookingItem", "ProductCategorySnapshot", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissing(db, "BookingItem", "ProductKindSnapshot", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissing(db, "BookingItem", "ProductSizeSnapshot", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissing(db, "BookingItem", "ProductColorSnapshot", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissing(db, "BookingItem", "RentalPriceSnapshot", "TEXT NOT NULL DEFAULT '0'");
+            await AddColumnIfMissing(db, "BookingItem", "IsAdditionalProductSnapshot", "INTEGER NOT NULL DEFAULT 0");
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS BookingOutfitSnapshot (Id INTEGER NOT NULL CONSTRAINT PK_BookingOutfitSnapshot PRIMARY KEY AUTOINCREMENT, BookingId INTEGER NOT NULL, OutfitIdSnapshot INTEGER NULL, OutfitNameSnapshot TEXT NOT NULL, PricingModeSnapshot INTEGER NOT NULL, OriginalConfiguredPrice TEXT NOT NULL, FinalPrice TEXT NOT NULL, CONSTRAINT FK_BookingOutfitSnapshot_Booking_BookingId FOREIGN KEY (BookingId) REFERENCES Booking (Id) ON DELETE CASCADE);");
+            await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS IX_BookingOutfitSnapshot_BookingId ON BookingOutfitSnapshot (BookingId);");
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS BookingOutfitComponentSnapshot (Id INTEGER NOT NULL CONSTRAINT PK_BookingOutfitComponentSnapshot PRIMARY KEY AUTOINCREMENT, BookingOutfitSnapshotId INTEGER NOT NULL, BookingItemId INTEGER NULL, ComponentIdSnapshot INTEGER NULL, OriginalProductIdSnapshot INTEGER NULL, OriginalProductNameSnapshot TEXT NOT NULL, OriginalProductCodeSnapshot TEXT NOT NULL, OriginalProductCategorySnapshot TEXT NOT NULL, OriginalProductKindSnapshot INTEGER NOT NULL, OriginalProductSizeSnapshot TEXT NOT NULL, OriginalProductColorSnapshot TEXT NOT NULL, OriginalRentalPriceSnapshot TEXT NOT NULL, IsRequiredSnapshot INTEGER NOT NULL, Status INTEGER NOT NULL, ReplacementProductIdSnapshot INTEGER NULL, ReplacementProductNameSnapshot TEXT NOT NULL, ReplacementProductCodeSnapshot TEXT NOT NULL, ReplacementProductCategorySnapshot TEXT NOT NULL, ReplacementProductKindSnapshot INTEGER NULL, ReplacementProductSizeSnapshot TEXT NOT NULL, ReplacementProductColorSnapshot TEXT NOT NULL, ReplacementRentalPriceSnapshot TEXT NULL, CONSTRAINT FK_BookingOutfitComponentSnapshot_BookingOutfitSnapshot_BookingOutfitSnapshotId FOREIGN KEY (BookingOutfitSnapshotId) REFERENCES BookingOutfitSnapshot (Id) ON DELETE CASCADE, CONSTRAINT FK_BookingOutfitComponentSnapshot_BookingItem_BookingItemId FOREIGN KEY (BookingItemId) REFERENCES BookingItem (Id) ON DELETE SET NULL);");
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_BookingOutfitComponentSnapshot_BookingOutfitSnapshotId_ComponentIdSnapshot ON BookingOutfitComponentSnapshot (BookingOutfitSnapshotId, ComponentIdSnapshot);");
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_BookingOutfitComponentSnapshot_BookingItemId ON BookingOutfitComponentSnapshot (BookingItemId);");
+        }
         await WriteVersionAsync(db, SchemaVersion);
         await tx.CommitAsync();
     }
@@ -77,7 +93,11 @@ public sealed class DatabaseInitializer
         using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync()) if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return;
         await reader.DisposeAsync();
-        if (table != "BookingItem" || column is not ("OutfitIdSnapshot" or "OutfitNameSnapshot" or "PricingSnapshot"))
+        if (table != "BookingItem" || column is not (
+            "OutfitIdSnapshot" or "OutfitNameSnapshot" or "PricingSnapshot" or
+            "ProductNameSnapshot" or "ProductCodeSnapshot" or "ProductCategorySnapshot" or
+            "ProductKindSnapshot" or "ProductSizeSnapshot" or "ProductColorSnapshot" or
+            "RentalPriceSnapshot" or "IsAdditionalProductSnapshot"))
             throw new InvalidOperationException("Unexpected migration column.");
         await using var alter = db.Database.GetDbConnection().CreateCommand();
         alter.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {declaration};";

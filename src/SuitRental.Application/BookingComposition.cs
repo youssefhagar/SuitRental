@@ -3,7 +3,9 @@ using SuitRental.Domain;
 namespace SuitRental.Application;
 
 /// <summary>A product's identity and rental price captured when booking composition is built.</summary>
-public sealed record BookingProductSnapshot(int ProductId, string Code, string Name, decimal RentalPrice);
+public sealed record BookingProductSnapshot(
+    int ProductId, string Code, string Name, decimal RentalPrice,
+    string Category = "", ProductKind Kind = ProductKind.Rental, string Size = "", string Color = "");
 
 /// <summary>A component as it was configured on the outfit when the booking was composed.</summary>
 public sealed record BookingOutfitComponent(int ComponentId, BookingProductSnapshot OriginalProduct, bool IsRequired);

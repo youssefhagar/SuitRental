@@ -37,16 +37,42 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(x => x.PickupDate);
             e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.OutfitSnapshots).WithOne().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Payments).WithOne().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
             e.Navigation(x => x.Customer).AutoInclude();
             e.Navigation(x => x.Items).AutoInclude();
+            e.Navigation(x => x.OutfitSnapshots).AutoInclude();
             e.Navigation(x => x.Payments).AutoInclude();
         });
         b.Entity<BookingItem>(e =>
         {
             e.Property(x => x.Price).HasPrecision(12, 2);
+            e.Property(x => x.ProductNameSnapshot).HasDefaultValue("");
+            e.Property(x => x.ProductCodeSnapshot).HasDefaultValue("");
+            e.Property(x => x.ProductCategorySnapshot).HasDefaultValue("");
+            e.Property(x => x.ProductKindSnapshot).HasDefaultValue(ProductKind.Rental);
+            e.Property(x => x.ProductSizeSnapshot).HasDefaultValue("");
+            e.Property(x => x.ProductColorSnapshot).HasDefaultValue("");
+            e.Property(x => x.RentalPriceSnapshot).HasPrecision(12, 2).HasDefaultValue(0m);
+            e.Property(x => x.IsAdditionalProductSnapshot).HasDefaultValue(false);
             e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             e.Navigation(x => x.Product).AutoInclude();
+        });
+        b.Entity<BookingOutfitSnapshot>(e =>
+        {
+            e.Property(x => x.OriginalConfiguredPrice).HasPrecision(12, 2);
+            e.Property(x => x.FinalPrice).HasPrecision(12, 2);
+            e.HasIndex(x => x.BookingId);
+            e.HasMany(x => x.Components).WithOne().HasForeignKey(x => x.BookingOutfitSnapshotId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Components).AutoInclude();
+        });
+        b.Entity<BookingOutfitComponentSnapshot>(e =>
+        {
+            e.Property(x => x.OriginalRentalPriceSnapshot).HasPrecision(12, 2);
+            e.Property(x => x.ReplacementRentalPriceSnapshot).HasPrecision(12, 2);
+            e.HasIndex(x => new { x.BookingOutfitSnapshotId, x.ComponentIdSnapshot }).IsUnique();
+            e.HasIndex(x => x.BookingItemId).IsUnique();
+            e.HasOne<BookingItem>().WithMany().HasForeignKey(x => x.BookingItemId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<ReadyMadeOutfit>(e =>
         {
