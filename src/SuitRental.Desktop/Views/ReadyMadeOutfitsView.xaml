@@ -4,44 +4,94 @@
              xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
     <Grid Margin="20">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,12">
-            <Button DockPanel.Dock="Left" Style="{StaticResource Primary}" Content="طقم جديد" Command="{Binding NewCommand}"/>
-            <ComboBox DockPanel.Dock="Right" Width="140" SelectedValue="{Binding ActiveFilter}" SelectedValuePath="Tag">
+        <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Style="{StaticResource NavyButton}" Content="طقم جديد" Command="{Binding NewCommand}" MinWidth="118"/>
+            <ComboBox DockPanel.Dock="Right" Width="140" SelectedValue="{Binding ActiveFilter}" SelectedValuePath="Tag" Margin="8,0,0,0">
                 <ComboBoxItem Content="الكل" Tag=""/><ComboBoxItem Content="نشط" Tag="True"/><ComboBoxItem Content="متوقف" Tag="False"/>
             </ComboBox>
-            <TextBox Width="250" HorizontalAlignment="Right" Text="{Binding Search,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث باسم الطقم" Margin="0,0,8,0"/>
+            <TextBox Width="250" HorizontalAlignment="Right" Text="{Binding Search,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث باسم الطقم"/>
         </DockPanel>
         <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="390"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="390"/></Grid.ColumnDefinitions>
             <Grid>
-                <ListView ItemsSource="{Binding Rows}" BorderThickness="0" Visibility="{Binding HasRows,Converter={StaticResource Show}}">
-                    <ListView.ItemTemplate><DataTemplate>
-                        <Border Style="{StaticResource Panel}" Padding="12" Margin="0,0,0,8">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                                    <Button Style="{StaticResource Small}" Content="تعديل" Command="{Binding DataContext.EditCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Style="{StaticResource Small}" Content="تفعيل/إيقاف" Command="{Binding DataContext.ToggleCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Style="{StaticResource Small}" Content="حذف" Command="{Binding DataContext.DeleteCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding HasRows,Converter={StaticResource Show}}">
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Border Background="{StaticResource Surface}" CornerRadius="12" Margin="0,0,0,12" Padding="0">
+                                <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{StaticResource LineStrong}"/><Setter Property="BorderThickness" Value="1"/><Style.Triggers><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Info}"/><Setter Property="BorderThickness" Value="2"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                                <Border.Effect><DropShadowEffect Color="#203B53" BlurRadius="12" ShadowDepth="2" Opacity="0.12"/></Border.Effect>
+                                <StackPanel>
+                                    <Grid Margin="16,14,16,12">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Width="68" Height="68" CornerRadius="9" Background="{StaticResource InfoSoft}" Margin="0,0,14,0">
+                                            <c:OutfitThumbnail Path="{Binding Row.ImagePath}" Width="68" Height="68"/>
+                                        </Border>
+                                        <ToggleButton Grid.Column="1" IsChecked="{Binding IsExpanded,Mode=TwoWay}" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Row.Outfit.Name}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource NavyDark}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Row.Outfit.Description}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" MaxHeight="38" Margin="0,2,0,0"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                        <Border Background="{StaticResource InfoSoft}" CornerRadius="5" Padding="8,3" Margin="0,0,6,0"><TextBlock Text="{Binding PricingLabel}" Foreground="{StaticResource Info}" FontSize="11.5" FontWeight="SemiBold"/></Border>
+                                                        <Border Background="{StaticResource NeutralSoft}" CornerRadius="5" Padding="8,3"><TextBlock Text="{Binding Components.Count,StringFormat={}{0} قطعة}" Foreground="{StaticResource Ink}" FontSize="11.5" FontWeight="SemiBold"/></Border>
+                                                        <Border CornerRadius="5" Padding="8,3" Margin="6,0,0,0"><Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{StaticResource SuccessSoft}"/><Style.Triggers><DataTrigger Binding="{Binding Row.Outfit.IsActive}" Value="False"><Setter Property="Background" Value="{StaticResource WarningSoft}"/></DataTrigger></Style.Triggers></Style></Border.Style><TextBlock Text="{Binding StatusLabel}" FontSize="11.5" FontWeight="SemiBold"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Success}"/><Style.Triggers><DataTrigger Binding="{Binding Row.Outfit.IsActive}" Value="False"><Setter Property="Foreground" Value="{StaticResource Warning}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Border>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0,0,0">
+                                                    <TextBlock Text="{Binding Row.Price,StringFormat={}{0:N2}}" Foreground="{StaticResource Navy}" FontWeight="Bold" FontSize="24" HorizontalAlignment="Center"/>
+                                                    <TextBlock Text="ج.م للإيجار" Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </ToggleButton>
+                                        <TextBlock Grid.Column="2" Text="⌄" Foreground="{StaticResource Info}" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{StaticResource Line}"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="16,8,16,10">
+                                        <Button Style="{StaticResource SmallNavy}" Content="تعديل" Command="{Binding DataContext.EditCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Row}" Margin="0,0,6,0"/>
+                                        <Button Style="{StaticResource Small}" Content="تفعيل / إيقاف" Command="{Binding DataContext.ToggleCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Row}" Margin="0,0,6,0"/>
+                                        <Button Style="{StaticResource DangerButton}" Content="حذف" Command="{Binding DataContext.DeleteCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Row}"/>
+                                    </StackPanel>
+                                    <Border Background="#F5F8FC" Padding="16,12" Visibility="{Binding IsExpanded,Converter={StaticResource Show}}">
+                                        <StackPanel>
+                                            <TextBlock Text="مكونات الطقم" Foreground="{StaticResource NavyDark}" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+                                            <TextBlock Text="مكونات إلزامية" Foreground="{StaticResource Success}" FontWeight="Bold" Margin="0,0,0,6" Visibility="{Binding RequiredCount,Converter={StaticResource Show}}"/>
+                                            <ItemsControl ItemsSource="{Binding Components}">
+                                                <ItemsControl.ItemTemplate><DataTemplate>
+                                                    <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,0,0,6" Visibility="{Binding IsRequired,Converter={StaticResource Show}}">
+                                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                            <StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Category}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Attributes}" Foreground="{StaticResource Info}" FontSize="12"/></StackPanel>
+                                                            <Border Grid.Column="1" Background="{StaticResource SuccessSoft}" CornerRadius="5" Padding="7,3" VerticalAlignment="Center"><TextBlock Text="إلزامي" Foreground="{StaticResource Success}" FontWeight="Bold" FontSize="11"/></Border>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate></ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="مكونات اختيارية" Foreground="{StaticResource Warning}" FontWeight="Bold" Margin="0,5,0,6" Visibility="{Binding OptionalCount,Converter={StaticResource Show}}"/>
+                                            <ItemsControl ItemsSource="{Binding Components}">
+                                                <ItemsControl.ItemTemplate><DataTemplate>
+                                                    <Border Background="White" BorderBrush="{StaticResource WarningSoft}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,0,0,6" Visibility="{Binding IsOptional,Converter={StaticResource Show}}">
+                                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                            <StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Category}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Attributes}" Foreground="{StaticResource Info}" FontSize="12"/></StackPanel>
+                                                            <Border Grid.Column="1" Background="{StaticResource WarningSoft}" CornerRadius="5" Padding="7,3" VerticalAlignment="Center"><TextBlock Text="اختياري" Foreground="{StaticResource Warning}" FontWeight="Bold" FontSize="11"/></Border>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate></ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
-                                <Border DockPanel.Dock="Right" Background="{StaticResource GoldSoft}" Width="62" Height="62" Margin="0,0,12,0"><c:OutfitThumbnail Path="{Binding ImagePath}" Width="62" Height="62"/></Border>
-                                <StackPanel><TextBlock Text="{Binding Outfit.Name}" Style="{StaticResource Strong}" FontSize="16"/>
-                                    <TextBlock Text="{Binding Outfit.Description}" Style="{StaticResource Muted}"/>
-                                    <TextBlock Text="{Binding Outfit.Components.Count,StringFormat='القطع: {0}'}"/>
-                                    <TextBlock Text="{Binding Price,StringFormat='السعر: {0} ج.م'}" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding Outfit.IsActive,StringFormat='نشط: {0}'}"/>
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-                    </DataTemplate></ListView.ItemTemplate>
-                </ListView>
+                            </Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty,Converter={StaticResource Show}}">
                     <TextBlock Text="لا توجد أطقم جاهزة بعد." Style="{StaticResource H2}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="أنشئ طقمًا من قطع المخزون لتسريع العمل." Style="{StaticResource Muted}" Margin="0,0,0,12"/>
-                    <Button Style="{StaticResource Primary}" Content="إضافة طقم" Command="{Binding NewCommand}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="أنشئ طقماً من قطع المخزون لتسريع العمل." Style="{StaticResource Muted}" Margin="0,0,0,12"/>
+                    <Button Style="{StaticResource NavyButton}" Content="إضافة طقم" Command="{Binding NewCommand}" HorizontalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasError,Converter={StaticResource Show}}">
                     <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" MaxWidth="380"/>
-                    <Button Style="{StaticResource Small}" Content="إعادة المحاولة" Command="{Binding RefreshCommand}" HorizontalAlignment="Center" Margin="0,8"/>
+                    <Button Style="{StaticResource SmallNavy}" Content="إعادة المحاولة" Command="{Binding RefreshCommand}" HorizontalAlignment="Center" Margin="0,8"/>
                 </StackPanel>
                 <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Top" Visibility="{Binding IsBusy,Converter={StaticResource Show}}"/>
             </Grid>
@@ -50,17 +100,17 @@
                     <TextBlock Text="بيانات الطقم" Style="{StaticResource H2}"/>
                     <TextBox Text="{Binding Name,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="اسم الطقم"/>
                     <TextBox Text="{Binding Description,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="وصف اختياري" Margin="0,8"/>
-                    <Button Style="{StaticResource Small}" Content="اختيار صورة" Command="{Binding PickImageCommand}"/>
-                    <Border Background="{StaticResource GoldSoft}" Width="120" Height="90" Margin="0,8"><c:OutfitThumbnail Path="{Binding Preview}" Width="120" Height="90"/></Border>
+                    <Button Style="{StaticResource SmallNavy}" Content="اختيار صورة" Command="{Binding PickImageCommand}" HorizontalAlignment="Right"/>
+                    <Border Background="{StaticResource InfoSoft}" Width="120" Height="90" Margin="0,8"><c:OutfitThumbnail Path="{Binding Preview}" Width="120" Height="90"/></Border>
                     <ComboBox ItemsSource="{Binding PricingModes}" SelectedItem="{Binding PricingMode}" DisplayMemberPath="Label" Margin="0,8"/>
                     <TextBox Text="{Binding FixedPrice,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="السعر الثابت (ج.م)" Visibility="{Binding IsFixedPrice,Converter={StaticResource Show}}"/>
-                    <TextBlock Text="{Binding CalculatedPrice,StringFormat='السعر الحالي: {0}'}" Margin="0,6"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,6"><TextBlock Text="السعر الحالي: "/><TextBlock Text="{Binding CalculatedPrice}" FontWeight="SemiBold" Foreground="{StaticResource Navy}"/></StackPanel>
                     <TextBlock Text="اختيار من المخزون" Style="{StaticResource H2}" Margin="0,8,0,4"/>
                     <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Margin="0,0,0,6"/>
                     <TextBox Text="{Binding ProductSearch,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث بالاسم أو الكود أو المقاس"/>
                     <ListBox ItemsSource="{Binding Products}" MaxHeight="190" Margin="0,5,0,0"><ListBox.ItemTemplate><DataTemplate>
                         <Button Style="{StaticResource Link}" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.AddComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                            <DockPanel><Border DockPanel.Dock="Left" CornerRadius="8" Padding="7,2" Background="{StaticResource GoldSoft}" Margin="0,0,8,0"><TextBlock Text="{Binding IsSelected,StringFormat='مختار: {0}'}"/></Border><TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Product.Code,StringFormat='  ·  {0}'}" Style="{StaticResource Muted}"/></DockPanel>
+                            <DockPanel><Border DockPanel.Dock="Left" CornerRadius="8" Padding="7,2" Background="{StaticResource InfoSoft}" Margin="0,0,8,0"><TextBlock Text="اختيار" Foreground="{StaticResource Info}"/></Border><TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Product.Code}" Style="{StaticResource Muted}"/></DockPanel>
                         </Button>
                     </DataTemplate></ListBox.ItemTemplate></ListBox>
                     <TextBlock Text="مكونات الطقم المحددة" Style="{StaticResource H2}" Margin="0,10"/>
@@ -69,14 +119,14 @@
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                                 <Button Style="{StaticResource Link}" Content="↑" Command="{Binding DataContext.MoveUpCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                 <Button Style="{StaticResource Link}" Content="↓" Command="{Binding DataContext.MoveDownCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                <Button Style="{StaticResource Link}" Content="إزالة" Command="{Binding DataContext.RemoveComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <Button Style="{StaticResource DangerOutline}" Content="إزالة" Command="{Binding DataContext.RemoveComponentCommand,RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                             </StackPanel>
                             <CheckBox DockPanel.Dock="Right" Content="إلزامي" IsChecked="{Binding IsRequired}"/>
-                            <TextBlock Text="{Binding Product.Name}"/>
+                            <TextBlock Text="{Binding Product.Name}" VerticalAlignment="Center"/>
                         </DockPanel>
                     </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,8"/>
-                    <StackPanel Orientation="Horizontal"><Button Style="{StaticResource Primary}" Content="حفظ الطقم" Command="{Binding SaveCommand}"/><Button Style="{StaticResource Small}" Content="إغلاق" Command="{Binding CancelEditCommand}"/></StackPanel>
+                    <StackPanel Orientation="Horizontal"><Button Style="{StaticResource NavyButton}" Content="حفظ الطقم" Command="{Binding SaveCommand}"/><Button Style="{StaticResource Small}" Content="إغلاق" Command="{Binding CancelEditCommand}" Margin="8,0,0,0"/></StackPanel>
                 </StackPanel></ScrollViewer>
             </Border>
         </Grid>

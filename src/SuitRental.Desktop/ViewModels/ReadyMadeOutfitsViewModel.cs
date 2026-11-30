@@ -24,6 +24,34 @@ public sealed class OutfitProductOption : ObservableObject
     public bool IsSelected { get=>_selected;set=>SetProperty(ref _selected,value); }
 }
 
+/// <summary>Presentation state for one outfit in the management card list.</summary>
+public sealed class OutfitCardViewModel : ObservableObject
+{
+    private bool _isExpanded;
+    public OutfitCardViewModel(OutfitRow row, IEnumerable<Product> products)
+    {
+        Row = row;
+        var byId = products.ToDictionary(p => p.Id);
+        Components = row.Outfit.Components.OrderBy(c => c.DisplayOrder)
+            .Select(c => new OutfitCardComponentViewModel(byId.GetValueOrDefault(c.ProductId), c.IsRequired)).ToList();
+    }
+    public OutfitRow Row { get; }
+    public List<OutfitCardComponentViewModel> Components { get; }
+    public bool IsExpanded { get => _isExpanded; set => SetProperty(ref _isExpanded, value); }
+    public int RequiredCount => Components.Count(c => c.IsRequired);
+    public int OptionalCount => Components.Count(c => !c.IsRequired);
+    public string PricingLabel => Row.Outfit.PricingMode == OutfitPricingMode.Fixed ? "سعر ثابت" : "مجموع أسعار القطع";
+    public string StatusLabel => Row.Outfit.IsActive ? "نشط" : "متوقف";
+}
+
+public sealed record OutfitCardComponentViewModel(Product? Product, bool IsRequired)
+{
+    public bool IsOptional => !IsRequired;
+    public string Name => Product?.Name ?? "قطعة غير متاحة";
+    public string Category => Product?.Category ?? "";
+    public string Attributes => string.Join(" · ", new[] { Product?.Size, Product?.Color }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
+
 public sealed class ReadyMadeOutfitsViewModel : PageViewModel
 {
     private readonly ReadyMadeOutfitService _service; private readonly IImageStore _images; private int? _id;
@@ -34,7 +62,7 @@ public sealed class ReadyMadeOutfitsViewModel : PageViewModel
         NewCommand=new RelayCommand(New); CancelEditCommand=new RelayCommand(()=>Editing=false); SaveCommand=new AsyncRelayCommand(SaveAsync); AddComponentCommand=Commands.For<OutfitProductOption>(Add); RemoveComponentCommand=Commands.For<OutfitComponentEdit>(x=>{Components.Remove(x);NormalizeOrder();}); MoveUpCommand=Commands.For<OutfitComponentEdit>(x=>Move(x,-1)); MoveDownCommand=Commands.For<OutfitComponentEdit>(x=>Move(x,1)); EditCommand=Commands.For<OutfitRow>(Edit); ToggleCommand=new AsyncRelayCommand<OutfitRow>(ToggleAsync); DeleteCommand=new AsyncRelayCommand<OutfitRow>(DeleteAsync); PickImageCommand=new RelayCommand(PickImage); FilterCommand=new RelayCommand(ApplyFilter);
     }
     public override string Title=>"الأطقم الجاهزة"; public override string Subtitle=>"إعداد تركيبات من قطع المخزون وأسعارها";
-    public ObservableCollection<OutfitRow> Rows{get;}=[]; public ObservableCollection<OutfitProductOption> Products{get;}=[]; public ObservableCollection<OutfitComponentEdit> Components=>_components;
+    public ObservableCollection<OutfitCardViewModel> Rows{get;}=[]; public ObservableCollection<OutfitProductOption> Products{get;}=[]; public ObservableCollection<OutfitComponentEdit> Components=>_components;
     public Option<OutfitPricingMode>[] PricingModes{get;} public Option<OutfitPricingMode> PricingMode{get=>_pricingMode;set{if(SetProperty(ref _pricingMode,value)){OnPropertyChanged(nameof(IsFixedPrice));OnPropertyChanged(nameof(CalculatedPrice));}}}
     public List<string> Categories=>new[]{"الكل"}.Concat(_allProducts.Select(p=>p.Product.Category).Where(c=>!string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(c=>c)).ToList();
     public string Category{get=>_category;set{if(SetProperty(ref _category,value))FilterProducts();}}
@@ -46,7 +74,7 @@ public sealed class ReadyMadeOutfitsViewModel : PageViewModel
     public bool IsFixedPrice=>PricingMode.Value==OutfitPricingMode.Fixed;
     public string CalculatedPrice=>PricingMode.Value==OutfitPricingMode.Fixed?FixedPrice:$"{Ar.Money(Components.Sum(c=>c.Product.RentalPrice))} ج.م";
     public IRelayCommand NewCommand{get;} public IRelayCommand CancelEditCommand{get;} public IAsyncRelayCommand SaveCommand{get;} public IRelayCommand<object> AddComponentCommand{get;} public IRelayCommand<object> RemoveComponentCommand{get;} public IRelayCommand<object> MoveUpCommand{get;} public IRelayCommand<object> MoveDownCommand{get;} public IRelayCommand<object> EditCommand{get;} public IAsyncRelayCommand<OutfitRow> ToggleCommand{get;} public IAsyncRelayCommand<OutfitRow> DeleteCommand{get;} public IRelayCommand PickImageCommand{get;} public IRelayCommand FilterCommand{get;}
-    protected override async Task FetchAsync(){await _loadGate.WaitAsync();try{Error="";var eligible=await _service.SearchProductsAsync();var selected=Components.Select(c=>c.Product.Id).ToHashSet();_allProducts=eligible.Select(p=>new OutfitProductOption(p,selected.Contains(p.Id))).ToList();OnPropertyChanged(nameof(Categories));FilterProducts();Rows.Reset(await _service.ListAsync(Search,ActiveFilter));OnPropertyChanged(nameof(HasRows));OnPropertyChanged(nameof(IsEmpty));}catch(Exception ex){Ui.Log.Write(ex);Error=ex is RuleException rule?rule.Message:"تعذر تحميل الأطقم. أعد المحاولة.";}finally{_loadGate.Release();}}
+    protected override async Task FetchAsync(){await _loadGate.WaitAsync();try{Error="";var eligible=await _service.SearchProductsAsync();var selected=Components.Select(c=>c.Product.Id).ToHashSet();_allProducts=eligible.Select(p=>new OutfitProductOption(p,selected.Contains(p.Id))).ToList();OnPropertyChanged(nameof(Categories));FilterProducts();Rows.Reset((await _service.ListAsync(Search,ActiveFilter)).Select(r=>new OutfitCardViewModel(r,eligible)));OnPropertyChanged(nameof(HasRows));OnPropertyChanged(nameof(IsEmpty));}catch(Exception ex){Ui.Log.Write(ex);Error=ex is RuleException rule?rule.Message:"تعذر تحميل الأطقم. أعد المحاولة.";}finally{_loadGate.Release();}}
     private void ApplyFilter()=>_ = LoadAsync();
     private void FilterProducts()=>Products.Reset(_allProducts.Where(p=>(Category=="الكل"||p.Product.Category.Equals(Category,StringComparison.CurrentCultureIgnoreCase))&&Input.Matches(ProductSearch,p.Product.Name,p.Product.Code,p.Product.Category,p.Product.Size)));
     private void New(){_id=null;Editing=true;Name=Description=FixedPrice=Preview="";PricingMode=PricingModes[0];Components.Clear();foreach(var p in _allProducts)p.IsSelected=false;Error="";}
