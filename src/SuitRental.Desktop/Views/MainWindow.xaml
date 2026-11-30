@@ -51,7 +51,8 @@
                         <Button Command="{Binding Current.RefreshCommand}" ToolTip="تحديث (F5)" AutomationProperties.Name="تحديث" Width="38" Padding="0" Margin="0,0,8,0">
                             <c:Icon Data="{StaticResource Icon.RefreshCw}" Width="16" Height="16"/>
                         </Button>
-                        <Button Style="{StaticResource Primary}" Command="{Binding NewBookingCommand}" ToolTip="Ctrl+N">
+                        <Button Style="{StaticResource Primary}" Command="{Binding NewBookingCommand}" ToolTip="Ctrl+N"
+                                Visibility="{Binding IsBookingCreation, Converter={StaticResource Show}, ConverterParameter=not}">
                             <StackPanel Orientation="Horizontal">
                                 <c:Icon Data="{StaticResource Icon.Plus}" Margin="0,0,8,0" Width="16" Height="16"/>
                                 <TextBlock Text="حجز جديد"/>

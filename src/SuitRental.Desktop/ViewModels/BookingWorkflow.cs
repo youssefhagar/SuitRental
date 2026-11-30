@@ -1,7 +1,29 @@
 using SuitRental.Application;
 using SuitRental.Domain;
+using CommunityToolkit.Mvvm.Input;
 
 namespace SuitRental.Desktop.ViewModels;
+
+public sealed class BookingCreationPageViewModel : PageViewModel
+{
+    public BookingCreationPageViewModel(Ui ui, BookingEditorViewModel editor) : base(ui)
+    {
+        Editor = editor;
+        BackCommand = new RelayCommand(() => Editor.CancelCommand.Execute(null), () => !Editor.IsBusy);
+        Editor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Editor.IsBusy)) BackCommand.NotifyCanExecuteChanged();
+        };
+        Editor.CloseRequested += result => Finished?.Invoke(result);
+    }
+
+    public BookingEditorViewModel Editor { get; }
+    public IRelayCommand BackCommand { get; }
+    public event Action<bool>? Finished;
+    public override string Title => "إنشاء حجز جديد";
+    public override string Subtitle => "اختر العميل والمواعيد والقطع، ثم راجع تفاصيل الحجز قبل التأكيد.";
+    protected override Task FetchAsync() => Task.CompletedTask;
+}
 
 /// <summary>Booking actions offered on several screens, so each behaves the same everywhere.</summary>
 public sealed class BookingWorkflow
@@ -24,12 +46,14 @@ public sealed class BookingWorkflow
 
     public DateOnly Today => _clock.Today;
     public BookingRow Row(Booking b) => new(b, Today, _images);
+    public Func<BookingCreationPageViewModel, Task>? OpenBookingPage { get; set; }
 
     public async Task NewAsync(int? customerId = null, int? productId = null)
     {
         var editor = new BookingEditorViewModel(_ui, _bookings, _customers, _inventory, _settings, _outfits, _images, _clock);
         await editor.InitializeAsync(null, customerId, productId);
-        if (await _ui.Dialogs.ShowAsync(editor)) _ui.Succeeded("تم تأكيد الحجز.");
+        if (OpenBookingPage is null) throw new InvalidOperationException("The main booking page navigator is not available.");
+        await OpenBookingPage(new BookingCreationPageViewModel(_ui, editor));
     }
 
     public async Task EditAsync(int bookingId)

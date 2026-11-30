@@ -660,6 +660,18 @@ await Test("historical editor state preserves captured additional product snapsh
     return Task.CompletedTask;
 });
 
+await Test("booking product selection labels omit product codes", _ =>
+{
+    var option = Option(123, 120m);
+    option.Product.Code = "SECRET-SKU";
+    var display = option.Display;
+    var details = new SuitChoice(option.Product, null).Details;
+    Check(!display.Contains(option.Product.Code) && !details.Contains(option.Product.Code));
+    Check(display.Contains(option.Product.Name) && display.Contains(option.Product.Category) && display.Contains(option.Product.Size));
+    Check(details.Contains(option.Product.Category) && details.Contains(option.Product.Size) && details.Contains(option.Product.Color));
+    return Task.CompletedTask;
+});
+
 Console.WriteLine("Text, input, sounds");
 await Test("Arabic digits, separators and search folding", w =>
 {

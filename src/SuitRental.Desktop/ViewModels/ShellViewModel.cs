@@ -39,6 +39,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, AnalyticsViewModel analytics, SettingsViewModel settings, EmployeesViewModel employees, ReadyMadeOutfitsViewModel outfits)
     {
         _ui = ui; _workflow = workflow; Info = info; _navigator = navigator;
+        _workflow.OpenBookingPage = ShowBookingPageAsync;
         Items = new ObservableCollection<NavItem>
         {
             new(Section.Home, "الرئيسية", "Icon.House", home),
@@ -59,8 +60,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         NewBookingCommand = new AsyncRelayCommand(async () =>
         {
             await _ui.RunAsync(() => _workflow.NewAsync());
-            await Current.LoadAsync();
-        }, () => Authorization.Allows("CreateBooking"));
+        }, () => Authorization.Allows("CreateBooking") && Current is not BookingCreationPageViewModel);
         LogoutCommand = new AsyncRelayCommand(async () =>
         {
             var confirmed = await _ui.Dialogs.ShowAsync(new LogoutConfirmationViewModel(_ui));
@@ -76,14 +76,43 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     public ShellInfo Info { get; }
     public ObservableCollection<NavItem> Items { get; }
-    public PageViewModel Current { get => _current; private set => SetProperty(ref _current, value); }
+    public PageViewModel Current
+    {
+        get => _current;
+        private set
+        {
+            if (!SetProperty(ref _current, value)) return;
+            OnPropertyChanged(nameof(IsBookingCreation));
+            NewBookingCommand.NotifyCanExecuteChanged();
+        }
+    }
+    public bool IsBookingCreation => Current is BookingCreationPageViewModel;
     public IAsyncRelayCommand<object> NavigateCommand { get; }
     public IAsyncRelayCommand NewBookingCommand { get; }
     public IAsyncRelayCommand LogoutCommand { get; }
     public Func<Task>? LogoutRequested { get; set; }
-    public void Dispose() => _navigator.Requested -= _navigationHandler;
+    public void Dispose()
+    {
+        _navigator.Requested -= _navigationHandler;
+        _workflow.OpenBookingPage = null;
+    }
 
     public Task StartAsync() => OpenAsync(Items[0], null);
+
+    private Task ShowBookingPageAsync(BookingCreationPageViewModel page)
+    {
+        foreach (var item in Items) item.IsActive = item.Section == Section.Bookings;
+        page.Finished += saved => _ = ReturnFromBookingAsync(saved);
+        Current = page;
+        return Task.CompletedTask;
+    }
+
+    private async Task ReturnFromBookingAsync(bool saved)
+    {
+        if (saved) _ui.Succeeded("تم تأكيد الحجز.");
+        var bookings = Items.FirstOrDefault(i => i.Section == Section.Bookings);
+        if (bookings is not null) await OpenAsync(bookings, null);
+    }
 
     private Task OpenAsync(NavItem item, int? selectId)
     {

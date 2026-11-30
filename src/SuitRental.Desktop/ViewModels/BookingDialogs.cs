@@ -18,7 +18,7 @@ public sealed class SuitChoice : ObservableObject
     public Product Product { get; }
     public string? ImagePath { get; }
     public string Name => Product.Name;
-    public string Details => $"{Product.Code}  ·  مقاس {Product.Size}  ·  {Product.Color}";
+    public string Details => $"{Product.Category} · مقاس {Product.Size} · {Product.Color}";
     public string Price => Ar.Money(Product.RentalPrice);
     public bool IsSelected { get => _isSelected; set { SetProperty(ref _isSelected, value); OnPropertyChanged(nameof(CanToggle)); OnPropertyChanged(nameof(ToggleText)); } }
     public bool IsAvailable { get => _isAvailable; set { SetProperty(ref _isAvailable, value); OnPropertyChanged(nameof(CanToggle)); } }

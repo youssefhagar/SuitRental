@@ -16,7 +16,7 @@ public sealed class BookingProductOption : ObservableObject
     public bool IsAssigned { get => _isAssigned; set { if (SetProperty(ref _isAssigned, value)) OnPropertyChanged(nameof(CanSelect)); } }
     public bool CanSelect => IsAvailable && !IsAssigned;
     public string AvailabilityMessage { get => _availabilityMessage; set => SetProperty(ref _availabilityMessage, value); }
-    public string Display => $"{Product.Name} · {Product.Code} · {Product.Size} · {Ar.Money(Product.RentalPrice)}";
+    public string Display => $"{Product.Name} · {Product.Category} · مقاس {Product.Size} · {Product.Color} · {Ar.Money(Product.RentalPrice)}";
     public BookingProductSnapshot Snapshot => new(Product.Id, Product.Code, Product.Name, Product.RentalPrice,
         Product.Category, Product.Kind, Product.Size, Product.Color);
 }
