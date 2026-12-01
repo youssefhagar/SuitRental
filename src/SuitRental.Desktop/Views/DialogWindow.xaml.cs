@@ -17,6 +17,14 @@ public partial class DialogWindow : Window
         var area = SystemParameters.WorkArea;
         Width = Math.Min(dialog.Width, area.Width - 20);
         MaxHeight = area.Height - 20;
+        if (dialog.CanResize)
+        {
+            ResizeMode = ResizeMode.CanResize;
+            SizeToContent = SizeToContent.Manual;
+            MinWidth = Math.Min(1000, Width);
+            MinHeight = Math.Min(620, MaxHeight);
+            Height = Math.Min(dialog.PreferredHeight, MaxHeight);
+        }
         dialog.CloseRequested += OnCloseRequested;
         Closed += (_, _) => dialog.CloseRequested -= OnCloseRequested;
     }

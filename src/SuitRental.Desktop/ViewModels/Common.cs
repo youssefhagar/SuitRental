@@ -185,6 +185,8 @@ public abstract class DialogViewModel : ObservableObject
     public virtual bool ShowConfirm => true;
     public virtual bool IsDestructive => false;
     public virtual double Width => 560;
+    public virtual bool CanResize => false;
+    public virtual double PreferredHeight => 700;
     /// <summary>Large forms need an explicit click, so Enter in a search box cannot save them.</summary>
     public bool EnterConfirms => Width < 700 && !IsDestructive;
 

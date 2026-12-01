@@ -203,24 +203,47 @@ public sealed class SaleLineEdit : ObservableObject
 public sealed record SellChoice(Product Product, string? ImagePath)
 {
     public string Name => Product.Name;
-    public string Details => $"{Product.Code}  ·  {(Product.Size.Length > 0 ? "مقاس " + Product.Size + "  ·  " : "")}المتاح {Product.Quantity}";
+    public string Category => string.IsNullOrWhiteSpace(Product.Category) ? "بدون تصنيف" : Product.Category;
+    public string Specifications => string.Join("  ·  ", new[]
+    {
+        Product.Code,
+        string.IsNullOrWhiteSpace(Product.Size) ? "" : $"مقاس {Product.Size}",
+        string.IsNullOrWhiteSpace(Product.Color) ? "" : Product.Color
+    }.Where(value => value.Length > 0));
+    public string TypeText => Product.Kind == ProductKind.Rental ? "للإيجار" : "للبيع";
+    public string? CareText => Product.Care == CareState.None ? null : Ar.Care(Product.Care);
     public string Price => Ar.Money(Product.SalePrice);
 }
+
+public enum SaleProductTypeFilter { Retail, Rental, All }
 
 public sealed class SaleEditorViewModel : DialogViewModel
 {
     private readonly SalesService _service;
     private readonly List<SellChoice> _all;
     private string _search = "", _discount = "", _customerName = "";
-    private Option<int?> _customer;
+    private SaleProductTypeFilter _productTypeFilter = SaleProductTypeFilter.All;
+    private Option<CareState?> _careFilter = new(null, "كل الحالات");
+    private Option<string?> _categoryFilter = new(null, "كل التصنيفات");
 
-    public SaleEditorViewModel(Ui ui, SalesService service, IEnumerable<SellChoice> products, IEnumerable<CustomerRow> customers) : base(ui)
+    public SaleEditorViewModel(Ui ui, SalesService service, IEnumerable<SellChoice> products) : base(ui)
     {
         _service = service;
         _all = products.ToList();
-        Customers = new[] { new Option<int?>(null, "عميل نقدي (غير مسجل)") }
-            .Concat(customers.Select(c => new Option<int?>(c.Customer.Id, $"{c.Customer.FullName} — {c.Customer.Phone}"))).ToList();
-        _customer = Customers[0];
+        CareFilters = new Option<CareState?>[]
+        {
+            new(null, "كل الحالات"),
+            new(CareState.None, "بدون عناية"),
+            new(CareState.Cleaning, Ar.Care(CareState.Cleaning)),
+            new(CareState.Maintenance, Ar.Care(CareState.Maintenance)),
+            new(CareState.Alteration, Ar.Care(CareState.Alteration))
+        };
+        CategoryFilters = new[] { new Option<string?>(null, "كل التصنيفات") }
+            .Concat(_all.Select(item => item.Product.Category).Where(category => !string.IsNullOrWhiteSpace(category))
+                .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(category => category)
+                .Select(category => new Option<string?>(category, category!))).ToArray();
+        _careFilter = CareFilters[0];
+        _categoryFilter = CategoryFilters[0];
         Method = Options.Methods[0];
         AddCommand = Commands.For<SellChoice>(Add);
         RemoveCommand = Commands.For<SaleLineEdit>(l => { Lines.Remove(l); Recalculate(); });
@@ -229,13 +252,31 @@ public sealed class SaleEditorViewModel : DialogViewModel
 
     public override string Title => "فاتورة بيع جديدة";
     public override string ConfirmText => "إتمام البيع";
-    public override double Width => 1000;
+    public override double Width => 1180;
+    public override bool CanResize => true;
+    public override double PreferredHeight => 760;
 
-    public List<Option<int?>> Customers { get; }
-    public Option<int?> Customer { get => _customer; set { SetProperty(ref _customer, value); OnPropertyChanged(nameof(IsWalkIn)); } }
-    public bool IsWalkIn => Customer.Value is null;
     public string CustomerName { get => _customerName; set => SetProperty(ref _customerName, value); }
     public string Search { get => _search; set { if (SetProperty(ref _search, value)) Filter(); } }
+    public Option<CareState?>[] CareFilters { get; }
+    public Option<string?>[] CategoryFilters { get; }
+    public Option<CareState?> CareFilter { get => _careFilter; set { if (value is not null && SetProperty(ref _careFilter, value)) Filter(); } }
+    public Option<string?> CategoryFilter { get => _categoryFilter; set { if (value is not null && SetProperty(ref _categoryFilter, value)) Filter(); } }
+    public SaleProductTypeFilter ProductTypeFilter
+    {
+        get => _productTypeFilter;
+        set
+        {
+            if (!SetProperty(ref _productTypeFilter, value)) return;
+            OnPropertyChanged(nameof(IsRetailFilter));
+            OnPropertyChanged(nameof(IsRentalFilter));
+            OnPropertyChanged(nameof(IsAllTypesFilter));
+            Filter();
+        }
+    }
+    public bool IsRetailFilter { get => ProductTypeFilter == SaleProductTypeFilter.Retail; set { if (value) ProductTypeFilter = SaleProductTypeFilter.Retail; } }
+    public bool IsRentalFilter { get => ProductTypeFilter == SaleProductTypeFilter.Rental; set { if (value) ProductTypeFilter = SaleProductTypeFilter.Rental; } }
+    public bool IsAllTypesFilter { get => ProductTypeFilter == SaleProductTypeFilter.All; set { if (value) ProductTypeFilter = SaleProductTypeFilter.All; } }
     public ObservableCollection<SellChoice> Products { get; } = new();
     public ObservableCollection<SaleLineEdit> Lines { get; } = new();
     public bool NoProducts => Products.Count == 0;
@@ -252,7 +293,13 @@ public sealed class SaleEditorViewModel : DialogViewModel
 
     private void Filter()
     {
-        Products.Reset(_all.Where(p => Input.Matches(Search, p.Product.Name, p.Product.Code, p.Product.Category, p.Product.Size)));
+        Products.Reset(_all.Where(item =>
+            Input.Matches(Search, item.Product.Name, item.Product.Code, item.Product.Category, item.Product.Size, item.Product.Color) &&
+            (ProductTypeFilter == SaleProductTypeFilter.All ||
+             ProductTypeFilter == SaleProductTypeFilter.Retail && item.Product.Kind == ProductKind.Retail ||
+             ProductTypeFilter == SaleProductTypeFilter.Rental && item.Product.Kind == ProductKind.Rental) &&
+            (CareFilter.Value is null || item.Product.Care == CareFilter.Value) &&
+            (CategoryFilter.Value is null || string.Equals(item.Product.Category, CategoryFilter.Value, StringComparison.CurrentCultureIgnoreCase))));
         OnPropertyChanged(nameof(NoProducts));
     }
 
@@ -269,7 +316,7 @@ public sealed class SaleEditorViewModel : DialogViewModel
 
     protected override async Task SubmitAsync() => await _service.CreateAsync(new SaleDraft
     {
-        CustomerId = Customer.Value,
+        CustomerId = null,
         CustomerName = CustomerName,
         Lines = Lines.Select(l => new SaleLine(l.Product.Id, l.Quantity, Input.Amount(l.Price, "سعر البيع"))).ToList(),
         Discount = Input.Amount(Discount, "الخصم"),

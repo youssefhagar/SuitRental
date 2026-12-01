@@ -552,16 +552,15 @@ public sealed record SaleRow(Sale Sale)
 public sealed class SalesViewModel : PageViewModel
 {
     private readonly SalesService _service;
-    private readonly CustomerService _customers;
     private readonly IImageStore _images;
     private readonly IClock _clock;
     private List<SaleRow> _all = new();
     private string _search = "", _summary = "";
     private bool _openNew;
 
-    public SalesViewModel(Ui ui, SalesService service, CustomerService customers, IImageStore images, IClock clock) : base(ui)
+    public SalesViewModel(Ui ui, SalesService service, IImageStore images, IClock clock) : base(ui)
     {
-        _service = service; _customers = customers; _images = images; _clock = clock;
+        _service = service; _images = images; _clock = clock;
         NewCommand = Action(NewAsync, () => Authorization.Allows("CreateSalesInvoice"));
         VoidCommand = Action<SaleRow>(async r =>
         {
@@ -605,7 +604,7 @@ public sealed class SalesViewModel : PageViewModel
     private async Task NewAsync()
     {
         var products = (await _service.SellableAsync()).Select(p => new SellChoice(p, _images.Resolve(p.ImageFile)));
-        var editor = new SaleEditorViewModel(Ui, _service, products, await _customers.ListAsync());
+        var editor = new SaleEditorViewModel(Ui, _service, products);
         if (await Ui.Dialogs.ShowAsync(editor)) Ui.Succeeded("تم تسجيل البيع.");
     }
 }

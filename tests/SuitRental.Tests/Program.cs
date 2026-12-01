@@ -559,6 +559,32 @@ await Test("sale reduces stock, void restores it", async w =>
     await Rejects(() => w.Sales.VoidAsync(sale));
     Equal(3, w.Store.Find<Product>(id)!.Quantity);
 });
+await Test("sales invoice catalog filters by product kind, care state, category, and search", w =>
+{
+    var retail = new Product { Id = 1, Kind = ProductKind.Retail, Code = "RT-101", Name = "حزام جلد", Category = "إكسسوارات", Color = "بني", SalePrice = 250, Quantity = 3 };
+    var rental = new Product { Id = 2, Kind = ProductKind.Rental, Code = "SR-202", Name = "بدلة كحلي", Category = "بدل", Size = "52", Color = "كحلي", SalePrice = 3200, Quantity = 2 };
+    var cared = new Product { Id = 3, Kind = ProductKind.Rental, Code = "SR-303", Name = "بدلة رمادي", Category = "بدل", SalePrice = 2800, Quantity = 1, Care = CareState.Cleaning };
+    var editor = new SaleEditorViewModel(TestUi(new RecordingNotifier()), w.Sales,
+        new[] { retail, rental, cared }.Select(product => new SellChoice(product, null)));
+    Equal(3, editor.Products.Count);
+    Equal("كل الحالات", editor.CareFilter.Label); Equal("كل التصنيفات", editor.CategoryFilter.Label);
+
+    editor.ProductTypeFilter = SaleProductTypeFilter.Retail;
+    Equal(1, editor.Products.Count); Equal(1, editor.Products.Single().Product.Id);
+    editor.ProductTypeFilter = SaleProductTypeFilter.All;
+    editor.CareFilter = editor.CareFilters.Single(option => option.Value == CareState.Cleaning);
+    Equal(1, editor.Products.Count); Equal(3, editor.Products.Single().Product.Id);
+    editor.CareFilter = editor.CareFilters[0];
+    editor.CategoryFilter = editor.CategoryFilters.Single(option => option.Value == "بدل");
+    Equal(2, editor.Products.Count);
+    editor.Search = "SR-202";
+    Equal(1, editor.Products.Count); Equal(2, editor.Products.Single().Product.Id);
+    editor.AddCommand.Execute(editor.Products.Single());
+    Equal(1, editor.Lines.Count); Equal("بدل", editor.Lines.Single().Product.Category);
+    editor.RemoveCommand.Execute(editor.Lines.Single());
+    Equal(0, editor.Lines.Count);
+    return Task.CompletedTask;
+});
 await Test("a booked suit cannot be sold; a sold suit cannot be booked", async w =>
 {
     var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
