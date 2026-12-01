@@ -27,6 +27,7 @@ public sealed class BookingComposition
     public OutfitPricingMode PricingMode { get; set; }
     /// <summary>Fixed bundle price, or the original component total captured at composition time.</summary>
     public decimal OriginalConfiguredPrice { get; set; }
+    public int Units { get; set; } = 1;
     public IReadOnlyList<BookingOutfitComponent> OriginalComponents { get; set; } = [];
     public IReadOnlyList<BookingComponentReplacement> Replacements { get; set; } = [];
     public IReadOnlyList<int> RemovedOptionalComponentIds { get; set; } = [];
@@ -42,6 +43,7 @@ public static class BookingCompositionPricing
         if (composition.OutfitId <= 0) throw new RuleException("الطقم المحدد غير صالح.");
         if (!Enum.IsDefined(composition.PricingMode)) throw new RuleException("طريقة تسعير الطقم غير صالحة.");
         if (string.IsNullOrWhiteSpace(composition.OutfitName)) throw new RuleException("اسم الطقم مطلوب.");
+        if (composition.Units < 1) throw new RuleException("عدد الأطقم يجب أن يكون واحدًا على الأقل.");
         NonNegative(composition.OriginalConfiguredPrice, "سعر الطقم الأصلي");
         if (composition.PricingMode == OutfitPricingMode.Fixed && composition.OriginalConfiguredPrice <= 0)
             throw new RuleException("يجب أن يكون سعر الطقم الثابت أكبر من صفر.");
@@ -113,7 +115,7 @@ public static class BookingCompositionPricing
         }
         total += composition.AdditionalProducts.Sum(p => p.Product.RentalPrice);
         if (total < 0) throw new RuleException("إجمالي سعر التكوين لا يمكن أن يكون سالبًا.");
-        return Money.Round(total);
+        return Money.Round(total * composition.Units);
     }
 
     private static void NonNegative(decimal value, string field)

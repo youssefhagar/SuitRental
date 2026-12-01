@@ -112,6 +112,7 @@ public sealed class World
     public FakeImages Images { get; } = new();
     public BookingService Bookings { get; }
     public InventoryService Inventory { get; }
+    public DamagedItemsService DamagedItems { get; }
     public CustomerService Customers { get; }
     public SalesService Sales { get; }
     public ReportService Reports { get; }
@@ -124,6 +125,7 @@ public sealed class World
         Authorization.SignIn(new Employee { Id = -1, IsOwner = true, IsActive = true, PermissionsJson = Authorization.WritePermissions(PermissionCatalog.All) });
         Bookings = new(Store, Clock);
         Inventory = new(Store, Clock, Images);
+        DamagedItems = new(Store, Clock);
         Customers = new(Store, Clock);
         Sales = new(Store, Clock);
         Reports = new(Store, Clock);
@@ -134,8 +136,8 @@ public sealed class World
 
     public DateOnly Day(int offset) => DateOnly.FromDateTime(Clock.Now).AddDays(offset);
 
-    public Task<int> Suit(string code = "S1", decimal rent = 500, decimal sale = 3000) =>
-        Inventory.SaveAsync(new Product { Code = code, Name = "بدلة " + code, Category = "كلاسيك", Size = "50", RentalPrice = rent, SalePrice = sale });
+    public Task<int> Suit(string code = "S1", decimal rent = 500, decimal sale = 3000, int quantity = 1) =>
+        Inventory.SaveAsync(new Product { Code = code, Name = "بدلة " + code, Category = "كلاسيك", Size = "50", RentalPrice = rent, SalePrice = sale, Quantity = quantity });
 
     public Task<int> Customer(string phone = "01012345678", string name = "أحمد علي") =>
         Customers.SaveAsync(new Customer { FullName = name, Phone = phone });

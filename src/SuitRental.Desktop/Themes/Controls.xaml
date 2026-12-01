@@ -132,6 +132,12 @@
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="c:Ux.ClickSound" Value="True"/>
     </Style>
+    <Style x:Key="SuccessButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
+        <Setter Property="Background" Value="{StaticResource Success}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Success}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="c:Ux.ClickSound" Value="True"/>
+    </Style>
     <Style x:Key="SidebarLogout" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>

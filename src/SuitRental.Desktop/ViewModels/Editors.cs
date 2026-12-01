@@ -166,8 +166,6 @@ public sealed class ProductEditorViewModel : DialogViewModel
 
     protected override async Task SubmitAsync()
     {
-        // A sold rental suit stays sold when its details are edited.
-        var rentalQuantity = _original is { Kind: ProductKind.Rental } ? _original.Quantity : 1;
         SavedId = await _service.SaveAsync(new Product
         {
             Id = _original?.Id ?? 0, Kind = Kind.Value, Code = Code, Name = Name, Category = Category ?? "", Model = Model,
@@ -175,7 +173,7 @@ public sealed class ProductEditorViewModel : DialogViewModel
             RentalPrice = IsRental ? Input.Amount(RentalPrice, "سعر الإيجار") : 0,
             SalePrice = Input.Amount(SalePrice, "سعر البيع"),
             PurchaseCost = Input.Amount(PurchaseCost, "تكلفة الشراء"),
-            Quantity = IsRental ? rentalQuantity : Input.WholeNumber(Quantity, "الكمية"),
+            Quantity = Input.WholeNumber(Quantity, "الكمية"),
             Condition = Condition.Value, Care = Care.Value
         }, _newImage, _removeImage);
     }

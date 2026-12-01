@@ -77,6 +77,133 @@ await Test("overlapping dates on the same suit are rejected", async w =>
     foreach (var (a, b) in new[] { (5, 8), (6, 7), (3, 5), (8, 10), (4, 12) })
         await Rejects(() => w.Book(c, s, a, b));
 });
+await Test("quantity stock allows only the remaining units across overlapping bookings", async w =>
+{
+    var (product, customer) = (await w.Suit(quantity: 5), await w.Customer());
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(5), ReturnDate = w.Day(8), Lines = [new(product, 500m, Quantity: 3)] });
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(6), ReturnDate = w.Day(7), Lines = [new(product, 500m, Quantity: 2)] });
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(6), ReturnDate = w.Day(7), Lines = [new(product, 500m, Quantity: 1)] }));
+});
+await Test("outfit components and independent lines reserve the same product quantity", async w =>
+{
+    var customer = await w.Customer();
+    var product = await w.Suit(quantity: 5);
+    var outfitService = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    var outfitId = await outfitService.SaveAsync(new OutfitDraft { Name = "Shared stock", PricingMode = OutfitPricingMode.Fixed,
+        FixedPrice = 800m, Components = [new(product, true, 0)] }, null);
+    var outfit = await outfitService.GetAsync(outfitId);
+    outfit.Components.Single().Id = 501;
+    var snapshot = w.Store.Find<Product>(product)!;
+    BookingComposition MakeComposition() => new() { OutfitId = outfit.Id, OutfitName = outfit.Name, PricingMode = outfit.PricingMode, Units = 3,
+        OriginalConfiguredPrice = outfit.FixedPrice!.Value,
+        OriginalComponents = [new(outfit.Components.Single().Id, new(snapshot.Id, snapshot.Code, snapshot.Name, snapshot.RentalPrice, snapshot.Category, snapshot.Kind, snapshot.Size, snapshot.Color), true)] };
+    var outfitBooking = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(5), ReturnDate = w.Day(8), OutfitCompositions = [MakeComposition()] });
+    Equal(2400m, (await w.Bookings.GetAsync(outfitBooking)).Total);
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(6), ReturnDate = w.Day(7), Lines = [new(product, snapshot.RentalPrice, Quantity: 2)] });
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(6), ReturnDate = w.Day(7), Lines = [new(product, snapshot.RentalPrice, Quantity: 3)] }));
+});
+await Test("outfit picker refreshes capacity, filters states, and books multiple outfit units", async w =>
+{
+    var customer = await w.Customer();
+    var product = await w.Suit(quantity: 5);
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(5), ReturnDate = w.Day(8), Lines = [new(product, 500m, Quantity: 3)] });
+    var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    var outfit = new ReadyMadeOutfit { Name = "Quantity outfit", PricingMode = OutfitPricingMode.Fixed, FixedPrice = 700m, IsActive = true };
+    w.Store.Add(outfit);
+    var component = new ReadyMadeOutfitComponent { OutfitId = outfit.Id, ProductId = product, IsRequired = true };
+    w.Store.Add(component); outfit.Components.Add(component);
+    var editor = await NewBookingEditor(w, TestUi(new RecordingNotifier()), outfits);
+    editor.Pickup = w.Day(5).ToDateTime(TimeOnly.MinValue); editor.Return = w.Day(7).ToDateTime(TimeOnly.MinValue);
+    editor.OpenOutfitPickerCommand.Execute(null);
+    Equal(1, editor.OutfitPickerItems.Count);
+    Equal(2, editor.OutfitPickerItems.Single().AvailableUnits);
+    editor.OutfitAvailabilityFilter = editor.OutfitAvailabilityFilters.Single(x => x.Value == "غير متاح");
+    Equal(0, editor.OutfitPickerItems.Count);
+    editor.OutfitAvailabilityFilter = editor.OutfitAvailabilityFilters.Single(x => x.Value == "متاح");
+    var card = editor.OutfitPickerItems.Single(); card.IsSelected = true; card.Units = 2;
+    editor.ConfirmOutfitPickerCommand.Execute(null);
+    Equal(2, editor.OutfitCompositions.Single().ToComposition().Units);
+    Equal(1400m, editor.OutfitCompositions.Single().Total);
+});
+await Test("changing dates flags a selected outfit whose full unit count no longer fits", async w =>
+{
+    var customer = await w.Customer();
+    var product = await w.Suit(quantity: 5);
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(10), ReturnDate = w.Day(12), Lines = [new(product, 500m, Quantity: 3)] });
+    var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    var outfit = new ReadyMadeOutfit { Name = "Three unit outfit", PricingMode = OutfitPricingMode.Fixed, FixedPrice = 700m, IsActive = true };
+    w.Store.Add(outfit);
+    var component = new ReadyMadeOutfitComponent { OutfitId = outfit.Id, ProductId = product, IsRequired = true };
+    w.Store.Add(component); outfit.Components.Add(component);
+    var editor = await NewBookingEditor(w, TestUi(new RecordingNotifier()), outfits);
+    editor.Pickup = w.Day(5).ToDateTime(TimeOnly.MinValue); editor.Return = w.Day(7).ToDateTime(TimeOnly.MinValue);
+    editor.OpenOutfitPickerCommand.Execute(null);
+    var card = editor.OutfitPickerItems.Single(); card.IsSelected = true; card.Units = 3;
+    editor.ConfirmOutfitPickerCommand.Execute(null);
+    Check(!editor.HasConflict, "three units should fit before the other booking period");
+    editor.Pickup = w.Day(10).ToDateTime(TimeOnly.MinValue); editor.Return = w.Day(11).ToDateTime(TimeOnly.MinValue);
+    Check(editor.HasConflict, "the selected outfit must be flagged when only two units remain");
+});
+await Test("editing a booking does not count its saved outfit against its own picker availability", async w =>
+{
+    var customer = await w.Customer();
+    var productId = await w.Suit(quantity: 2);
+    var product = w.Store.Find<Product>(productId)!;
+    var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    var outfit = new ReadyMadeOutfit { Name = "Saved outfit", PricingMode = OutfitPricingMode.Fixed, FixedPrice = 700m, IsActive = true };
+    w.Store.Add(outfit);
+    var component = new ReadyMadeOutfitComponent { OutfitId = outfit.Id, ProductId = productId, IsRequired = true };
+    w.Store.Add(component);
+    outfit.Components.Add(component);
+    var bookingId = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(5), ReturnDate = w.Day(7),
+        OutfitCompositions = [new BookingComposition { OutfitId = outfit.Id, OutfitName = outfit.Name, PricingMode = outfit.PricingMode,
+            OriginalConfiguredPrice = outfit.FixedPrice!.Value,
+            OriginalComponents = [new(outfit.Components.Single().Id,
+                new(product.Id, product.Code, product.Name, product.RentalPrice, product.Category, product.Kind, product.Size, product.Color), true)] }] });
+    var editor = new BookingEditorViewModel(TestUi(new RecordingNotifier()), w.Bookings, w.Customers, w.Inventory,
+        w.Settings, outfits, w.Images, w.Clock);
+    await editor.InitializeAsync(await w.Bookings.GetAsync(bookingId), null, null);
+    editor.OpenOutfitPickerCommand.Execute(null);
+    editor.OutfitAvailabilityFilter = editor.OutfitAvailabilityFilters.Single(x => x.Value == "متاح");
+    Equal(1, editor.OutfitPickerItems.Count);
+    Check(editor.OutfitPickerItems.Single().IsAvailable, "saved outfit should remain available when its own reservation is excluded");
+});
+await Test("damage records each unit and repaired items return exactly once", async w =>
+{
+    var productId = await w.Suit(quantity: 5);
+    await w.DamagedItems.RegisterAsync(productId, "تمزق", "الكم الأيمن");
+    await w.DamagedItems.RegisterAsync(productId, "بقعة", "" );
+    Equal(3, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(2, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+    var first = await w.Store.ReadAsync(s => s.All<DamagedItem>().First().Id);
+    await w.DamagedItems.ReturnRepairedAsync(first);
+    Equal(4, w.Store.Find<Product>(productId)!.Quantity);
+    await Rejects(() => w.DamagedItems.ReturnRepairedAsync(first));
+    Equal(4, w.Store.Find<Product>(productId)!.Quantity);
+});
+await Test("damage history prevents changing rental kind and causes archive on removal", async w =>
+{
+    var productId = await w.Suit(quantity: 2);
+    await w.DamagedItems.RegisterAsync(productId, "تمزق", "سجل محفوظ");
+    var product = w.Store.Find<Product>(productId)!;
+    await Rejects(() => w.Inventory.SaveAsync(new Product
+    {
+        Id = product.Id, Kind = ProductKind.Retail, Code = product.Code, Name = product.Name,
+        Category = product.Category, SalePrice = 100m, Quantity = product.Quantity
+    }));
+    Equal(ProductKind.Rental, w.Store.Find<Product>(productId)!.Kind);
+    Equal(RemoveOutcome.Archived, await w.Inventory.RemoveAsync(productId));
+    Equal(1, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+});
+await Test("damaging stock is refused when every unit is committed", async w =>
+{
+    var productId = await w.Suit(quantity: 2);
+    var customer = await w.Customer();
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(3), ReturnDate = w.Day(5), Lines = [new(productId, 500m, Quantity: 2)] });
+    await Rejects(() => w.DamagedItems.RegisterAsync(productId, "تمزق", ""));
+    Equal(2, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+});
 await Test("cleaning buffer blocks the following day only", async w =>
 {
     var (s, c) = (await w.Suit(), await w.Customer());

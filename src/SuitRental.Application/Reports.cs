@@ -71,7 +71,7 @@ public sealed class ReportService
         var upcoming = all.Where(b => b.IsOpen && b.Status != BookingStatus.Delivered && Within(b.PickupDate, today, weekEnd)).OrderBy(b => b.PickupDate).ToList();
         var late = all.Where(b => b.IsLate(today)).OrderBy(b => b.PickupDate).ToList();
         var byDay = live.GroupBy(b => b.PickupDate.DayOfWeek).OrderByDescending(g => g.Count())
-            .Select(g => new Cell[] { Ar.DayName(g.Key), Cell.Count(g.Count()), Cell.Count(g.Sum(b => b.Items.Count)) }).ToList();
+            .Select(g => new Cell[] { Ar.DayName(g.Key), Cell.Count(g.Count()), Cell.Count(g.Sum(b => b.Items.Sum(i => i.Quantity))) }).ToList();
 
         return new ReportDocument
         {
@@ -146,15 +146,15 @@ public sealed class ReportService
         var lines = s.All<Booking>().Where(b => b.Status != BookingStatus.Cancelled && Within(b.PickupDate, from, to))
             .SelectMany(b => b.Items).ToList();
         var suits = s.All<Product>().Where(p => p.Kind == ProductKind.Rental && !p.IsArchived && p.Quantity > 0).ToList();
-        var counts = lines.GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => (Count: g.Count(), Value: g.Sum(i => i.Price)));
+        var counts = lines.GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => (Count: g.Sum(i => i.Quantity), Value: g.Sum(i => i.Price * i.Quantity)));
 
         var ranked = lines.Where(i => i.Product is not null).GroupBy(i => i.ProductId)
-            .OrderByDescending(g => g.Count()).ThenByDescending(g => g.Sum(i => i.Price))
-            .Select(g => { var p = g.First().Product!; return new Cell[] { p.Code, p.Name, p.Model, p.Size, Cell.Count(g.Count()), Cell.Money(g.Sum(i => i.Price)) }; }).ToList();
+            .OrderByDescending(g => g.Sum(i => i.Quantity)).ThenByDescending(g => g.Sum(i => i.Price * i.Quantity))
+            .Select(g => { var p = g.First().Product!; return new Cell[] { p.Code, p.Name, p.Model, p.Size, Cell.Count(g.Sum(i => i.Quantity)), Cell.Money(g.Sum(i => i.Price * i.Quantity)) }; }).ToList();
         var models = lines.Where(i => i.Product is not null)
             .GroupBy(i => (Model: ModelOf(i.Product!), i.Product!.Size))
-            .OrderByDescending(g => g.Count())
-            .Select(g => new Cell[] { g.Key.Model, g.Key.Size, Cell.Count(g.Count()), Cell.Money(g.Sum(i => i.Price)) }).ToList();
+            .OrderByDescending(g => g.Sum(i => i.Quantity))
+            .Select(g => new Cell[] { g.Key.Model, g.Key.Size, Cell.Count(g.Sum(i => i.Quantity)), Cell.Money(g.Sum(i => i.Price * i.Quantity)) }).ToList();
         var slow = suits.Select(p => (p, n: counts.TryGetValue(p.Id, out var c) ? c.Count : 0))
             .Where(x => x.n <= 1).OrderBy(x => x.n).ThenBy(x => x.p.Code)
             .Select(x => new Cell[] { x.p.Code, x.p.Name, ModelOf(x.p), x.p.Size, Cell.Count(x.n) }).ToList();

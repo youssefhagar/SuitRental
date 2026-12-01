@@ -17,7 +17,8 @@ public static class BookingSnapshotFactory
             OutfitNameSnapshot = composition.OutfitName,
             PricingModeSnapshot = composition.PricingMode,
             OriginalConfiguredPrice = Money.Round(composition.OriginalConfiguredPrice),
-            FinalPrice = finalPrice
+            FinalPrice = finalPrice,
+            Units = composition.Units
         };
         foreach (var component in composition.OriginalComponents)
         {

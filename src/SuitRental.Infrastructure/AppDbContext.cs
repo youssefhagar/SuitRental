@@ -47,6 +47,7 @@ public sealed class AppDbContext : DbContext
         b.Entity<BookingItem>(e =>
         {
             e.Property(x => x.Price).HasPrecision(12, 2);
+            e.Property(x => x.Quantity).HasDefaultValue(1);
             e.Property(x => x.ProductNameSnapshot).HasDefaultValue("");
             e.Property(x => x.ProductCodeSnapshot).HasDefaultValue("");
             e.Property(x => x.ProductCategorySnapshot).HasDefaultValue("");
@@ -62,6 +63,7 @@ public sealed class AppDbContext : DbContext
         {
             e.Property(x => x.OriginalConfiguredPrice).HasPrecision(12, 2);
             e.Property(x => x.FinalPrice).HasPrecision(12, 2);
+            e.Property(x => x.Units).HasDefaultValue(1);
             e.HasIndex(x => x.BookingId);
             e.HasMany(x => x.Components).WithOne().HasForeignKey(x => x.BookingOutfitSnapshotId).OnDelete(DeleteBehavior.Cascade);
             e.Navigation(x => x.Components).AutoInclude();
@@ -103,6 +105,12 @@ public sealed class AppDbContext : DbContext
         });
 
         b.Entity<ActivityEntry>().HasIndex(x => x.At);
+        b.Entity<DamagedItem>(e =>
+        {
+            e.HasIndex(x => new { x.ProductId, x.Status });
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.Navigation(x => x.Product).AutoInclude();
+        });
         b.Entity<ShopSettings>();
         b.Entity<Employee>(e =>
         {

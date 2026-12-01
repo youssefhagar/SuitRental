@@ -13,9 +13,11 @@ internal static class MigrationVerification
             await run(); Console.WriteLine($"  PASS migration: {name}"); passed++;
         }
         await Scenario("fresh database and integrity", () => FreshAsync());
-        await Scenario("V1 through V4 upgrade and data preservation", () => UpgradeAsync(1));
-        await Scenario("V2 through V4 upgrade and data preservation", () => UpgradeAsync(2));
-        await Scenario("V3 to V4 booking snapshot upgrade and data preservation", () => UpgradeV3Async());
+        await Scenario("V1 through V5 upgrade and data preservation", () => UpgradeAsync(1));
+        await Scenario("V2 through V5 upgrade and data preservation", () => UpgradeAsync(2));
+        await Scenario("V3 to V5 booking snapshot upgrade and data preservation", () => UpgradeV3Async());
+        await Scenario("V4 to V5 quantity and damage upgrade preserves booking values", () => UpgradeV4Async());
+        await Scenario("version 0 legacy database upgrades with the new damage table", () => UpgradeVersionZeroAsync());
         await Scenario("repeat initialization", () => RepeatAsync());
         await Scenario("failed migration rolls back and retries", () => RollbackRetryAsync());
         await Scenario("backup validates, preserves data, and restore retains safety copy", () => BackupRestoreAsync());
@@ -40,13 +42,15 @@ internal static class MigrationVerification
     {
         if (await Scalar(db,"PRAGMA integrity_check") != "ok") throw new Exception("integrity_check failed");
         if (await Scalar(db,"SELECT count(*) FROM pragma_foreign_key_check") != "0") throw new Exception("foreign_key_check failed");
-        if (await Scalar(db,"PRAGMA user_version") != "4") throw new Exception("schema version is not 4");
-        foreach(var table in new[]{"Product","Customer","Booking","BookingItem","Payment","Employees","ReadyMadeOutfit","ReadyMadeOutfitComponent","BookingOutfitSnapshot","BookingOutfitComponentSnapshot"})
+        if (await Scalar(db,"PRAGMA user_version") != "5") throw new Exception("schema version is not 5");
+        foreach(var table in new[]{"Product","Customer","Booking","BookingItem","Payment","Employees","ReadyMadeOutfit","ReadyMadeOutfitComponent","BookingOutfitSnapshot","BookingOutfitComponentSnapshot","DamagedItem"})
             if(await Scalar(db,$"SELECT count(*) FROM sqlite_master WHERE type='table' AND name='{table}'") != "1") throw new Exception($"missing {table}");
         foreach(var col in new[]{"OutfitIdSnapshot","OutfitNameSnapshot","PricingSnapshot"})
             if(await Scalar(db,$"SELECT count(*) FROM pragma_table_info('BookingItem') WHERE name='{col}'") != "1") throw new Exception($"missing {col}");
         foreach(var col in new[]{"ProductNameSnapshot","ProductCodeSnapshot","ProductCategorySnapshot","ProductKindSnapshot","ProductSizeSnapshot","ProductColorSnapshot","RentalPriceSnapshot","IsAdditionalProductSnapshot"})
             if(await Scalar(db,$"SELECT count(*) FROM pragma_table_info('BookingItem') WHERE name='{col}'") != "1") throw new Exception($"missing {col}");
+        if(await Scalar(db,"SELECT count(*) FROM pragma_table_info('BookingItem') WHERE name='Quantity'")!="1") throw new Exception("missing BookingItem.Quantity");
+        if(await Scalar(db,"SELECT count(*) FROM pragma_table_info('BookingOutfitSnapshot') WHERE name='Units'")!="1") throw new Exception("missing outfit units");
     }
     private static async Task FreshAsync()
     {
@@ -83,6 +87,31 @@ internal static class MigrationVerification
         await using var check=await upgraded.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
         if(await Scalar(check,"SELECT Price FROM BookingItem WHERE Id=1")!="123.45" || await Scalar(check,"SELECT Amount FROM Payment WHERE Id=1")!="12.34") throw new Exception("V3 booking/payment data changed");
         if(await Scalar(check,"SELECT ProductNameSnapshot FROM BookingItem WHERE Id=1")!="" || await Scalar(check,"SELECT IsAdditionalProductSnapshot FROM BookingItem WHERE Id=1")!="0") throw new Exception("V3 safe defaults missing");
+        await CheckIntegrity(check);
+    }
+    private static async Task UpgradeVersionZeroAsync()
+    {
+        var root=TempRoot(); await using(var p=await Start(root)){}
+        using(var provider=new ServiceCollection().AddSuitRentalCore(new AppPaths(root)).BuildServiceProvider())
+        await using(var db=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+        {
+            await Exec(db,"DROP TABLE DamagedItem; ALTER TABLE BookingItem DROP COLUMN Quantity; ALTER TABLE BookingOutfitSnapshot DROP COLUMN Units; PRAGMA user_version=0;");
+        }
+        await using var upgraded=await Start(root);
+        await using var check=await upgraded.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        await CheckIntegrity(check);
+    }
+    private static async Task UpgradeV4Async()
+    {
+        var root=TempRoot(); await using(var p=await Start(root)){}
+        using(var provider=new ServiceCollection().AddSuitRentalCore(new AppPaths(root)).BuildServiceProvider())
+        await using(var db=await provider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+        {
+            await Exec(db,"INSERT INTO Product (Kind,Code,Name,Category,Model,Size,Color,RentalPrice,SalePrice,PurchaseCost,Quantity,Condition,Care,Notes,ImageFile,IsArchived,IsSample,CreatedAt) VALUES (0,'V4-1','V4 Suit','Classic','','M','Black','123.45','0','0',4,1,0,'',NULL,0,0,'2025-01-01'); INSERT INTO Customer (FullName,Phone,Address,Notes,CreatedAt,IsSample) VALUES ('V4 Customer','01234567891','A','','2025-01-01',0); INSERT INTO Booking (CustomerId,CreatedAt,PickupDate,ReturnDate,Status,Discount,ExtraCharges,ExtraChargesNote,Notes,CancelReason,IsSample) VALUES (1,'2025-01-01','2025-02-01','2025-02-02',0,'0','0','','','','0'); INSERT INTO BookingItem (BookingId,ProductId,Price,Notes,OutfitIdSnapshot,OutfitNameSnapshot,PricingSnapshot,ProductNameSnapshot,ProductCodeSnapshot,ProductCategorySnapshot,ProductKindSnapshot,ProductSizeSnapshot,ProductColorSnapshot,RentalPriceSnapshot,IsAdditionalProductSnapshot) VALUES (1,1,'123.45','V4 history',NULL,'','', 'V4 Suit','V4-1','Classic',0,'M','Black','123.45',0); DROP TABLE DamagedItem; ALTER TABLE BookingItem DROP COLUMN Quantity; ALTER TABLE BookingOutfitSnapshot DROP COLUMN Units; PRAGMA user_version=4;");
+        }
+        await using var upgraded=await Start(root);
+        await using var check=await upgraded.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        if(await Scalar(check,"SELECT Quantity FROM BookingItem WHERE Id=1")!="1" || await Scalar(check,"SELECT Price FROM BookingItem WHERE Id=1")!="123.45" || await Scalar(check,"SELECT ProductNameSnapshot FROM BookingItem WHERE Id=1")!="V4 Suit") throw new Exception("V4 booking history or safe quantity default changed");
         await CheckIntegrity(check);
     }
     private static async Task RepeatAsync()

@@ -18,6 +18,7 @@ public static class ServiceRegistration
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<BookingService>();
         services.AddSingleton<InventoryService>();
+        services.AddSingleton<DamagedItemsService>();
         services.AddSingleton<CustomerService>();
         services.AddSingleton<SalesService>();
         services.AddSingleton<DashboardService>();

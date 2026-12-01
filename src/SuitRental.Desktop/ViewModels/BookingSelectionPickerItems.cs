@@ -8,16 +8,20 @@ public sealed record BookingSelectionSummaryRow(string Name, string Price);
 public sealed class BookingOutfitPickerItem : ObservableObject
 {
     private bool _isSelected;
+    private int _units;
     private readonly Action<BookingOutfitPickerItem, bool> _changed;
+    private readonly Action<BookingOutfitPickerItem> _unitsChanged;
 
     public BookingOutfitPickerItem(OutfitCatalogChoice choice, bool confirmed, bool canSelect,
-        bool selected, Action<BookingOutfitPickerItem, bool> changed)
+        bool selected, int units, Action<BookingOutfitPickerItem, bool> changed, Action<BookingOutfitPickerItem> unitsChanged)
     {
         Choice = choice;
         IsConfirmed = confirmed;
         CanSelect = canSelect && !confirmed;
         _isSelected = selected;
+        _units = Math.Max(1, units);
         _changed = changed;
+        _unitsChanged = unitsChanged;
     }
 
     public OutfitCatalogChoice Choice { get; }
@@ -27,10 +31,16 @@ public sealed class BookingOutfitPickerItem : ObservableObject
     public string Summary => Choice.Summary;
     public string PricingMode => Choice.PricingMode;
     public string Price => Choice.Price;
+    public string AvailabilityLabel => Choice.AvailabilityLabel;
+    public string AvailabilityMessage => Choice.EligibilityMessage;
+    public int AvailableUnits => Choice.AvailableUnits;
+    public bool IsAvailable => Choice.IsAvailable;
+    public int Units { get => _units; set { if (IsConfirmed) return; var safe = Math.Clamp(value, 1, Math.Max(1, AvailableUnits)); if (SetProperty(ref _units, safe)) _unitsChanged(this); } }
+    public bool ShowUnits => IsSelected && !IsConfirmed;
     public string? ImagePath => Choice.ImagePath;
     public bool IsConfirmed { get; }
     public bool CanSelect { get; }
-    public bool CanToggle => !IsConfirmed && CanSelect;
+    public bool CanToggle => !IsConfirmed && (_isSelected || CanSelect);
     public bool IsSelected
     {
         get => _isSelected;

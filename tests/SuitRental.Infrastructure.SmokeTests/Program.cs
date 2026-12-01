@@ -151,6 +151,30 @@ try
     }
 
     // Sample data on a second, empty database.
+    root += "-damage-atomic";
+    await using (var app = await Start())
+    {
+        var inventory = app.GetRequiredService<InventoryService>();
+        var damage = app.GetRequiredService<DamagedItemsService>();
+        var productId = await inventory.SaveAsync(new Product { Code = "DAMAGE-1", Name = "Damage atomicity test", Category = "Test", RentalPrice = 80m, Quantity = 2 });
+        await using var db = await app.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER RejectDamage BEFORE INSERT ON DamagedItem BEGIN SELECT RAISE(ABORT, 'forced damage failure'); END;");
+        try { await damage.RegisterAsync(productId, "test reason", ""); throw new Exception("damage insert failure was not raised"); }
+        catch (InvalidOperationException) { }
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 2 && (await damage.ListAsync()).Count == 0,
+            "failed damage record rolls stock back atomically");
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectDamage;");
+        await damage.RegisterAsync(productId, "test reason", "");
+        var damagedId = (await damage.ListAsync()).Single().Item.Id;
+        await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER RejectRepair BEFORE UPDATE ON DamagedItem BEGIN SELECT RAISE(ABORT, 'forced repair failure'); END;");
+        try { await damage.ReturnRepairedAsync(damagedId); throw new Exception("repair update failure was not raised"); }
+        catch (InvalidOperationException) { }
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 1 &&
+            (await damage.ListAsync()).Single().Item.Status == DamagedItemStatus.AwaitingRepair,
+            "failed repair update rolls stock restoration back atomically");
+    }
+
+    // Sample data on a second, empty database.
     root += "-booking-customer-transaction";
     await using (var app = await Start())
     {

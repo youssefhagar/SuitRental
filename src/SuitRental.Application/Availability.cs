@@ -3,6 +3,7 @@ using SuitRental.Domain;
 namespace SuitRental.Application;
 
 public sealed record AvailabilityResult(bool IsAvailable, string Message, string? Warning = null);
+public sealed record QuantityAvailabilityResult(int AvailableQuantity, int PeakReserved, string Message);
 
 /// <summary>The single source of truth for "can this suit be booked?" and "what is it doing now?".</summary>
 public static class Availability
@@ -28,20 +29,20 @@ public static class Availability
     }
 
     public static AvailabilityResult Check(Product product, IEnumerable<Booking> bookings, DateOnly pickup, DateOnly returnDate,
-        DateOnly today, int bufferDays, int? ignoreBookingId = null)
+        DateOnly today, int bufferDays, int? ignoreBookingId = null, int requestedQuantity = 1)
     {
         if (returnDate < pickup) return new(false, "تاريخ الإرجاع يجب أن يكون في يوم الاستلام أو بعده.");
         if (product.Kind != ProductKind.Rental) return new(false, "هذا المنتج للبيع وليس للإيجار.");
         if (product.IsArchived) return new(false, "القطعة مؤرشفة.");
         if (product.Quantity < 1) return new(false, "القطعة مباعة.");
 
-        var conflict = FindConflict(bookings, product.Id, pickup, returnDate, today, bufferDays, ignoreBookingId);
-        if (conflict is not null)
+        if (requestedQuantity < 1) return new(false, "الكمية المطلوبة يجب أن تكون واحدة على الأقل.");
+        var quantity = QuantityFor(product, bookings, pickup, returnDate, today, bufferDays, ignoreBookingId);
+        if (quantity.AvailableQuantity < requestedQuantity)
         {
-            var who = conflict.Customer?.FullName;
-            var late = conflict.IsLateReturn(today) ? " ولم تُسترجع بعد" : "";
-            return new(false,
-                $"غير متاحة: محجوزة في {conflict.Number}{(who is null ? "" : " باسم " + who)} من {Ar.Date(conflict.PickupDate)} إلى {Ar.Date(conflict.ReturnDate)}{late}.");
+            return new(false, quantity.AvailableQuantity == 0
+                ? $"غير متاحة: الكمية المطلوبة محجوزة خلال هذه الفترة. المتاح {quantity.AvailableQuantity}."
+                : $"غير متاحة: الكمية المتاحة لا تكفي للعدد المطلوب. المتاح {quantity.AvailableQuantity}.");
         }
 
         if (product.Care != CareState.None)
@@ -51,6 +52,33 @@ public static class Availability
         }
 
         return new(true, "متاحة في هذه المواعيد");
+    }
+
+    /// <summary>Counts all booking demand for a product, regardless of whether it came from an outfit or an independent line.</summary>
+    public static QuantityAvailabilityResult QuantityFor(Product product, IEnumerable<Booking> bookings, DateOnly pickup,
+        DateOnly returnDate, DateOnly today, int bufferDays, int? ignoreBookingId = null)
+    {
+        if (returnDate < pickup) return new(0, 0, "تاريخ الإرجاع يجب أن يكون في يوم الاستلام أو بعده.");
+        var requestedEnd = returnDate.AddDays(bufferDays);
+        var intervals = bookings.Where(b => b.IsOpen && b.Id != ignoreBookingId)
+            .SelectMany(b => b.Items.Where(i => i.ProductId == product.Id && i.Quantity > 0)
+                .Select(i => (Start: b.PickupDate, End: BlockedUntil(b, today, bufferDays), Units: i.Quantity)))
+            .Where(x => pickup <= x.End && x.Start <= requestedEnd).ToList();
+        var boundaries = intervals.SelectMany(x => new[] { x.Start, x.End.AddDays(1) })
+            .Append(pickup).Append(requestedEnd.AddDays(1)).Distinct().OrderBy(x => x).ToList();
+        var peak = 0;
+        foreach (var day in boundaries.Where(d => d >= pickup && d <= requestedEnd))
+            peak = Math.Max(peak, intervals.Where(x => x.Start <= day && x.End >= day).Sum(x => x.Units));
+        var usable = product.IsArchived || product.Kind != ProductKind.Rental ? 0 : Math.Max(0, product.Quantity);
+        return new(Math.Max(0, usable - peak), peak, "");
+    }
+
+    public static int PeakReserved(IEnumerable<Booking> bookings, int productId, DateOnly today, int bufferDays)
+    {
+        var intervals = bookings.Where(b => b.IsOpen).SelectMany(b => b.Items.Where(i => i.ProductId == productId && i.Quantity > 0)
+            .Select(i => (Start: b.PickupDate, End: BlockedUntil(b, today, bufferDays), Units: i.Quantity))).ToList();
+        return intervals.SelectMany(x => new[] { x.Start, x.End })
+            .Distinct().Select(day => intervals.Where(x => x.Start <= day && x.End >= day).Sum(x => x.Units)).DefaultIfEmpty(0).Max();
     }
 
     /// <summary>The booking that currently explains where a suit is: out with a customer first,

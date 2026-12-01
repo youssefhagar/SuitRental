@@ -27,9 +27,9 @@
 </Grid>
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Grid>
+                <Grid><Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                     <StackPanel Visibility="{Binding IsRental, Converter={StaticResource Show}}"><TextBlock Text="سعر الإيجار *" Style="{StaticResource Label}"/><TextBox Text="{Binding RentalPrice, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
-                    <StackPanel Visibility="{Binding IsRetail, Converter={StaticResource Show}}"><TextBlock Text="الكمية *" Style="{StaticResource Label}"/><TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                    <StackPanel Grid.Row="1"><TextBlock Text="الكمية المتاحة *" Style="{StaticResource Label}"/><TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
                 </Grid>
                 <StackPanel Grid.Column="2"><TextBlock Text="سعر البيع" Style="{StaticResource Label}"/><TextBox Text="{Binding SalePrice, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
                 <StackPanel Grid.Column="4"><TextBlock Text="تكلفة الشراء" Style="{StaticResource Label}"/><TextBox Text="{Binding PurchaseCost, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>

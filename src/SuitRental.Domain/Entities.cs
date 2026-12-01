@@ -17,7 +17,7 @@ public class Product : Entity
     public decimal RentalPrice { get; set; }
     public decimal SalePrice { get; set; }
     public decimal PurchaseCost { get; set; }
-    /// <summary>Always 1 (or 0 once sold) for rental suits.</summary>
+    /// <summary>Usable physical units for rental stock; retail quantities are sale stock.</summary>
     public int Quantity { get; set; } = 1;
     public ProductCondition Condition { get; set; } = ProductCondition.Excellent;
     public CareState Care { get; set; } = CareState.None;
@@ -97,7 +97,7 @@ public class Booking : Entity
             var outfitIds = OutfitSnapshots.Where(x => x.OutfitIdSnapshot.HasValue)
                 .Select(x => x.OutfitIdSnapshot!.Value).ToHashSet();
             return Money.Round(
-                Items.Where(i => i.OutfitIdSnapshot is not int outfitId || !outfitIds.Contains(outfitId)).Sum(i => i.Price) +
+                Items.Where(i => i.OutfitIdSnapshot is not int outfitId || !outfitIds.Contains(outfitId)).Sum(i => i.Price * i.Quantity) +
                 OutfitSnapshots.Sum(x => x.FinalPrice));
         }
     }
@@ -130,6 +130,8 @@ public class BookingItem : Entity
     public int ProductId { get; set; }
     public Product? Product { get; set; }
     public decimal Price { get; set; }
+    /// <summary>Number of units reserved from the shared product stock.</summary>
+    public int Quantity { get; set; } = 1;
     public string Notes { get; set; } = "";
     public int? OutfitIdSnapshot { get; set; }
     public string OutfitNameSnapshot { get; set; } = "";
@@ -157,7 +159,22 @@ public class BookingOutfitSnapshot : Entity
     public OutfitPricingMode PricingModeSnapshot { get; set; }
     public decimal OriginalConfiguredPrice { get; set; }
     public decimal FinalPrice { get; set; }
+    public int Units { get; set; } = 1;
     public List<BookingOutfitComponentSnapshot> Components { get; set; } = new();
+}
+
+public enum DamagedItemStatus { AwaitingRepair, RepairedAndReturned }
+
+/// <summary>Auditable record for one physical unit removed from usable rental stock.</summary>
+public class DamagedItem : Entity
+{
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
+    public DateTime DamagedAt { get; set; }
+    public string Reason { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public DamagedItemStatus Status { get; set; }
+    public DateTime? ReturnedAt { get; set; }
 }
 
 /// <summary>

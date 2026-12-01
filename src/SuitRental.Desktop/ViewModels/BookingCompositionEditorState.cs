@@ -125,7 +125,7 @@ public sealed class BookingOutfitEditorState : ObservableObject
     public string TotalText => Ar.Money(Total);
     public string ValidationError { get => _validationError; private set => SetProperty(ref _validationError, value); }
     public string EditRestriction => IsHistoricalLocked ? "تكوين الطقم محفوظ كسجل تاريخي ولا يمكن تعديله. يمكن تعديل باقي بيانات الحجز." : "";
-    public string ReviewComponents => string.Join("; ", Components.Select(c => c.StateLabel)
+    public string ReviewComponents => $"{Composition.Units} طقم × " + string.Join("; ", Components.Select(c => c.StateLabel)
         .Concat(AdditionalProducts.Select(p => $"إضافة {p.Product.Name}")));
 
     public BookingComposition ToComposition() => new()
@@ -134,6 +134,7 @@ public sealed class BookingOutfitEditorState : ObservableObject
         OutfitName = Composition.OutfitName,
         PricingMode = Composition.PricingMode,
         OriginalConfiguredPrice = Composition.OriginalConfiguredPrice,
+        Units = Composition.Units,
         OriginalComponents = Composition.OriginalComponents.ToList(),
         Replacements = Components.Where(c => c.IsActive && c.IsReplaced)
             .Select(c => new BookingComponentReplacement(c.ComponentId, c.SelectedProduct)).ToList(),
@@ -160,6 +161,9 @@ public sealed class BookingOutfitEditorState : ObservableObject
 
 public sealed class OutfitCatalogChoice
 {
+    private bool _isAvailable;
+    private int _availableUnits;
+    private string _eligibilityMessage = "";
     public OutfitCatalogChoice(OutfitRow row, IEnumerable<Product> products)
     {
         Row = row;
@@ -169,16 +173,27 @@ public sealed class OutfitCatalogChoice
             var p = inventory.GetValueOrDefault(c.ProductId);
             return p is null ? "قطعة مخزون غير موجودة" : $"{p.Name} ({p.Size}){(c.IsRequired ? " *" : "")}";
         }));
-        CanBook = row.Outfit.Components.Count > 0 && row.Outfit.Components.All(c =>
+        _isAvailable = row.Outfit.Components.Count > 0 && row.Outfit.Components.All(c =>
             inventory.TryGetValue(c.ProductId, out var p) && p.Kind == ProductKind.Rental && !p.IsArchived && p.Quantity > 0);
+        _availableUnits = _isAvailable ? int.MaxValue : 0;
+        _eligibilityMessage = _isAvailable ? "" : "غير متاح: يحتوي الطقم على مكون غير مؤهل للإيجار.";
     }
     public OutfitRow Row { get; }
     public ReadyMadeOutfit Outfit => Row.Outfit;
     public string Name => Outfit.Name;
     public string Description => Outfit.Description;
     public string Summary { get; }
-    public bool CanBook { get; }
-    public string EligibilityMessage => CanBook ? "" : "يحتوي الطقم على مكون غير مؤهل للإيجار.";
+    public bool CanBook => IsAvailable;
+    public bool IsAvailable { get => _isAvailable; private set => _isAvailable = value; }
+    public int AvailableUnits => _availableUnits;
+    public string AvailabilityLabel => IsAvailable ? (AvailableUnits == int.MaxValue ? "متاح" : $"متاح: {AvailableUnits}") : "غير متاح";
+    public string EligibilityMessage => _eligibilityMessage;
+    public void SetAvailability(int units, string reason = "")
+    {
+        IsAvailable = units > 0;
+        _availableUnits = Math.Max(0, units);
+        _eligibilityMessage = IsAvailable ? "" : reason.Length > 0 ? reason : "غير متاح: الكمية المتاحة لا تكفي للعدد المطلوب.";
+    }
     public string Price => Ar.Money(Row.Price);
     public string PricingMode => Outfit.PricingMode == OutfitPricingMode.Fixed ? "سعر ثابت" : "مجموع المكونات";
     public string? ImagePath => Row.ImagePath;

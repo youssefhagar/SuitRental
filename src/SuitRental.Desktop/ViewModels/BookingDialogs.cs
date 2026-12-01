@@ -10,6 +10,7 @@ namespace SuitRental.Desktop.ViewModels;
 public sealed class SuitChoice : ObservableObject
 {
     private bool _isSelected, _isAvailable;
+    private int _availableQuantity = 1;
     private string _message = "";
     private Tone _tone;
 
@@ -22,6 +23,7 @@ public sealed class SuitChoice : ObservableObject
     public string Price => Ar.Money(Product.RentalPrice);
     public bool IsSelected { get => _isSelected; set { SetProperty(ref _isSelected, value); OnPropertyChanged(nameof(CanToggle)); OnPropertyChanged(nameof(ToggleText)); } }
     public bool IsAvailable { get => _isAvailable; set { SetProperty(ref _isAvailable, value); OnPropertyChanged(nameof(CanToggle)); } }
+    public int AvailableQuantity { get => _availableQuantity; set => SetProperty(ref _availableQuantity, Math.Max(0, value)); }
     public string Message { get => _message; set => SetProperty(ref _message, value); }
     public Tone Tone { get => _tone; set => SetProperty(ref _tone, value); }
     public bool CanToggle => IsSelected || IsAvailable;
@@ -30,12 +32,18 @@ public sealed class SuitChoice : ObservableObject
 
 public sealed class LineEdit : ObservableObject
 {
-    public LineEdit(SuitChoice suit, decimal price, string notes)
-    { Suit = suit; Price = Ar.Number(price); Notes = notes; }
+    private int _quantity;
+    public LineEdit(SuitChoice suit, decimal price, string notes, int quantity = 1)
+    { Suit = suit; Price = Ar.Number(price); Notes = notes; _quantity = Math.Max(1, quantity); }
 
     public SuitChoice Suit { get; }
     public string Notes { get; set; }
     public string Price { get; }
+    public int Quantity
+    {
+        get => _quantity;
+        set { var safe = Math.Clamp(value, 1, Math.Max(1, Suit.AvailableQuantity)); SetProperty(ref _quantity, safe); }
+    }
 }
 
 public sealed record OutfitPriceRow(int OutfitId, string Name, OutfitPricingMode PricingMode, decimal Total)
@@ -67,11 +75,13 @@ public sealed class BookingEditorViewModel : DialogViewModel
     private string _pickerError = "";
     private string _productPickerCategory = "الكل";
     private readonly HashSet<int> _pendingOutfitIds = new();
+    private readonly Dictionary<int, int> _pendingOutfitUnits = new();
     private readonly HashSet<int> _pendingProductIds = new();
     private string _selectionError = "";
     private OutfitCatalogChoice? _selectedOutfit;
     private BookingProductOption? _selectedIndependentProduct;
     private bool _availableOnly = true;
+    private Option<string> _outfitAvailabilityFilter = new("الكل", "الكل");
     private string _discount = "", _extra = "", _extraNote = "", _notes = "", _deposit = "";
     private Option<PaymentMethod> _depositMethod = Options.Methods[0];
 
@@ -84,6 +94,15 @@ public sealed class BookingEditorViewModel : DialogViewModel
             Recalculate();
             if (_allSuits.Count > 0) RefreshAvailability();
             else FilterSuits();
+        };
+        Lines.CollectionChanged += (_, e) =>
+        {
+            if (e.OldItems is not null)
+                foreach (LineEdit line in e.OldItems) line.PropertyChanged -= OnLineChanged;
+            if (e.NewItems is not null)
+                foreach (LineEdit line in e.NewItems) line.PropertyChanged += OnLineChanged;
+            Recalculate();
+            if (_allSuits.Count > 0) RefreshAvailability();
         };
         PickCustomerCommand = Commands.For<CustomerRow>(r => Customer = r.Customer);
         ChangeCustomerCommand = new RelayCommand(() => Customer = null);
@@ -116,6 +135,12 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public ObservableCollection<BookingProductOption> ProductOptions { get; } = new();
     public ObservableCollection<BookingProductOption> IndependentProducts { get; } = new();
     public ObservableCollection<BookingOutfitPickerItem> OutfitPickerItems { get; } = new();
+    public Option<string>[] OutfitAvailabilityFilters { get; } = [new("الكل", "الكل"), new("متاح", "المتاح فقط"), new("غير متاح", "غير المتاح فقط")];
+    public Option<string> OutfitAvailabilityFilter
+    {
+        get => _outfitAvailabilityFilter;
+        set { if (value is not null && SetProperty(ref _outfitAvailabilityFilter, value)) RefreshOutfitPickerItems(); }
+    }
     public ObservableCollection<BookingProductPickerItem> ProductPickerItems { get; } = new();
     public ObservableCollection<string> ProductPickerCategories { get; } = new();
     public ObservableCollection<BookingSelectionSummaryRow> OutfitPickerSelectionSummary { get; } = new();
@@ -137,7 +162,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public string PickerError { get => _pickerError; private set => SetProperty(ref _pickerError, value); }
     public string OutfitPickerCount => $"تم تحديد {_pendingOutfitIds.Count} طقم";
     public string ProductPickerCount => $"تم تحديد {_pendingProductIds.Count} قطعة";
-    public string OutfitPickerTotal => Ar.Money(_pendingOutfitIds.Sum(OutfitSelectionPrice));
+    public string OutfitPickerTotal => Ar.Money(_pendingOutfitIds.Sum(id => OutfitSelectionPrice(id) * _pendingOutfitUnits.GetValueOrDefault(id, 1)));
     public string ProductPickerTotal => Ar.Money(ProductOptions.Where(x => _pendingProductIds.Contains(x.Product.Id)).Sum(x => x.Product.RentalPrice));
     public string ProductPickerCategory
     {
@@ -214,7 +239,13 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public Option<PaymentMethod> DepositMethod { get => _depositMethod; set => SetProperty(ref _depositMethod, value); }
 
     private static decimal Loose(string text) => Input.TryAmount(text, out var v) ? v : 0;
-    private decimal SubtotalValue => Money.Round(Lines.Sum(l => Money.Round(Loose(l.Price))) +
+    private void OnLineChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(LineEdit.Quantity)) return;
+        Recalculate();
+        RefreshAvailability();
+    }
+    private decimal SubtotalValue => Money.Round(Lines.Sum(l => Money.Round(Loose(l.Price)) * l.Quantity) +
         OutfitCompositions.Sum(c => c.Total));
     private decimal TotalValue => Math.Max(0, SubtotalValue - Loose(Discount) + Loose(Extra));
     private decimal PaidValue => _original?.Collected ?? Loose(Deposit);
@@ -296,7 +327,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
                 var suit = _allSuits.FirstOrDefault(s => s.Product.Id == item.ProductId);
                 if (suit is null) continue;
                 suit.IsSelected = true;
-                Lines.Add(new LineEdit(suit, item.Price, item.Notes));
+                Lines.Add(new LineEdit(suit, item.Price, item.Notes, item.Quantity));
             }
             _discount = original.Discount > 0 ? Ar.Number(original.Discount) : "";
             _extra = original.ExtraCharges > 0 ? Ar.Number(original.ExtraCharges) : "";
@@ -354,7 +385,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
         if (!SuitsEditable) return;
         IsIndependentProductPickerOpen = false;
         _pendingOutfitIds.Clear();
-        foreach (var state in OutfitCompositions) _pendingOutfitIds.Add(state.OutfitId);
+        _pendingOutfitUnits.Clear();
+        foreach (var state in OutfitCompositions) { _pendingOutfitIds.Add(state.OutfitId); _pendingOutfitUnits[state.OutfitId] = state.ToComposition().Units; }
         PickerError = "";
         IsOutfitPickerOpen = true;
         RefreshOutfitPickerItems();
@@ -377,19 +409,79 @@ public sealed class BookingEditorViewModel : DialogViewModel
     {
         var selected = _pendingOutfitIds;
         var confirmed = OutfitCompositions.Select(x => x.OutfitId).ToHashSet();
+        RefreshOutfitAvailability();
         OutfitPickerItems.Reset(_outfitRows
             .Where(x => Input.Matches(OutfitSearch, x.Name, x.Description, x.Summary))
+            .Where(x => OutfitAvailabilityFilter.Value == "الكل" ||
+                (OutfitAvailabilityFilter.Value == "متاح" ? x.IsAvailable : !x.IsAvailable))
             .Select(choice => new BookingOutfitPickerItem(choice, confirmed.Contains(choice.Outfit.Id),
                 choice.CanBook && !choice.Outfit.Components.Any(component =>
-                    SelectedBookingProductIds().Contains(component.ProductId)), selected.Contains(choice.Outfit.Id), OutfitSelectionChanged)));
+                    SelectedBookingProductIds().Contains(component.ProductId)), selected.Contains(choice.Outfit.Id),
+                _pendingOutfitUnits.GetValueOrDefault(choice.Outfit.Id, 1), OutfitSelectionChanged, OutfitUnitsChanged)));
         RefreshOutfitPickerSummary();
+    }
+
+    private void RefreshOutfitAvailability()
+    {
+        if (Pickup is not { } from || Return is not { } to || to < from)
+        {
+            foreach (var choice in _outfitRows) choice.SetAvailability(0, "غير متاح: حدد تاريخ الاستلام والإرجاع أولًا.");
+            return;
+        }
+        var fromDate = DateOnly.FromDateTime(from);
+        var toDate = DateOnly.FromDateTime(to);
+        var today = _clock.Today;
+        // The booking being edited is excluded by Availability.QuantityFor. Count its
+        // other draft selections here, while each outfit choice's own selected units are
+        // handled separately below so they are not subtracted from their own capacity.
+        var draftUse = Lines.SelectMany(x => Enumerable.Repeat(x.Suit.Product.Id, x.Quantity)).ToList();
+        foreach (var choice in _outfitRows)
+        {
+            var min = int.MaxValue;
+            string reason = "";
+            var pendingUse = _pendingOutfitIds.Where(id => id != choice.Outfit.Id)
+                .SelectMany(id =>
+                {
+                    var state = OutfitCompositions.FirstOrDefault(x => x.OutfitId == id);
+                    if (state is not null)
+                    {
+                        var composition = state.ToComposition();
+                        var removed = composition.RemovedOptionalComponentIds.ToHashSet();
+                        var replacements = composition.Replacements.ToDictionary(x => x.OriginalComponentId, x => x.Product.ProductId);
+                        return composition.OriginalComponents.Where(x => !removed.Contains(x.ComponentId))
+                            .Select(x => replacements.GetValueOrDefault(x.ComponentId, x.OriginalProduct.ProductId))
+                            .Concat(composition.AdditionalProducts.Select(x => x.Product.ProductId))
+                            .SelectMany(productId => Enumerable.Repeat(productId, composition.Units));
+                    }
+                    var other = _outfitRows.FirstOrDefault(x => x.Outfit.Id == id);
+                    return (other?.Outfit.Components.Select(x => x.ProductId) ?? Enumerable.Empty<int>())
+                        .SelectMany(productId => Enumerable.Repeat(productId, _pendingOutfitUnits.GetValueOrDefault(id, 1)));
+                }).ToList();
+            foreach (var component in choice.Outfit.Components)
+            {
+                var product = CompositionProducts.FirstOrDefault(p => p.Id == component.ProductId);
+                if (product is null || product.Kind != ProductKind.Rental || product.IsArchived)
+                { min = 0; reason = "غير متاح: أحد مكونات الطقم غير مؤهل للإيجار."; break; }
+                var units = Availability.QuantityFor(product, _allBookings, fromDate, toDate, today, _buffer, _original?.Id).AvailableQuantity;
+                var componentAvailability = Availability.Check(product, _allBookings, fromDate, toDate, today, _buffer, _original?.Id);
+                if (!componentAvailability.IsAvailable)
+                {
+                    units = 0;
+                    reason = componentAvailability.Message;
+                }
+                units -= draftUse.Count(id => id == product.Id) + pendingUse.Count(id => id == product.Id);
+                if (units < min) min = units;
+                if (units < 1) reason = $"غير متاح: لا توجد كمية كافية من {product.Name}{(product.Size.Length > 0 ? $" مقاس {product.Size}" : "")}.";
+            }
+            choice.SetAvailability(Math.Max(0, min == int.MaxValue ? 0 : min), reason);
+        }
     }
 
     private void RefreshOutfitPickerSummary()
     {
         OutfitPickerSelectionSummary.Reset(_pendingOutfitIds.Select(id => new BookingSelectionSummaryRow(
             OutfitCompositions.FirstOrDefault(x => x.OutfitId == id)?.OutfitName ?? _outfitRows.FirstOrDefault(x => x.Outfit.Id == id)?.Name ?? "",
-            Ar.Money(OutfitSelectionPrice(id)))).Where(x => x.Name.Length > 0));
+            $"{_pendingOutfitUnits.GetValueOrDefault(id, 1)} × {Ar.Money(OutfitSelectionPrice(id))}")).Where(x => x.Name.Length > 0));
         OnPropertyChanged(nameof(OutfitPickerCount));
         OnPropertyChanged(nameof(OutfitPickerTotal));
     }
@@ -415,14 +507,27 @@ public sealed class BookingEditorViewModel : DialogViewModel
         OnPropertyChanged(nameof(ProductPickerTotal));
     }
 
-    private decimal OutfitSelectionPrice(int outfitId) => OutfitCompositions.FirstOrDefault(x => x.OutfitId == outfitId)?.Total
-        ?? _outfitRows.FirstOrDefault(x => x.Outfit.Id == outfitId)?.Row.Price ?? 0m;
+    private decimal OutfitSelectionPrice(int outfitId)
+    {
+        var composition = OutfitCompositions.FirstOrDefault(x => x.OutfitId == outfitId);
+        return composition is null ? _outfitRows.FirstOrDefault(x => x.Outfit.Id == outfitId)?.Row.Price ?? 0m
+            : composition.Total / Math.Max(1, composition.ToComposition().Units);
+    }
 
     private void OutfitSelectionChanged(BookingOutfitPickerItem item, bool selected)
     {
         if (selected) _pendingOutfitIds.Add(item.OutfitId);
-        else _pendingOutfitIds.Remove(item.OutfitId);
+        else { _pendingOutfitIds.Remove(item.OutfitId); _pendingOutfitUnits.Remove(item.OutfitId); }
+        if (selected) _pendingOutfitUnits[item.OutfitId] = item.Units;
         RefreshOutfitPickerSummary();
+        if (IsOutfitPickerOpen) RefreshOutfitPickerItems();
+    }
+
+    private void OutfitUnitsChanged(BookingOutfitPickerItem item)
+    {
+        _pendingOutfitUnits[item.OutfitId] = item.Units;
+        RefreshOutfitPickerSummary();
+        if (IsOutfitPickerOpen) RefreshOutfitPickerItems();
     }
 
     private void ProductSelectionChanged(BookingProductPickerItem item, bool selected)
@@ -444,6 +549,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
             {
                 if (!choice.CanBook) throw new RuleException(choice.EligibilityMessage);
                 var composition = CreateComposition(choice.Outfit);
+                composition.Units = _pendingOutfitUnits.GetValueOrDefault(choice.Outfit.Id, 1);
+                _ = BookingCompositionPricing.Calculate(composition);
                 var productIds = composition.OriginalComponents.Select(x => x.OriginalProduct.ProductId).ToList();
                 if (productIds.Any(id => _allSuits.FirstOrDefault(suit => suit.Product.Id == id) is not { IsAvailable: true }))
                     throw new RuleException("توجد قطعة من الطقم غير متاحة في المواعيد المحددة.");
@@ -461,6 +568,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
             RefreshAvailability();
             IsOutfitPickerOpen = false;
             _pendingOutfitIds.Clear();
+            _pendingOutfitUnits.Clear();
             PickerError = "";
         }
         catch (Exception ex)
@@ -497,6 +605,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
         IsOutfitPickerOpen = false;
         IsIndependentProductPickerOpen = false;
         _pendingOutfitIds.Clear();
+        _pendingOutfitUnits.Clear();
         _pendingProductIds.Clear();
         PickerError = "";
     }
@@ -504,6 +613,20 @@ public sealed class BookingEditorViewModel : DialogViewModel
     private void RefreshAvailability()
     {
         var today = _clock.Today;
+        var draftCounts = Lines.ToDictionary(x => x.Suit.Product.Id, x => x.Quantity);
+        foreach (var state in OutfitCompositions)
+        {
+            var composition = state.ToComposition();
+            var removed = composition.RemovedOptionalComponentIds.ToHashSet();
+            var replacements = composition.Replacements.ToDictionary(x => x.OriginalComponentId, x => x.Product.ProductId);
+            foreach (var component in composition.OriginalComponents.Where(x => !removed.Contains(x.ComponentId)))
+            {
+                var id = replacements.GetValueOrDefault(component.ComponentId, component.OriginalProduct.ProductId);
+                draftCounts[id] = draftCounts.GetValueOrDefault(id) + composition.Units;
+            }
+            foreach (var addition in composition.AdditionalProducts)
+                draftCounts[addition.Product.ProductId] = draftCounts.GetValueOrDefault(addition.Product.ProductId) + composition.Units;
+        }
         foreach (var suit in _allSuits)
         {
             if (Pickup is not { } from || Return is not { } to)
@@ -515,6 +638,21 @@ public sealed class BookingEditorViewModel : DialogViewModel
             }
             var result = Availability.Check(suit.Product, _allBookings, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to),
                 today, _buffer, _original?.Id);
+            var rawQuantity = Availability.QuantityFor(suit.Product, _allBookings, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to),
+                today, _buffer, _original?.Id).AvailableQuantity;
+            var currentLineQuantity = Lines.FirstOrDefault(x => x.Suit == suit)?.Quantity ?? 0;
+            var selectedCompositionQuantity = OutfitCompositions.Sum(state =>
+            {
+                var composition = state.ToComposition();
+                var removed = composition.RemovedOptionalComponentIds.ToHashSet();
+                var replacements = composition.Replacements.ToDictionary(x => x.OriginalComponentId, x => x.Product.ProductId);
+                var componentCount = composition.OriginalComponents.Count(component => !removed.Contains(component.ComponentId) &&
+                    replacements.GetValueOrDefault(component.ComponentId, component.OriginalProduct.ProductId) == suit.Product.Id);
+                var additionCount = composition.AdditionalProducts.Count(addition => addition.Product.ProductId == suit.Product.Id);
+                return (componentCount + additionCount) * composition.Units;
+            });
+            var otherDraftUse = draftCounts.GetValueOrDefault(suit.Product.Id) - currentLineQuantity - selectedCompositionQuantity;
+            suit.AvailableQuantity = Math.Max(0, rawQuantity - Math.Max(0, otherDraftUse));
             if (!SuitsEditable && (suit.IsSelected || SelectedCompositionProductIds.Contains(suit.Product.Id)))
             {
                 var currentOption = ProductOptions.FirstOrDefault(p => p.Product.Id == suit.Product.Id);
@@ -523,7 +661,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
                 suit.IsAvailable = true; suit.Message = "مع العميل حاليًا"; suit.Tone = Tone.Brand;
                 continue;
             }
-            suit.IsAvailable = result.IsAvailable;
+            suit.IsAvailable = suit.AvailableQuantity > 0 && result.IsAvailable &&
+                (selectedCompositionQuantity == 0 || suit.AvailableQuantity >= selectedCompositionQuantity);
             suit.Message = result.Warning ?? result.Message;
             suit.Tone = !result.IsAvailable ? Tone.Danger : result.Warning is null ? Tone.Success : Tone.Warning;
             var productOption = ProductOptions.FirstOrDefault(p => p.Product.Id == suit.Product.Id);
@@ -538,6 +677,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
         OnPropertyChanged(nameof(ReviewDates));
         OnPropertyChanged(nameof(HasConflict));
         FilterProducts();
+        if (IsOutfitPickerOpen) RefreshOutfitPickerItems();
     }
 
     private HashSet<int> SelectedCompositionProductIds => OutfitCompositions
@@ -546,7 +686,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
             .Concat(c.ToComposition().AdditionalProducts.Select(x => x.Product.ProductId)))
         .ToHashSet();
 
-    public bool HasConflict => Lines.Any(l => !l.Suit.IsAvailable) ||
+    public bool HasConflict => Lines.Any(l => !l.Suit.IsAvailable || l.Quantity > l.Suit.AvailableQuantity) ||
         (SuitsEditable && SelectedCompositionProductIds.Any(id => _allSuits.FirstOrDefault(s => s.Product.Id == id) is not { IsAvailable: true }));
 
     public string ReviewDates => Pickup is { } from && Return is { } to
@@ -688,6 +828,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
         CompositionHistoryError = null;
         OnPropertyChanged(nameof(CompositionHistoryError));
         _pendingOutfitIds.Clear();
+        _pendingOutfitUnits.Clear();
         _pendingProductIds.Clear();
         IsOutfitPickerOpen = IsIndependentProductPickerOpen = false;
         PickerError = SelectionError = "";
@@ -736,7 +877,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
             NewCustomer = newCustomer,
             PickupDate = DateOnly.FromDateTime(from),
             ReturnDate = DateOnly.FromDateTime(to),
-            Lines = Lines.Select(l => new BookingLine(l.Suit.Product.Id, Input.Amount(l.Price, "سعر الإيجار"), l.Notes)).ToList(),
+            Lines = Lines.Select(l => new BookingLine(l.Suit.Product.Id, Input.Amount(l.Price, "سعر الإيجار"), l.Notes, l.Quantity)).ToList(),
             Discount = Input.Amount(Discount, "الخصم"),
             ExtraCharges = Input.Amount(Extra, "رسوم إضافية"),
             ExtraChargesNote = ExtraNote,

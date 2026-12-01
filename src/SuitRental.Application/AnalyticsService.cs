@@ -69,7 +69,7 @@ public sealed class AnalyticsService(IDataStore store, IClock clock)
             i == statuses.Count - 1 ? 100m - statuses.Take(i).Sum(y => decimal.Round(y.Count * 100m / total, 1)) : decimal.Round(x.Count * 100m / total, 1), x.Color)).ToList();
         var selected = bookings.Where(b => b.Status != BookingStatus.Cancelled && b.PickupDate >= from && b.PickupDate <= to).ToList();
         var suitRows = selected.SelectMany(b => b.Items).GroupBy(i => i.ProductId).Select(g =>
-        { var p = g.First().Product ?? products.FirstOrDefault(p => p.Id == g.Key); return p is null ? null : new AnalyticsSuit(p.Name, p.Code, p.Size, g.Count(), g.Sum(i => i.Price)); })
+        { var p = g.First().Product ?? products.FirstOrDefault(p => p.Id == g.Key); return p is null ? null : new AnalyticsSuit(p.Name, p.Code, p.Size, g.Sum(i => i.Quantity), g.Sum(i => i.Price * i.Quantity)); })
             .Where(x => x is not null).Select(x => x!).OrderByDescending(x => x.Count).ThenByDescending(x => x.Value).ThenBy(x => x.Name).Take(10).ToList();
         return new(from, to, grouping, cash, points, statusRows, total, suitRows, gross, refunds, 0m);
     }

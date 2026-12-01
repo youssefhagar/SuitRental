@@ -6,7 +6,7 @@ namespace SuitRental.Infrastructure;
 public sealed class DatabaseInitializer
 {
     /// <summary>Raise this and add a step in <see cref="Upgrade"/> whenever the tables change.</summary>
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
 
     private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly AppPaths _paths;
@@ -81,6 +81,13 @@ public sealed class DatabaseInitializer
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_BookingOutfitComponentSnapshot_BookingOutfitSnapshotId_ComponentIdSnapshot ON BookingOutfitComponentSnapshot (BookingOutfitSnapshotId, ComponentIdSnapshot);");
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_BookingOutfitComponentSnapshot_BookingItemId ON BookingOutfitComponentSnapshot (BookingItemId);");
         }
+        if (from < 5)
+        {
+            await AddColumnIfMissing(db, "BookingItem", "Quantity", "INTEGER NOT NULL DEFAULT 1");
+            await AddColumnIfMissing(db, "BookingOutfitSnapshot", "Units", "INTEGER NOT NULL DEFAULT 1");
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DamagedItem (Id INTEGER NOT NULL CONSTRAINT PK_DamagedItem PRIMARY KEY AUTOINCREMENT, ProductId INTEGER NOT NULL, DamagedAt TEXT NOT NULL, Reason TEXT NOT NULL, Notes TEXT NOT NULL, Status INTEGER NOT NULL, ReturnedAt TEXT NULL, CONSTRAINT FK_DamagedItem_Product_ProductId FOREIGN KEY (ProductId) REFERENCES Product (Id) ON DELETE RESTRICT);");
+            await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS IX_DamagedItem_ProductId_Status ON DamagedItem (ProductId, Status);");
+        }
         await WriteVersionAsync(db, SchemaVersion);
         await tx.CommitAsync();
     }
@@ -93,11 +100,12 @@ public sealed class DatabaseInitializer
         using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync()) if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return;
         await reader.DisposeAsync();
-        if (table != "BookingItem" || column is not (
+        if (!(table == "BookingItem" && column is (
             "OutfitIdSnapshot" or "OutfitNameSnapshot" or "PricingSnapshot" or
             "ProductNameSnapshot" or "ProductCodeSnapshot" or "ProductCategorySnapshot" or
             "ProductKindSnapshot" or "ProductSizeSnapshot" or "ProductColorSnapshot" or
-            "RentalPriceSnapshot" or "IsAdditionalProductSnapshot"))
+            "RentalPriceSnapshot" or "IsAdditionalProductSnapshot" or "Quantity")) &&
+            !(table == "BookingOutfitSnapshot" && column == "Units"))
             throw new InvalidOperationException("Unexpected migration column.");
         await using var alter = db.Database.GetDbConnection().CreateCommand();
         alter.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {declaration};";
@@ -170,7 +178,7 @@ public sealed class DatabaseInitializer
         command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table';";
         var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var reader = await command.ExecuteReaderAsync()) while (await reader.ReadAsync()) existing.Add(reader.GetString(0));
-        return db.Model.GetEntityTypes().Where(t => t.ClrType != typeof(SuitRental.Domain.Employee))
+        return db.Model.GetEntityTypes().Where(t => t.ClrType != typeof(SuitRental.Domain.Employee) && t.ClrType != typeof(SuitRental.Domain.DamagedItem))
             .All(t => t.GetTableName() is { } name && existing.Contains(name));
     }
 

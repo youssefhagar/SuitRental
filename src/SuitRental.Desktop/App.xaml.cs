@@ -61,6 +61,7 @@ public partial class App : System.Windows.Application
             services.AddTransient<BookingsViewModel>();
             services.AddTransient<CustomersViewModel>();
             services.AddTransient<InventoryViewModel>();
+            services.AddTransient<DamagedItemsViewModel>();
             services.AddTransient<ReadyMadeOutfitsViewModel>();
             services.AddTransient<PreparationViewModel>();
             services.AddTransient<SalesViewModel>();

@@ -51,7 +51,7 @@ public sealed class InventoryService
         {
             var saved = await _store.WriteAsync(s =>
             {
-                Validate(s, input);
+                Validate(s, input, _clock.Today);
                 var isNew = input.Id == 0;
                 var p = isNew ? new Product { CreatedAt = _clock.Now } : s.Require<Product>(input.Id, Missing);
 
@@ -68,7 +68,7 @@ public sealed class InventoryService
                 p.RentalPrice = input.Kind == ProductKind.Rental ? Money.Round(input.RentalPrice) : 0;
                 p.SalePrice = Money.Round(input.SalePrice);
                 p.PurchaseCost = Money.Round(input.PurchaseCost);
-                p.Quantity = input.Kind == ProductKind.Rental ? Math.Min(input.Quantity, 1) : input.Quantity;
+                p.Quantity = input.Quantity;
                 p.Condition = input.Condition;
                 p.Care = input.Kind == ProductKind.Rental ? input.Care : CareState.None;
                 p.Notes = input.Notes.Trim();
@@ -91,7 +91,7 @@ public sealed class InventoryService
         }
     }
 
-    private static void Validate(IDataSession s, Product p)
+    private static void Validate(IDataSession s, Product p, DateOnly today)
     {
         if (string.IsNullOrWhiteSpace(p.Name)) throw new RuleException("اكتب اسم القطعة.");
         if (string.IsNullOrWhiteSpace(p.Code)) throw new RuleException("اكتب كود القطعة.");
@@ -102,11 +102,15 @@ public sealed class InventoryService
         if (p.Kind == ProductKind.Retail && p.SalePrice <= 0) throw new RuleException("حدد سعر البيع.");
         if (s.All<Product>().Any(o => o.Id != p.Id && string.Equals(o.Code, p.Code.Trim(), StringComparison.OrdinalIgnoreCase)))
             throw new RuleException($"الكود «{p.Code.Trim()}» مستخدم لقطعة أخرى.");
+        if (p.Id > 0 && p.Kind == ProductKind.Rental && s.Find<Product>(p.Id) is { } existing &&
+            p.Quantity < Availability.PeakReserved(s.All<Booking>(), p.Id, today, s.Settings().CleaningBufferDays))
+            throw new RuleException("لا يمكن خفض الكمية إلى أقل من الكمية المحجوزة خلال الفترات القائمة.");
     }
 
     private static bool IsReferenced(IDataSession s, int productId) =>
         s.All<Booking>().Any(b => b.Items.Any(i => i.ProductId == productId)) ||
-        s.All<Sale>().Any(x => x.Items.Any(i => i.ProductId == productId));
+        s.All<Sale>().Any(x => x.Items.Any(i => i.ProductId == productId)) ||
+        s.All<DamagedItem>().Any(x => x.ProductId == productId);
 
     /// <summary>Deletes a never-used product; archives one that appears in history.</summary>
     public async Task<RemoveOutcome> RemoveAsync(int id)

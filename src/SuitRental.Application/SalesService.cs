@@ -51,11 +51,9 @@ public sealed class SalesService
                 if (line.Quantity < 1) throw new RuleException("الكمية يجب أن تكون 1 على الأقل.");
                 if (line.Quantity > p.Quantity) throw new RuleException($"المتاح من «{p.Name}» هو {p.Quantity} فقط.");
                 if (line.UnitPrice <= 0) throw new RuleException($"حدد سعر بيع «{p.Name}».");
-                if (p.Kind == ProductKind.Rental)
-                {
-                    var open = bookings.FirstOrDefault(b => b.IsOpen && b.Items.Any(i => i.ProductId == p.Id));
-                    if (open is not null) throw new RuleException($"لا يمكن بيع «{p.Name}»: مرتبطة بالحجز {open.Number}.");
-                }
+                if (p.Kind == ProductKind.Rental &&
+                    p.Quantity - line.Quantity < Availability.PeakReserved(bookings, p.Id, _clock.Today, s.Settings().CleaningBufferDays))
+                    throw new RuleException($"لا يمكن بيع هذه الكمية من «{p.Name}»: يوجد مخزون مخصص لحجوزات قائمة.");
                 x.Items.Add(new SaleItem { ProductId = p.Id, Product = p, Quantity = line.Quantity, UnitPrice = Money.Round(line.UnitPrice) });
                 sold.Add(p);
             }
