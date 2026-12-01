@@ -99,6 +99,22 @@
         </Setter>
     </Style>
     <Style TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}"/>
+    <Style x:Key="BookingReadOnlyPrice" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource SuccessSoft}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Success}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="8,3"/>
+        <Setter Property="MinWidth" Value="82"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BookingReadOnlyPriceText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="#155B3A"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="FlowDirection" Value="LeftToRight"/>
+    </Style>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
         <Setter Property="Background" Value="{StaticResource Gold}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Gold}"/>

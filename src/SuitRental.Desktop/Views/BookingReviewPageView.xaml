@@ -42,7 +42,7 @@
                             <Border Style="{StaticResource Panel}" Margin="0,0,0,8">
                                 <StackPanel>
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding TotalText}" FontWeight="Bold" Foreground="{StaticResource Navy}"/>
+                                        <Border DockPanel.Dock="Left" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding TotalText}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border>
                                         <StackPanel><TextBlock Text="{Binding OutfitName}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding PricingLabel}" Style="{StaticResource Muted}"/></StackPanel>
                                     </DockPanel>
                                     <TextBlock Text="{Binding EditRestriction}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" Margin="0,4"/>
@@ -55,13 +55,13 @@
                                                         <TextBlock Text="{Binding StateLabel}" Style="{StaticResource Muted}"/>
                                                         <TextBlock Text="&#x62D;&#x630;&#x641; &#x627;&#x62E;&#x62A;&#x64A;&#x627;&#x631;&#x64A;" Foreground="{StaticResource Warning}" Visibility="{Binding IsRemoved, Converter={StaticResource Show}}"/>
                                                     </StackPanel>
-                                                    <TextBlock Grid.Column="1" Text="{Binding SelectedPrice}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border Grid.Column="1" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding SelectedPrice}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <ItemsControl ItemsSource="{Binding AdditionalProducts}">
-                                        <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4"><TextBlock DockPanel.Dock="Left" Text="{Binding Price}"/><TextBlock Text="{Binding Product.Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+                                        <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4"><Border DockPanel.Dock="Left" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Product.Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
                             </Border>
@@ -72,7 +72,7 @@
                     <ItemsControl ItemsSource="{Binding Editor.Lines}">
                         <ItemsControl.ItemTemplate><DataTemplate>
                             <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="8">
-                                <DockPanel><TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="SemiBold"/><StackPanel><TextBlock Text="{Binding Suit.Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Suit.Details}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Notes}" Style="{StaticResource Muted}"/></StackPanel></DockPanel>
+                                <DockPanel><Border DockPanel.Dock="Left" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><StackPanel><TextBlock Text="{Binding Suit.Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Suit.Details}" Style="{StaticResource Muted}"/></StackPanel></DockPanel>
                             </Border>
                         </DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>

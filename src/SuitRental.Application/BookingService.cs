@@ -96,10 +96,11 @@ public sealed class BookingService
 
         var all = s.All<Booking>();
         var buffer = s.Settings().CleaningBufferDays;
-        var products = new List<(Product Product, BookingLine Line)>();
+        var products = new List<(Product Product, BookingLine Line, decimal Price)>();
         foreach (var line in d.Lines)
         {
             var product = s.Require<Product>(line.ProductId, "إحدى القطع المختارة غير موجودة.");
+            var price = TrustedIndependentLinePrice(existing, product, line);
             var alreadyOut = existing?.Status == BookingStatus.Delivered;
             if (alreadyOut)
             {
@@ -113,10 +114,10 @@ public sealed class BookingService
                 var result = Availability.Check(product, all, d.PickupDate, d.ReturnDate, today, buffer, existing?.Id);
                 if (!result.IsAvailable) throw new RuleException($"«{product.Name}» ({product.Code}) — {result.Message}");
             }
-            products.Add((product, line));
+            products.Add((product, line, price));
         }
 
-        var subtotal = d.Lines.Sum(l => Money.Round(l.Price));
+        var subtotal = products.Sum(x => x.Price);
         if (d.Discount > subtotal + d.ExtraCharges) throw new RuleException("الخصم أكبر من قيمة الحجز.");
         var total = Money.Round(subtotal - d.Discount + d.ExtraCharges);
 
@@ -146,7 +147,7 @@ public sealed class BookingService
             booking.Items.Remove(removed);
             s.Remove(removed);
         }
-        foreach (var (product, line) in products)
+        foreach (var (product, line, price) in products)
         {
             var item = booking.Items.FirstOrDefault(i => i.ProductId == product.Id);
             if (item is null)
@@ -157,7 +158,7 @@ public sealed class BookingService
                     isAdditionalProduct: false);
                 booking.Items.Add(item);
             }
-            item.Price = Money.Round(line.Price);
+            item.Price = price;
             item.Notes = line.Notes.Trim();
         }
 
@@ -189,7 +190,10 @@ public sealed class BookingService
         if (d.Lines.Any(l => l.Price < 0) || d.Discount < 0 || d.ExtraCharges < 0 || d.Deposit < 0)
             throw new RuleException("Ø§Ù„Ù…Ø¨Ø§Ù„Øº Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø£Ù† ØªÙƒÙˆÙ† Ø³Ø§Ù„Ø¨Ø©.");
 
-        var compositions = d.OutfitCompositions ?? throw new InvalidOperationException("Composition-aware save requires an explicit outfit list.");
+        var submittedCompositions = d.OutfitCompositions ?? throw new InvalidOperationException("Composition-aware save requires an explicit outfit list.");
+        // Draft composition data crosses a trust boundary. Accept only selection IDs from the
+        // caller, then rebuild outfit configuration and product prices from trusted data.
+        var compositions = NormalizeCompositions(s, submittedCompositions, existing);
         if (compositions.Select(c => c.OutfitId).Distinct().Count() != compositions.Count)
             throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø¥Ø¶Ø§ÙØ© Ø§Ù„Ø·Ù‚Ù… Ù†ÙØ³Ù‡ Ø£ÙƒØ«Ø± Ù…Ù† Ù…Ø±Ø© Ø¥Ù„Ù‰ Ø§Ù„Ø­Ø¬Ø².");
         var prepared = compositions.Select(c =>
@@ -198,7 +202,12 @@ public sealed class BookingService
             return new PreparedComposition(c, snapshot, snapshot.FinalPrice);
         }).ToList();
         var selections = new List<BookingSelection>();
-        selections.AddRange(d.Lines.Select(l => new BookingSelection(l.ProductId, l.Price, l.Notes, null, null, null, false)));
+        foreach (var line in d.Lines)
+        {
+            var product = s.Require<Product>(line.ProductId, "The selected rental product is unavailable.");
+            selections.Add(new BookingSelection(line.ProductId,
+                TrustedIndependentLinePrice(existing, product, line), line.Notes, null, null, null, false));
+        }
         foreach (var outfit in prepared)
         {
             var composition = outfit.Composition;
@@ -341,6 +350,109 @@ public sealed class BookingService
         }
         return booking;
     }
+
+    private static decimal TrustedIndependentLinePrice(Booking? existing, Product product, BookingLine line)
+    {
+        // Existing rows retain their persisted historical amount. New rows always use the
+        // current rental catalog amount; the draft amount is only checked for tampering.
+        var historical = existing?.Items.FirstOrDefault(x => x.ProductId == product.Id)?.Price;
+        var trusted = Money.Round(historical ?? product.RentalPrice);
+        if (Money.Round(line.Price) != trusted)
+            throw new RuleException("Booking item prices are fixed by the rental catalog and cannot be changed.");
+        return trusted;
+    }
+
+    private static List<BookingComposition> NormalizeCompositions(IDataSession s,
+        IReadOnlyCollection<BookingComposition> submitted, Booking? existing)
+    {
+        var saved = existing is { OutfitSnapshots.Count: > 0 }
+            ? BookingCompositionDraftMapper.FromSavedBooking(existing).ToDictionary(x => x.OutfitId)
+            : new Dictionary<int, BookingComposition>();
+        var outfits = s.All<ReadyMadeOutfit>().ToDictionary(x => x.Id);
+        var products = s.All<Product>().ToDictionary(x => x.Id);
+
+        return submitted.Select(request =>
+        {
+            BookingComposition basis;
+            if (saved.TryGetValue(request.OutfitId, out var historical))
+            {
+                basis = historical;
+            }
+            else
+            {
+                if (!outfits.TryGetValue(request.OutfitId, out var outfit) || !outfit.IsActive)
+                    throw new RuleException("The selected ready-made outfit is unavailable.");
+                var components = outfit.Components.OrderBy(x => x.DisplayOrder).Select(component =>
+                {
+                    if (!products.TryGetValue(component.ProductId, out var product))
+                        throw new RuleException("A ready-made outfit component is unavailable.");
+                    return new BookingOutfitComponent(component.Id, ProductSnapshot(product), component.IsRequired);
+                }).ToList();
+                if (components.Count == 0) throw new RuleException("A ready-made outfit must contain at least one component.");
+                var originalPrice = outfit.PricingMode == OutfitPricingMode.Fixed
+                    ? outfit.FixedPrice ?? 0m
+                    : components.Sum(x => x.OriginalProduct.RentalPrice);
+                basis = new BookingComposition
+                {
+                    OutfitId = outfit.Id,
+                    OutfitName = outfit.Name,
+                    PricingMode = outfit.PricingMode,
+                    OriginalConfiguredPrice = Money.Round(originalPrice),
+                    OriginalComponents = components
+                };
+            }
+
+            if (request.OutfitName != basis.OutfitName || request.PricingMode != basis.PricingMode ||
+                request.OriginalConfiguredPrice != basis.OriginalConfiguredPrice ||
+                request.OriginalComponents.Count != basis.OriginalComponents.Count ||
+                request.OriginalComponents.Any(component =>
+                    !basis.OriginalComponents.Contains(component)))
+                throw new RuleException("The ready-made outfit price or configuration was changed in the booking request.");
+
+            var replacementIds = request.Replacements.ToDictionary(x => x.OriginalComponentId, x => x.Product.ProductId);
+            var replacements = replacementIds.Select(pair =>
+            {
+                return new BookingComponentReplacement(pair.Key, ResolveProduct(pair.Value));
+            }).ToList();
+            var additions = request.AdditionalProducts.Select(x =>
+            {
+                return new BookingAdditionalProduct(ResolveProduct(x.Product.ProductId));
+            }).ToList();
+
+            BookingProductSnapshot ResolveProduct(int productId)
+            {
+                // Existing booking snapshots are the trusted source for products already
+                // attached to that booking; newly selected products use the live catalog.
+                var historicalItem = existing?.Items.FirstOrDefault(i =>
+                    i.OutfitIdSnapshot == request.OutfitId && i.ProductId == productId);
+                if (historicalItem is not null)
+                    return new BookingProductSnapshot(historicalItem.ProductId, historicalItem.ProductCodeSnapshot,
+                        historicalItem.ProductNameSnapshot, historicalItem.RentalPriceSnapshot,
+                        historicalItem.ProductCategorySnapshot, historicalItem.ProductKindSnapshot,
+                        historicalItem.ProductSizeSnapshot, historicalItem.ProductColorSnapshot);
+                if (!products.TryGetValue(productId, out var product))
+                    throw new RuleException("The selected rental product is unavailable.");
+                return ProductSnapshot(product);
+            }
+            var normalized = new BookingComposition
+            {
+                OutfitId = basis.OutfitId,
+                OutfitName = basis.OutfitName,
+                PricingMode = basis.PricingMode,
+                OriginalConfiguredPrice = basis.OriginalConfiguredPrice,
+                OriginalComponents = basis.OriginalComponents,
+                Replacements = replacements,
+                RemovedOptionalComponentIds = request.RemovedOptionalComponentIds.ToList(),
+                AdditionalProducts = additions
+            };
+            _ = BookingCompositionPricing.Calculate(normalized);
+            return normalized;
+        }).ToList();
+    }
+
+    private static BookingProductSnapshot ProductSnapshot(Product product) => new(
+        product.Id, product.Code, product.Name, product.RentalPrice, product.Category,
+        product.Kind, product.Size, product.Color);
 
     private static bool MatchesSnapshot(
         BookingComposition composition, BookingOutfitSnapshot expected,

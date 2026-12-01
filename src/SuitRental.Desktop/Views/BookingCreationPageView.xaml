@@ -8,7 +8,7 @@
             <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Padding="14" Margin="0,12,0,0">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                        <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621; &#x648;&#x627;&#x644;&#x639;&#x648;&#x62F;&#x629;" Command="{Binding BackCommand}" MinWidth="120" Margin="0,0,8,0"/>
+                        <Button Content="&#x625;&#x644;&#x63A;&#x627;&#x621; &#x648;&#x627;&#x644;&#x639;&#x648;&#x62F;&#x629;" Style="{StaticResource DangerButton}" Command="{Binding BackCommand}" MinWidth="120" Margin="0,0,8,0"/>
                         <Button Content="&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x627;&#x644;&#x62D;&#x62C;&#x632;" Style="{StaticResource Primary}" Command="{Binding ReviewCommand}" MinWidth="150"/>
                     </StackPanel>
                     <Border Background="{StaticResource DangerSoft}" Padding="8" CornerRadius="6"
@@ -42,7 +42,7 @@
                                 <StackPanel DockPanel.Dock="Left" Margin="12,0,0,0"><TextBlock Text="{Binding Editor.OutfitPickerCount}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding Editor.OutfitPickerTotal}" Foreground="{StaticResource Navy}" FontWeight="Bold"/></StackPanel>
                                 <ItemsControl ItemsSource="{Binding Editor.OutfitPickerSelectionSummary}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4,2"><TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="SemiBold" Margin="6,0"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="210"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+                                    <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4,2"><Border DockPanel.Dock="Left" Style="{StaticResource BookingReadOnlyPrice}" Margin="6,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="210"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </DockPanel>
                         </Border>
@@ -63,7 +63,7 @@
                                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <c:ProductImage Path="{Binding ImagePath}" Height="84" Width="66" VerticalAlignment="Top"/>
                                         <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                            <DockPanel><TextBlock Text="{Binding Price}" FontWeight="Bold" Foreground="{StaticResource Navy}"/><TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" TextWrapping="Wrap"/></DockPanel>
+                                            <DockPanel><Border Style="{StaticResource BookingReadOnlyPrice}" Margin="0,0,6,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" TextWrapping="Wrap"/></DockPanel>
                                             <TextBlock Text="{Binding PricingMode}" Style="{StaticResource Muted}" Margin="0,3"/>
                                             <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding EligibilityMessage}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,4"/>
@@ -102,7 +102,7 @@
                                 <StackPanel DockPanel.Dock="Left" Margin="12,0,0,0"><TextBlock Text="{Binding Editor.ProductPickerCount}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding Editor.ProductPickerTotal}" Foreground="{StaticResource Navy}" FontWeight="Bold"/></StackPanel>
                                 <ItemsControl ItemsSource="{Binding Editor.ProductPickerSelectionSummary}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4,2"><TextBlock DockPanel.Dock="Left" Text="{Binding Price}" FontWeight="SemiBold" Margin="6,0"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="190"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+                                    <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="4,2"><Border DockPanel.Dock="Left" Style="{StaticResource BookingReadOnlyPrice}" Margin="6,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="190"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </DockPanel>
                         </Border>
@@ -125,7 +125,7 @@
                                         <StackPanel Grid.Column="1" Margin="8,0,0,0">
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3"/>
-                                            <TextBlock Text="{Binding Price}" FontWeight="Bold" Foreground="{StaticResource Navy}"/>
+                                            <Border Style="{StaticResource BookingReadOnlyPrice}" Margin="0,2"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border>
                                             <TextBlock Text="{Binding AvailabilityMessage}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
                                             <TextBlock Text="&#x62A;&#x645; &#x627;&#x644;&#x62A;&#x623;&#x643;&#x64A;&#x62F; &#x633;&#x627;&#x628;&#x642;&#x627;&#x64B;" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsConfirmed, Converter={StaticResource Show}}"/>
                                         </StackPanel>

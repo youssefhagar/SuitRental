@@ -66,7 +66,9 @@
                             <StackPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Left" Content="إزالة الطقم" Command="{Binding DataContext.RemoveOutfitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" IsEnabled="{Binding IsHistoricalLocked, Converter={StaticResource Show}, ConverterParameter=not}"/>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold"/>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}" Margin="8,0,0,0">
+                                        <StackPanel HorizontalAlignment="Center"><TextBlock Text="سعر الطقم المحسوب" Foreground="{StaticResource Success}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="{Binding TotalText}" Style="{StaticResource BookingReadOnlyPriceText}" FontSize="16"/></StackPanel>
+                                    </Border>
                                     <StackPanel><TextBlock Text="{Binding OutfitName}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding PricingLabel}" Style="{StaticResource Muted}"/></StackPanel>
                                 </DockPanel>
                                 <TextBlock Text="{Binding EditRestriction}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" Margin="0,4"/>
@@ -75,7 +77,7 @@
                                         <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="5">
                                             <StackPanel>
                                                 <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedPrice}" FontWeight="SemiBold"/>
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding SelectedPrice}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border>
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                                 <TextBlock Text="  مطلوب" Foreground="{StaticResource Danger}" Visibility="{Binding IsRequired, Converter={StaticResource Show}}"/>
                                                     <TextBlock Text="  اختياري" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsRequired, Converter={StaticResource Show}, ConverterParameter=not}"/>
@@ -99,7 +101,7 @@
                                 </DockPanel>
                                 <ItemsControl ItemsSource="{Binding AdditionalProducts}">
                                     <ItemsControl.ItemTemplate><DataTemplate>
-                                        <DockPanel Margin="3"><Button DockPanel.Dock="Left" Content="إزالة" Command="{Binding DataContext.RemoveAdditionalProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><TextBlock Text="{Binding Option.Display}"/><TextBlock Text="{Binding Price}" Margin="8,0"/></DockPanel>
+                                        <DockPanel Margin="3"><Button DockPanel.Dock="Left" Content="إزالة" Command="{Binding DataContext.RemoveAdditionalProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><TextBlock Text="{Binding Option.Display}"/><Border Style="{StaticResource BookingReadOnlyPrice}" Margin="8,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border></DockPanel>
                                     </DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
@@ -111,10 +113,7 @@
                 <ItemsControl ItemsSource="{Binding Lines}">
                     <ItemsControl.ItemTemplate><DataTemplate>
                         <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="4">
-                            <StackPanel>
-                                <DockPanel><Button DockPanel.Dock="Left" Content="إزالة" Command="{Binding DataContext.RemoveIndependentProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" IsEnabled="{Binding DataContext.SuitsEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"/><TextBox DockPanel.Dock="Left" Width="88" Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}" ToolTip="سعر الإيجار"/><StackPanel><TextBlock Text="{Binding Suit.Name}"/><TextBlock Text="{Binding Suit.Details}" Style="{StaticResource Muted}"/></StackPanel></DockPanel>
-                                <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="Notes for this product" Margin="0,4,0,0"/>
-                            </StackPanel>
+                            <DockPanel><Button DockPanel.Dock="Left" Content="إزالة" Command="{Binding DataContext.RemoveIndependentProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" IsEnabled="{Binding DataContext.SuitsEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"/><Border DockPanel.Dock="Left" Width="88" Style="{StaticResource BookingReadOnlyPrice}" Margin="6,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><StackPanel><TextBlock Text="{Binding Suit.Name}"/><TextBlock Text="{Binding Suit.Details}" Style="{StaticResource Muted}"/></StackPanel></DockPanel>
                         </Border>
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -125,10 +124,10 @@
                     </Border>
                     <TextBlock Text="المواعيد" Style="{StaticResource Muted}"/><TextBlock Text="{Binding ReviewDates}" Margin="0,0,0,8"/>
                     <TextBlock Text="إجمالي الأطقم" Style="{StaticResource Strong}"/>
-                    <ItemsControl ItemsSource="{Binding OutfitPrices}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3"><TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontWeight="Bold"/><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding PricingMode}" Style="{StaticResource Muted}" Margin="6,0"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    <ItemsControl ItemsSource="{Binding OutfitPrices}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3"><Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding TotalText}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding PricingMode}" Style="{StaticResource Muted}" Margin="6,0"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     <ItemsControl ItemsSource="{Binding OutfitCompositions}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding ReviewComponents}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,5"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     <TextBlock Text="القطع المستقلة" Style="{StaticResource Strong}" Margin="0,7,0,0"/>
-                    <ItemsControl ItemsSource="{Binding Lines}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,2"><TextBlock DockPanel.Dock="Right" Text="{Binding Price}"/><TextBlock Text="{Binding Suit.Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Lines}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,2"><Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Suit.Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     <Border Height="1" Background="{StaticResource LineStrong}" Margin="0,10"/>
                     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions><TextBlock Text="المجموع الفرعي"/><TextBlock Grid.Column="1" Text="{Binding Subtotal}" HorizontalAlignment="Right" FontWeight="Bold"/></Grid>
                     <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions><TextBlock Text="الخصم" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding Discount, UpdateSourceTrigger=PropertyChanged}"/></Grid>

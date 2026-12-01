@@ -30,17 +30,12 @@ public sealed class SuitChoice : ObservableObject
 
 public sealed class LineEdit : ObservableObject
 {
-    private string _price;
-    private readonly Action _changed;
-
-    public LineEdit(SuitChoice suit, decimal price, string notes, Action changed)
-    {
-        Suit = suit; _price = Ar.Number(price); Notes = notes; _changed = changed;
-    }
+    public LineEdit(SuitChoice suit, decimal price, string notes)
+    { Suit = suit; Price = Ar.Number(price); Notes = notes; }
 
     public SuitChoice Suit { get; }
     public string Notes { get; set; }
-    public string Price { get => _price; set { if (SetProperty(ref _price, value)) _changed(); } }
+    public string Price { get; }
 }
 
 public sealed record OutfitPriceRow(int OutfitId, string Name, OutfitPricingMode PricingMode, decimal Total)
@@ -299,7 +294,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
                 var suit = _allSuits.FirstOrDefault(s => s.Product.Id == item.ProductId);
                 if (suit is null) continue;
                 suit.IsSelected = true;
-                Lines.Add(new LineEdit(suit, item.Price, item.Notes, Recalculate));
+                Lines.Add(new LineEdit(suit, item.Price, item.Notes));
             }
             _discount = original.Discount > 0 ? Ar.Number(original.Discount) : "";
             _extra = original.ExtraCharges > 0 ? Ar.Number(original.ExtraCharges) : "";
@@ -561,7 +556,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
         if (suit is null || !SuitsEditable || SelectedCompositionProductIds.Contains(suit.Product.Id) || !suit.CanToggle) return;
         var line = Lines.FirstOrDefault(l => l.Suit == suit);
         if (line is not null) { Lines.Remove(line); suit.IsSelected = false; }
-        else { suit.IsSelected = true; Lines.Add(new LineEdit(suit, suit.Product.RentalPrice, "", Recalculate)); }
+        else { suit.IsSelected = true; Lines.Add(new LineEdit(suit, suit.Product.RentalPrice, "")); }
         FilterSuits();
         Recalculate();
         OnPropertyChanged(nameof(HasConflict));

@@ -93,13 +93,13 @@ try
         Check(profile.Customer.LatestMeasurement?.Chest == 101.5m, "measurements survive a restart");
 
         var rejected = false;
-        try { await bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = today.AddDays(1), ReturnDate = today.AddDays(3), Lines = { new BookingLine(suit, 1) } }); }
+        try { await bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = today.AddDays(1), ReturnDate = today.AddDays(3), Lines = { new BookingLine(suit, 500.25m) } }); }
         catch (RuleException) { rejected = true; }
         Check(rejected, "overlapping booking is rejected");
 
         await bookings.SaveAsync(new BookingDraft { Id = booking, CustomerId = customer, PickupDate = today, ReturnDate = today.AddDays(3),
-            Lines = { new BookingLine(suit, 600) } });
-        Check((await bookings.GetAsync(booking)).Total == 600m, "booking can be edited");
+            Lines = { new BookingLine(suit, 500.25m) } });
+        Check((await bookings.GetAsync(booking)).Total == 500.25m, "booking edit preserves the historical item price");
         await bookings.MarkReadyAsync(booking);
         await bookings.DeliverAsync(booking);
         await bookings.ReturnAsync(booking, Array.Empty<ReturnChoice>());

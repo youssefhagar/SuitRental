@@ -39,6 +39,36 @@ Task RejectsComposition(Func<decimal> calculate)
     throw new Exception("expected composition pricing to reject this state");
 }
 
+async Task<(int CustomerId, int ProductId, int OutfitId, int ComponentId)> CreateFixedOutfit(World w, decimal outfitPrice = 500m, decimal componentPrice = 120m)
+{
+    var customerId = await w.Customer();
+    var productId = await w.Inventory.SaveAsync(new Product
+    {
+        Code = "OUTFIT-COMP", Name = "Outfit component", Category = "Suits", Size = "M",
+        Kind = ProductKind.Rental, RentalPrice = componentPrice, Quantity = 1
+    });
+    var outfitId = await w.Store.WriteAsync(s =>
+    {
+        var outfit = new ReadyMadeOutfit
+        {
+            Name = "Fixed outfit", PricingMode = OutfitPricingMode.Fixed,
+            FixedPrice = outfitPrice, IsActive = true,
+            Components = { new ReadyMadeOutfitComponent { Id = 901, ProductId = productId, IsRequired = true, DisplayOrder = 0 } }
+        };
+        s.Add(outfit);
+        outfit.Components[0].OutfitId = outfit.Id;
+        return outfit.Id;
+    });
+    return (customerId, productId, outfitId, 901);
+}
+
+BookingComposition SpoofedComposition(int outfitId, int productId, int componentId, decimal fakePrice) => new()
+{
+    OutfitId = outfitId, OutfitName = "Employee supplied name", PricingMode = OutfitPricingMode.Fixed,
+    OriginalConfiguredPrice = fakePrice,
+    OriginalComponents = [new(componentId, Snapshot(productId, fakePrice), true)]
+};
+
 Console.WriteLine("Availability");
 await Test("overlapping dates on the same suit are rejected", async w =>
 {
@@ -183,7 +213,7 @@ await Test("cancellation needs a reason and records it", async w =>
 Console.WriteLine("Money");
 await Test("total, deposit, collected and remaining stay distinct", async w =>
 {
-    var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
+    var (s1, s2, c) = (await w.Suit(rent: 600.50m), await w.Suit("S2", 399.50m), await w.Customer());
     var id = await w.Bookings.SaveAsync(new BookingDraft
     {
         CustomerId = c, PickupDate = w.Day(1), ReturnDate = w.Day(2),
@@ -207,7 +237,7 @@ await Test("overpayment, over-refund, big deposit and big discount are rejected"
 });
 await Test("revenue report separates booked value from cash", async w =>
 {
-    var (s, c) = (await w.Suit(), await w.Customer());
+    var (s, c) = (await w.Suit(rent: 1000m), await w.Customer());
     await w.Book(c, s, 1, 2, 1000, 250);
     var r = await w.Reports.BuildAsync(ReportType.Revenue, w.Day(-1), w.Day(5));
     string M(string label) => r.Metrics.Single(m => m.Label == label).Value;
@@ -364,7 +394,7 @@ await Test("removing sample data keeps records that real bookings use", async w 
     await w.Samples.AddAsync();
     var sample = w.Store.All<Product>().First(p => p.Code == "DEMO-302");
     var real = await w.Customer();
-    await w.Book(real, sample.Id, 15, 16);
+    await w.Book(real, sample.Id, 15, 16, sample.RentalPrice);
     await w.Samples.RemoveAsync();
     Equal(1, w.Store.All<Product>().Count);
     Equal(1, w.Store.All<Booking>().Count);
@@ -500,6 +530,179 @@ await Test("duplicate selected products are rejected", _ =>
 {
     var c = Composition(); c.AdditionalProducts = [new(Snapshot(1, 100m))];
     return RejectsComposition(() => BookingCompositionPricing.Calculate(c));
+});
+
+Console.WriteLine("Booking outfit price trust boundary");
+await Test("booking outfit price displays are not editable input controls", _ =>
+{
+    var root = new DirectoryInfo(Directory.GetCurrentDirectory());
+    while (root is not null && !File.Exists(Path.Combine(root.FullName, "SuitRental.slnx"))) root = root.Parent;
+    Check(root is not null, "could not locate the solution root for XAML verification");
+    XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    foreach (var file in new[] { "BookingEditorView.xaml", "BookingReviewPageView.xaml" })
+    {
+        var document = XDocument.Load(Path.Combine(root!.FullName, "src", "SuitRental.Desktop", "Views", file));
+        var outfitItems = document.Descendants(presentation + "ItemsControl")
+            .Where(x => ((string?)x.Attribute("ItemsSource"))?.Contains("OutfitCompositions", StringComparison.Ordinal) == true);
+        Check(outfitItems.Any(), $"{file} has no outfit composition display");
+        Check(outfitItems.All(x => !x.Descendants().Any(c => c.Name == presentation + "TextBox" ||
+            c.Name == presentation + "RichTextBox" || c.Name == presentation + "PasswordBox")),
+            $"{file} contains a text input in the ready-made outfit display");
+    }
+    var editor = XDocument.Load(Path.Combine(root!.FullName, "src", "SuitRental.Desktop", "Views", "BookingEditorView.xaml"));
+    var review = XDocument.Load(Path.Combine(root.FullName, "src", "SuitRental.Desktop", "Views", "BookingReviewPageView.xaml"));
+    var bookingViews = new[] { editor, review };
+    Check(bookingViews.SelectMany(x => x.Descendants(presentation + "TextBox"))
+        .All(x => !(((string?)x.Attribute("Text"))?.Contains("Price", StringComparison.Ordinal) == true)),
+        "a booking screen exposes an editable price input");
+    Check(typeof(LineEdit).GetProperty(nameof(LineEdit.Price))?.SetMethod is null,
+        "the selected independent item price is writable in the booking ViewModel");
+    var priceControls = editor.Descendants(presentation + "Border")
+        .Where(x => (string?)x.Attribute("Style") == "{StaticResource BookingReadOnlyPrice}").ToList();
+    Check(priceControls.Count >= 4, "booking editor item prices are missing the fixed green price display");
+    Check(review.Descendants(presentation + "Border")
+        .Any(x => (string?)x.Attribute("Style") == "{StaticResource BookingReadOnlyPrice}"),
+        "booking review item prices are missing the fixed green price display");
+    var createPage = XDocument.Load(Path.Combine(root.FullName, "src", "SuitRental.Desktop", "Views", "BookingCreationPageView.xaml"));
+    var backButton = createPage.Descendants(presentation + "Button")
+        .Single(x => ((string?)x.Attribute("Command"))?.Contains("BackCommand", StringComparison.Ordinal) == true);
+    Check((string?)backButton.Attribute("Style") == "{StaticResource DangerButton}", "booking cancel button is not styled as a danger action");
+    Check(createPage.Descendants(presentation + "Button").Any(x =>
+        ((string?)x.Attribute("Command"))?.Contains("ReviewCommand", StringComparison.Ordinal) == true &&
+        (string?)x.Attribute("Style") == "{StaticResource Primary}"), "booking confirmation lost its gold primary style");
+    return Task.CompletedTask;
+});
+await Test("employee booking rejects a supplied ready-made outfit price override", async w =>
+{
+    var setup = await CreateFixedOutfit(w);
+    Authorization.SignIn(new Employee { Id = 44, IsActive = true, IsOwner = false,
+        PermissionsJson = Authorization.WritePermissions(["CreateBooking"]) });
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = setup.CustomerId, PickupDate = w.Day(2), ReturnDate = w.Day(3),
+        OutfitCompositions = [SpoofedComposition(setup.OutfitId, setup.ProductId, setup.ComponentId, 90000m)]
+    }));
+    Equal(0, await w.Store.ReadAsync(s => s.All<Booking>().Count));
+});
+await Test("owner booking cannot override a ready-made outfit price", async w =>
+{
+    var setup = await CreateFixedOutfit(w);
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = setup.CustomerId, PickupDate = w.Day(2), ReturnDate = w.Day(3),
+        OutfitCompositions = [SpoofedComposition(setup.OutfitId, setup.ProductId, setup.ComponentId, 77777m)]
+    }));
+    Equal(0, await w.Store.ReadAsync(s => s.All<Booking>().Count));
+});
+await Test("manipulated composition prices and labels cannot persist in an outfit booking", async w =>
+{
+    var setup = await CreateFixedOutfit(w, 640m, 120m);
+    var request = SpoofedComposition(setup.OutfitId, setup.ProductId, setup.ComponentId, 123456m);
+    request.PricingMode = OutfitPricingMode.SumOfComponents;
+    request.OriginalComponents = [new(setup.ComponentId, Snapshot(setup.ProductId, 98765m), false)];
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = setup.CustomerId, PickupDate = w.Day(2), ReturnDate = w.Day(3), OutfitCompositions = [request]
+    }));
+    Equal(0, await w.Store.ReadAsync(s => s.All<Booking>().Count));
+});
+await Test("valid outfit booking persists the trusted calculated price", async w =>
+{
+    var setup = await CreateFixedOutfit(w, 640m, 120m);
+    var valid = new BookingComposition
+    {
+        OutfitId = setup.OutfitId, OutfitName = "Fixed outfit", PricingMode = OutfitPricingMode.Fixed,
+        OriginalConfiguredPrice = 640m,
+        OriginalComponents = [new(setup.ComponentId,
+            new BookingProductSnapshot(setup.ProductId, "OUTFIT-COMP", "Outfit component", 120m,
+                "Suits", ProductKind.Rental, "M", ""), true)]
+    };
+    var id = await w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = setup.CustomerId, PickupDate = w.Day(2), ReturnDate = w.Day(3), OutfitCompositions = [valid]
+    });
+    var saved = await w.Store.ReadAsync(s => s.Require<Booking>(id, "missing"));
+    Equal(640m, saved.Total); Equal(640m, saved.OutfitSnapshots.Single().FinalPrice);
+    Equal(120m, saved.Items.Single().Price);
+});
+await Test("employee cannot override an independent rental item price", async w =>
+{
+    var customerId = await w.Customer();
+    var productId = await w.Suit(rent: 500m);
+    Authorization.SignIn(new Employee { Id = 45, IsActive = true, IsOwner = false,
+        PermissionsJson = Authorization.WritePermissions(["CreateBooking"]) });
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = customerId, PickupDate = w.Day(2), ReturnDate = w.Day(3),
+        Lines = [new BookingLine(productId, 375m)]
+    }));
+    Equal(0, await w.Store.ReadAsync(s => s.All<Booking>().Count));
+});
+await Test("owner cannot override an independent rental item price", async w =>
+{
+    var customerId = await w.Customer();
+    var productId = await w.Suit(rent: 500m);
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = customerId, PickupDate = w.Day(2), ReturnDate = w.Day(3),
+        Lines = [new BookingLine(productId, 2500m)]
+    }));
+    Equal(0, await w.Store.ReadAsync(s => s.All<Booking>().Count));
+});
+await Test("independent item booking persists catalog price and preserves payments", async w =>
+{
+    var customerId = await w.Customer();
+    var productId = await w.Suit(rent: 500m);
+    var id = await w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = customerId, PickupDate = w.Day(2), ReturnDate = w.Day(3),
+        Lines = [new BookingLine(productId, 500m)], Discount = 50m, ExtraCharges = 25m, Deposit = 100m
+    });
+    var saved = await w.Store.ReadAsync(s => s.Require<Booking>(id, "missing"));
+    Equal(475m, saved.Total); Equal(500m, saved.Items.Single().Price);
+    Equal(100m, saved.Collected); Equal(375m, saved.Remaining);
+});
+await Test("historical independent item price remains immutable when the catalog later changes", async w =>
+{
+    var customerId = await w.Customer();
+    var productId = await w.Suit(rent: 500m);
+    var bookingId = await w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = customerId, PickupDate = w.Day(2), ReturnDate = w.Day(3), Lines = [new(productId, 500m)]
+    });
+    var product = w.Store.Find<Product>(productId)!;
+    product.RentalPrice = 700m;
+    await w.Inventory.SaveAsync(product);
+    await w.Bookings.SaveAsync(new BookingDraft
+    {
+        Id = bookingId, CustomerId = customerId, PickupDate = w.Day(2), ReturnDate = w.Day(3), Lines = [new(productId, 500m)]
+    });
+    var saved = await w.Store.ReadAsync(s => s.Require<Booking>(bookingId, "missing"));
+    Equal(500m, saved.Total); Equal(500m, saved.Items.Single().Price);
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft
+    {
+        Id = bookingId, CustomerId = customerId, PickupDate = w.Day(2), ReturnDate = w.Day(3), Lines = [new(productId, 700m)]
+    }));
+});
+await Test("ready-made outfit management can still update its fixed price", async w =>
+{
+    var setup = await CreateFixedOutfit(w);
+    var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
+    await outfits.SaveAsync(new OutfitDraft
+    {
+        Id = setup.OutfitId, Name = "Fixed outfit", PricingMode = OutfitPricingMode.Fixed,
+        FixedPrice = 825m, Components = [new(setup.ProductId, true, 0)]
+    }, null);
+    var managed = await outfits.GetAsync(setup.OutfitId);
+    Equal(825m, managed.FixedPrice);
+});
+await Test("inventory management can still update a rental product price", async w =>
+{
+    var productId = await w.Suit(rent: 500m);
+    var product = w.Store.Find<Product>(productId)!;
+    product.RentalPrice = 875m;
+    await w.Inventory.SaveAsync(product);
+    Equal(875m, w.Store.Find<Product>(productId)!.RentalPrice);
 });
 
 Console.WriteLine("Booking composition draft mapping");
