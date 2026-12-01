@@ -306,8 +306,8 @@ public sealed class BookingRow
         Booking = b;
         StatusText = Ar.Status(b, today);
         Tone = Tones.Of(b, today);
-        PickupRelative = Ar.Relative(b.PickupDate, today);
-        ReturnRelative = Ar.Relative(b.ReturnDate, today);
+        PickupRelative = Ar.Date(b.PickupDate);
+        ReturnRelative = Ar.Date(b.ReturnDate);
         IsLate = b.IsLate(today);
         ImagePath = images.Resolve(b.Items.FirstOrDefault()?.Product?.ImageFile);
         NextActionText = b.Status switch

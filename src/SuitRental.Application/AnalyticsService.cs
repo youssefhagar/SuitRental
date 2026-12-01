@@ -52,7 +52,7 @@ public sealed class AnalyticsService(IDataStore store, IClock clock)
             { cash += p.SignedAmount; if(p.Kind==PaymentKind.Refund) refunds+=p.Amount; else gross+=p.Amount; values[Start(DateOnly.FromDateTime(p.PaidAt))] += p.SignedAmount; }
         foreach (var sale in sales.Where(s => !s.IsVoided && DateOnly.FromDateTime(s.SoldAt) >= from && DateOnly.FromDateTime(s.SoldAt) <= to))
         { cash += sale.Total; gross+=sale.Total; values[Start(DateOnly.FromDateTime(sale.SoldAt))] += sale.Total; }
-        var points = buckets.Select(d => new AnalyticsPoint(d, unit == 1 ? Ar.Date(d) : unit == 7 ? Ar.Date(d) : d.ToString("MM/yyyy"), values[d])).ToList();
+        var points = buckets.Select(d => new AnalyticsPoint(d, Ar.Date(d), values[d])).ToList();
         var best = points.OrderByDescending(p => p.Value).FirstOrDefault();
         var groupCounts = new (string Name, ProductStatus[] Statuses, string Color)[]
         {

@@ -71,7 +71,7 @@ public sealed class DashboardViewModel : PageViewModel
     protected override async Task FetchAsync()
     {
         var d = await _service.LoadAsync();
-        TodayText = Ar.LongDate(d.Today);
+        TodayText = Ar.Date(d.Today);
         Deliveries.Reset(d.DeliveriesToday.Select(_workflow.Row));
         Returns.Reset(d.ReturnsToday.Select(_workflow.Row));
         Late.Reset(d.Late.Select(_workflow.Row));

@@ -1465,7 +1465,8 @@ await Test("Arabic digits, separators and search folding", w =>
     Check(!Input.TryAmount("-5", out _) && !Input.TryAmount("abc", out _));
     Check(Input.Matches("احمد", "أحمد علي") && Input.Matches("بدله ٥٠", "بدلة", "50"));
     Equal("1,250.5 ج.م", Ar.Money(1250.5m));
-    Equal("25 نوفمبر 2026", Ar.Date(new DateOnly(2026, 11, 25)));
+    Equal("25/11/2026", Ar.Date(new DateOnly(2026, 11, 25)));
+    Equal("25/11/2026، 12:00 م", Ar.DateTimeText(new DateTime(2026, 11, 25, 12, 0, 0)));
     return Task.CompletedTask;
 });
 await Test("synthesized sounds are valid, quiet WAV data", w =>

@@ -17,7 +17,7 @@ public static class Ar
 
     public static string Number(decimal value) => value.ToString("#,##0.##", CultureInfo.InvariantCulture);
 
-    public static string Date(DateOnly d) => $"{d.Day} {Months[d.Month - 1]} {d.Year}";
+    public static string Date(DateOnly d) => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
     public static string Date(DateTime d) => Date(DateOnly.FromDateTime(d));
     public static string LongDate(DateOnly d) => $"{Days[(int)d.DayOfWeek]}، {Date(d)}";
     public static string DayName(DayOfWeek day) => Days[(int)day];

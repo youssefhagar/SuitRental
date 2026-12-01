@@ -1040,7 +1040,7 @@ public sealed class DeliveryViewModel : DialogViewModel
     public string Notice { get; }
     public bool HasNotice => Notice.Length > 0;
     public IEnumerable<string> Items => _booking.Items.Select(i => $"{i.Product?.Name}  ·  {i.Product?.Code}  ·  مقاس {i.Product?.Size}");
-    public string ReturnDate => $"موعد الإرجاع: {Ar.LongDate(_booking.ReturnDate)}";
+    public string ReturnDate => $"موعد الإرجاع: {Ar.Date(_booking.ReturnDate)}";
     public bool HasBalance => _booking.Remaining > 0;
     public string Balance => $"المتبقي على العميل: {Ar.Money(_booking.Remaining)}";
     public string Amount { get => _amount; set => SetProperty(ref _amount, value); }
