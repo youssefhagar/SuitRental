@@ -261,8 +261,17 @@ public sealed class BookingEditorViewModel : DialogViewModel
         {
             try
             {
+                var imagesByOutfit = new Dictionary<int, string?>();
+                try
+                {
+                    foreach (var row in await _outfits.ListAsync()) imagesByOutfit[row.Outfit.Id] = row.ImagePath;
+                }
+                catch (Exception ex) { Ui.Log.Write(ex); }
                 foreach (var composition in BookingCompositionDraftMapper.FromSavedBooking(original))
-                    OutfitCompositions.Add(new BookingOutfitEditorState(composition, null, true, ProductOptions.ToList(), Recalculate));
+                {
+                    imagesByOutfit.TryGetValue(composition.OutfitId, out var imagePath);
+                    OutfitCompositions.Add(new BookingOutfitEditorState(composition, imagePath, true, ProductOptions.ToList(), Recalculate));
+                }
             }
             catch (RuleException ex)
             {

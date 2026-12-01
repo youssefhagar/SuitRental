@@ -543,11 +543,26 @@ await Test("booking outfit price displays are not editable input controls", _ =>
     {
         var document = XDocument.Load(Path.Combine(root!.FullName, "src", "SuitRental.Desktop", "Views", file));
         var outfitItems = document.Descendants(presentation + "ItemsControl")
-            .Where(x => ((string?)x.Attribute("ItemsSource"))?.Contains("OutfitCompositions", StringComparison.Ordinal) == true);
+            .Where(x => ((string?)x.Attribute("ItemsSource"))?.Contains("OutfitCompositions", StringComparison.Ordinal) == true &&
+                x.Descendants(presentation + "WrapPanel").Any());
         Check(outfitItems.Any(), $"{file} has no outfit composition display");
-        Check(outfitItems.All(x => !x.Descendants().Any(c => c.Name == presentation + "TextBox" ||
-            c.Name == presentation + "RichTextBox" || c.Name == presentation + "PasswordBox")),
-            $"{file} contains a text input in the ready-made outfit display");
+        var templates = outfitItems.SelectMany(x => x.Elements(presentation + "ItemsControl.ItemTemplate")
+            .SelectMany(t => t.Elements(presentation + "DataTemplate"))).ToList();
+        Check(templates.All(t => !t.Descendants(presentation + "ItemsControl").Any() &&
+            !t.Descendants(presentation + "ComboBox").Any() && !t.Descendants(presentation + "CheckBox").Any() &&
+            !t.Descendants(presentation + "TextBox").Any()),
+            $"{file} still exposes outfit component editing or detail rows");
+        Check(templates.All(t => t.Descendants(presentation + "TextBlock").Any(x => (string?)x.Attribute("Text") == "{Binding OutfitName}") &&
+            t.Descendants(presentation + "TextBlock").Any(x => (string?)x.Attribute("Text") == "{Binding TotalText}") &&
+            t.Descendants().Any(x => x.Name.LocalName == "ProductImage" && (string?)x.Attribute("Path") == "{Binding ImagePath}")),
+            $"{file} outfit cards are missing the name, calculated price, image, or responsive layout");
+        Check(outfitItems.All(x => x.Descendants(presentation + "WrapPanel").Any()),
+            $"{file} outfit cards are not arranged in a responsive wrapping layout");
+        Check(templates.All(t => !t.Descendants().Any(x =>
+            ((string?)x.Attribute("ItemsSource"))?.Contains("Components", StringComparison.Ordinal) == true ||
+            ((string?)x.Attribute("Text"))?.Contains("SelectedPrice", StringComparison.Ordinal) == true ||
+            ((string?)x.Attribute("Text"))?.Contains("PricingLabel", StringComparison.Ordinal) == true)),
+            $"{file} outfit card includes component or technical pricing details");
     }
     var editor = XDocument.Load(Path.Combine(root!.FullName, "src", "SuitRental.Desktop", "Views", "BookingEditorView.xaml"));
     var review = XDocument.Load(Path.Combine(root.FullName, "src", "SuitRental.Desktop", "Views", "BookingReviewPageView.xaml"));
@@ -576,26 +591,39 @@ await Test("booking outfit price displays are not editable input controls", _ =>
     Check(!editor.Descendants(presentation + "Button").Any(x =>
         ((string?)x.Attribute("Content"))?.Contains("إضافة قطعة للطقم", StringComparison.Ordinal) == true),
         "booking editor still displays the add component button");
-    Check(editor.Descendants(presentation + "ComboBox").Any(x =>
-        (string?)x.Attribute("ItemsSource") == "{Binding ReplacementChoices}" &&
-        (string?)x.Attribute("DisplayMemberPath") == "Display"),
-        "component replacement selector is missing or does not display product names");
-    Check(editor.Descendants(presentation + "TextBlock").Any(x =>
-        (string?)x.Attribute("Text") == "\u062A\u0628\u062F\u064A\u0644 \u0627\u0644\u0642\u0637\u0639\u0629"),
-        "component replacement selector is missing its clear label");
-    var componentItems = editor.Descendants(presentation + "ItemsControl")
-        .Where(x => (string?)x.Attribute("ItemsSource") == "{Binding Components}");
-    Check(componentItems.All(list => !list.Descendants(presentation + "TextBlock").Any(x =>
-        ((string?)x.Attribute("Text"))?.Contains("SelectedName", StringComparison.Ordinal) == true ||
-        ((string?)x.Attribute("Text"))?.Contains("Detail", StringComparison.Ordinal) == true)),
-        "component display repeats product details");
+    var outfitTemplate = editor.Descendants(presentation + "ItemsControl")
+        .Single(x => (string?)x.Attribute("ItemsSource") == "{Binding OutfitCompositions}")
+        .Element(presentation + "ItemsControl.ItemTemplate")!.Element(presentation + "DataTemplate")!;
+    var removeButton = outfitTemplate.Descendants(presentation + "Button").Single();
+    Check(((string?)removeButton.Attribute("Command"))?.Contains("RemoveOutfitCommand", StringComparison.Ordinal) == true &&
+        (string?)removeButton.Attribute("CommandParameter") == "{Binding}" &&
+        (string?)removeButton.Attribute("Style") == "{StaticResource DangerButton}" &&
+        (string?)removeButton.Attribute("ToolTip") == "إزالة الطقم من الحجز" &&
+        removeButton.Descendants().Any(x => x.Name.LocalName == "Icon" && (string?)x.Attribute("Data") == "{StaticResource Icon.Trash2}"),
+        "outfit card remove action is missing its specific command, red icon, or accessible label");
+    var imageControl = outfitTemplate.Descendants().Single(x => x.Name.LocalName == "ProductImage");
+    Check((string?)imageControl.Attribute("Path") == "{Binding ImagePath}", "outfit card does not use the resolved outfit image");
+    var controlStyles = XDocument.Load(Path.Combine(root.FullName, "src", "SuitRental.Desktop", "Themes", "Controls.xaml"));
+    XNamespace controls = "clr-namespace:SuitRental.Desktop.Controls";
+    var productImageStyle = controlStyles.Descendants(presentation + "Style").Single(x =>
+        (string?)x.Attribute("TargetType") == "c:ProductImage");
+    Check(productImageStyle.Descendants(presentation + "Trigger").Any(x =>
+        (string?)x.Attribute("Property") == "Source" && (string?)x.Attribute("Value") == "{x:Null}") &&
+        productImageStyle.Descendants(controls + "Icon").Any(x => (string?)x.Attribute("Data") == "{StaticResource Icon.Shirt}"),
+        "outfit thumbnail does not have the existing missing-image fallback");
+    Check(!review.Descendants(presentation + "TextBlock").Any(x =>
+        ((string?)x.Attribute("Text"))?.Contains("Components", StringComparison.Ordinal) == true ||
+        ((string?)x.Attribute("Text"))?.Contains("SelectedPrice", StringComparison.Ordinal) == true),
+        "booking review still exposes outfit component details");
+    Check(!editor.Descendants(presentation + "TextBlock").Any(x =>
+        ((string?)x.Attribute("Text"))?.Contains("ReviewComponents", StringComparison.Ordinal) == true ||
+        ((string?)x.Attribute("Text"))?.Contains("PricingMode", StringComparison.Ordinal) == true),
+        "booking editor summary still exposes component details or pricing implementation mode");
     Check(editor.Descendants(presentation + "Button").Any(x =>
         ((string?)x.Attribute("Command"))?.Contains("OpenOutfitPickerCommand", StringComparison.Ordinal) == true) &&
         editor.Descendants(presentation + "Button").Any(x =>
             ((string?)x.Attribute("Command"))?.Contains("OpenIndependentProductPickerCommand", StringComparison.Ordinal) == true),
         "outfit or independent rental product picker is missing");
-    Check(editor.Descendants(presentation + "TextBlock").Any(x =>
-        (string?)x.Attribute("Text") == "{Binding StatusLabel}"), "compact component status is missing");
     return Task.CompletedTask;
 });
 await Test("employee booking rejects a supplied ready-made outfit price override", async w =>
@@ -1000,6 +1028,13 @@ await Test("outfit and independent product sessions support multi-select, catego
     Equal(2, editor.ProductPickerSelectionSummary.Count);
     Equal(Ar.Money(200m), editor.ProductPickerTotal);
     editor.ConfirmIndependentProductPickerCommand.Execute(null);
+    Equal(2, editor.Lines.Count);
+    var removeOutfit = editor.OutfitCompositions.Single(x => x.OutfitName == "Outfit B");
+    editor.RemoveOutfitCommand.Execute(removeOutfit);
+    Equal(2, editor.OutfitCompositions.Count);
+    Check(editor.OutfitCompositions.All(x => x.OutfitId != removeOutfit.OutfitId),
+        "remove action did not remove only its matching outfit");
+    Equal(Ar.Money(1400m), editor.Subtotal);
     Equal(2, editor.Lines.Count);
     Check(editor.Lines.All(x => x.Suit.Product.Id != retailId));
     editor.OpenIndependentProductPickerCommand.Execute(null);

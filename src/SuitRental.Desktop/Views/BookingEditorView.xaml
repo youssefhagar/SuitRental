@@ -61,42 +61,42 @@
                     <TextBlock Text="{Binding CompositionHistoryError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
                 </Border>
                 <ItemsControl ItemsSource="{Binding OutfitCompositions}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" FlowDirection="RightToLeft"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate><DataTemplate>
-                        <Border Style="{StaticResource Panel}" Padding="10" Margin="0,0,0,8">
-                            <StackPanel>
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Left" Content="إزالة الطقم" Command="{Binding DataContext.RemoveOutfitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" IsEnabled="{Binding IsHistoricalLocked, Converter={StaticResource Show}, ConverterParameter=not}"/>
-                                    <Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}" Margin="8,0,0,0">
-                                        <StackPanel HorizontalAlignment="Center"><TextBlock Text="سعر الطقم المحسوب" Foreground="{StaticResource Success}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="{Binding TotalText}" Style="{StaticResource BookingReadOnlyPriceText}" FontSize="16"/></StackPanel>
+                        <Border Width="300" MinHeight="116" Margin="0,0,10,10" Padding="12" CornerRadius="12">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{StaticResource Surface}"/>
+                                    <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                                    <Setter Property="BorderThickness" Value="1"/>
+                                    <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#203B53" BlurRadius="12" ShadowDepth="2" Opacity="0.10"/></Setter.Value></Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="BorderBrush" Value="{StaticResource Navy}"/>
+                                            <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#203B53" BlurRadius="15" ShadowDepth="3" Opacity="0.16"/></Setter.Value></Setter>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <DockPanel FlowDirection="RightToLeft" LastChildFill="True">
+                                <Button DockPanel.Dock="Left" Style="{StaticResource DangerButton}" Width="38" Height="38" MinHeight="38" Padding="0"
+                                        ToolTip="إزالة الطقم من الحجز" AutomationProperties.Name="إزالة الطقم من الحجز"
+                                        Command="{Binding DataContext.RemoveOutfitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" IsEnabled="{Binding IsHistoricalLocked, Converter={StaticResource Show}, ConverterParameter=not}">
+                                    <c:Icon Data="{StaticResource Icon.Trash2}" Width="16" Height="16" Foreground="White"/>
+                                </Button>
+                                <c:ProductImage DockPanel.Dock="Right" Path="{Binding ImagePath}" DecodeWidth="180" Width="82" Height="82" Margin="0,0,12,0"/>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0" FlowDirection="RightToLeft">
+                                    <TextBlock Text="{Binding OutfitName}" Style="{StaticResource Strong}" FontSize="15" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" MaxHeight="42" TextWrapping="Wrap"/>
+                                    <Border Style="{StaticResource BookingReadOnlyPrice}" Margin="0,8,0,0" Padding="10,6" HorizontalAlignment="Right">
+                                        <StackPanel FlowDirection="RightToLeft">
+                                            <TextBlock Text="سعر الإيجار" Foreground="{StaticResource Success}" FontSize="10" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding TotalText}" Style="{StaticResource BookingReadOnlyPriceText}" FontSize="16" HorizontalAlignment="Right"/>
+                                        </StackPanel>
                                     </Border>
-                                    <StackPanel><TextBlock Text="{Binding OutfitName}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding PricingLabel}" Style="{StaticResource Muted}"/></StackPanel>
-                                </DockPanel>
-                                <TextBlock Text="{Binding EditRestriction}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" Margin="0,4"/>
-                                <ItemsControl ItemsSource="{Binding Components}">
-                                    <ItemsControl.ItemTemplate><DataTemplate>
-                                        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="5">
-                                            <StackPanel>
-                                                <DockPanel>
-                                                    <Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding SelectedPrice}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                </DockPanel>
-                                                <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
-                                                <TextBlock Text="تبديل القطعة" Style="{StaticResource Label}" Margin="0,4,0,2"/>
-                                                <ComboBox ItemsSource="{Binding ReplacementChoices}" DisplayMemberPath="Display" SelectedItem="{Binding ReplacementChoice, Mode=TwoWay}" IsEnabled="{Binding IsLocked, Converter={StaticResource Show}, ConverterParameter=not}">
-                                                    <ComboBox.ItemContainerStyle><Style TargetType="ComboBoxItem"><Setter Property="IsEnabled" Value="{Binding CanSelect}"/></Style></ComboBox.ItemContainerStyle>
-                                                </ComboBox>
-                                                <CheckBox Content="إزالة المكون الاختياري" IsChecked="{Binding IsRemoved, Mode=TwoWay}" IsEnabled="{Binding IsLocked, Converter={StaticResource Show}, ConverterParameter=not}" Visibility="{Binding IsRequired, Converter={StaticResource Show}, ConverterParameter=not}"/>
-                                                <TextBlock Text="{Binding DataContext.ValidationError, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate></ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <ItemsControl ItemsSource="{Binding AdditionalProducts}">
-                                    <ItemsControl.ItemTemplate><DataTemplate>
-                                        <DockPanel Margin="3"><TextBlock Text="{Binding Option.Display}"/><Border Style="{StaticResource BookingReadOnlyPrice}" Margin="8,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border></DockPanel>
-                                    </DataTemplate></ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
                     </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -116,8 +116,7 @@
                     </Border>
                     <TextBlock Text="المواعيد" Style="{StaticResource Muted}"/><TextBlock Text="{Binding ReviewDates}" Margin="0,0,0,8"/>
                     <TextBlock Text="إجمالي الأطقم" Style="{StaticResource Strong}"/>
-                    <ItemsControl ItemsSource="{Binding OutfitPrices}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3"><Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding TotalText}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding PricingMode}" Style="{StaticResource Muted}" Margin="6,0"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                    <ItemsControl ItemsSource="{Binding OutfitCompositions}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding ReviewComponents}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,5"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    <ItemsControl ItemsSource="{Binding OutfitPrices}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,3"><Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding TotalText}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     <TextBlock Text="القطع المستقلة" Style="{StaticResource Strong}" Margin="0,7,0,0"/>
                     <ItemsControl ItemsSource="{Binding Lines}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,2"><Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border><TextBlock Text="{Binding Suit.Name}"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     <Border Height="1" Background="{StaticResource LineStrong}" Margin="0,10"/>
