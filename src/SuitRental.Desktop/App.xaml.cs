@@ -182,12 +182,13 @@ public partial class App : System.Windows.Application
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
-        // A broken WPF visual tree can throw the same layout exception on each dispatcher pass.
-        if (Interlocked.Exchange(ref _fatalUiErrorShown, 1) != 0) return;
-        Debug.WriteLine(e.Exception);
-        _log?.Write(e.Exception);
-        ShowMessage("حدث خطأ غير متوقع. تم تسجيله، ويمكنك متابعة العمل.\n\n" + e.Exception.Message, MessageBoxImage.Error);
-        Shutdown(1);
+        var contextual = new InvalidOperationException("Unhandled WPF dispatcher exception; the application remains open for recovery.", e.Exception);
+        Debug.WriteLine(contextual);
+        _log?.Write(contextual);
+        // A dispatcher exception is logged with its full stack, but a recoverable page or dialog
+        // failure must not close the employee's whole session.
+        if (Interlocked.Exchange(ref _fatalUiErrorShown, 1) == 0)
+            ShowMessage("حدث خطأ غير متوقع. تم تسجيل التفاصيل، ويمكنك متابعة العمل أو إعادة المحاولة.", MessageBoxImage.Error);
     }
 
     private static void ShowMessage(string text, MessageBoxImage icon) =>

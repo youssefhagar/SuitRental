@@ -22,6 +22,7 @@ public interface IDialogService
 {
     Task<bool> ShowAsync(DialogViewModel dialog);
     Task<bool> ShowOutfitComponentPickerAsync(OutfitComponentPickerViewModel picker);
+    Task<Product?> ShowDamagedProductPickerAsync(IEnumerable<Product> products, int? selectedProductId);
     Task<bool> ConfirmAsync(string title, string message, string confirmText, bool destructive = false);
     string? PickImage();
     bool CanDecodeImage(string path);
@@ -90,7 +91,7 @@ public sealed class Ui
         {
             Log.Write(ex);
             Sounds.Play(UiSound.Warning);
-            Notify.Show(ToastKind.Error, "حدث خطأ غير متوقع. لم يتم تنفيذ العملية.\n" + ex.Message);
+            Notify.Show(ToastKind.Error, "حدث خطأ غير متوقع. لم يتم تنفيذ العملية، وتم تسجيل التفاصيل للمراجعة.");
         }
         return false;
     }

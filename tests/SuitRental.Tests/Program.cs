@@ -181,6 +181,49 @@ await Test("damage records each unit and repaired items return exactly once", as
     await Rejects(() => w.DamagedItems.ReturnRepairedAsync(first));
     Equal(4, w.Store.Find<Product>(productId)!.Quantity);
 });
+await Test("damaged product picker searches, filters eligibility, and returns only confirmed selection", async w =>
+{
+    var eligible = new Product { Id = 1, Code = "DAMAGE-BLACK-32", Name = "Black Trousers", Category = "Trousers", Size = "32", Color = "Black", Quantity = 3 };
+    var alternate = new Product { Id = 6, Code = "DAMAGE-WHITE-S", Name = "White Shirt", Category = "Shirts", Size = "S", Color = "White", Quantity = 1 };
+    var noStock = new Product { Id = 2, Code = "DAMAGE-ZERO", Name = "Zero stock", Category = "Trousers", Quantity = 0 };
+    var archived = new Product { Id = 3, Code = "DAMAGE-ARCHIVE", Name = "Archived", Category = "Trousers", Quantity = 2, IsArchived = true };
+    var retail = new Product { Id = 4, Code = "DAMAGE-RETAIL", Name = "Retail", Category = "Trousers", Quantity = 2, Kind = ProductKind.Retail };
+    var care = new Product { Id = 5, Code = "DAMAGE-CARE", Name = "In care", Category = "Trousers", Quantity = 2, Care = CareState.Cleaning };
+    var picker = new DamagedProductPickerViewModel(w.Images, [eligible, noStock, archived, retail, care, alternate], eligible.Id);
+    Equal(2, picker.Products.Count);
+    Equal(eligible, picker.SelectedProduct);
+    Equal(null, picker.Products.Single(x => x.Product.Id == eligible.Id).ImagePath);
+    picker.Search = "black trousers";
+    Equal(1, picker.ResultCount);
+    picker.Search = "DAMAGE-BLACK";
+    Equal(1, picker.ResultCount);
+    picker.Category = "Missing";
+    Equal(0, picker.ResultCount);
+    Equal(true, picker.ConfirmCommand.CanExecute(null));
+    picker.Category = picker.Categories[0];
+    bool? result = null;
+    picker.CloseRequested += value => result = value;
+    picker.ConfirmCommand.Execute(null);
+    Equal(true, result);
+    Equal(eligible, picker.SelectedProduct);
+    var confirmedSelection = result == true ? picker.SelectedProduct : null;
+
+    result = null;
+    picker.CancelCommand.Execute(null);
+    Equal(false, result);
+    Equal(eligible, picker.SelectedProduct);
+    picker.Selected = picker.Products.Single(x => x.Product.Id == alternate.Id);
+    result = null;
+    picker.CancelCommand.Execute(null);
+    Equal(false, result);
+    Equal(eligible, confirmedSelection);
+
+    picker.Selected = null;
+    Equal(false, picker.ConfirmCommand.CanExecute(null));
+    var empty = new DamagedProductPickerViewModel(w.Images, []);
+    Equal(0, empty.ResultCount);
+    Equal(false, empty.ConfirmCommand.CanExecute(null));
+});
 await Test("damage history prevents changing rental kind and causes archive on removal", async w =>
 {
     var productId = await w.Suit(quantity: 2);

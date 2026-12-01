@@ -12,6 +12,7 @@ using SuitRental.Application;
 using SuitRental.Desktop.Controls;
 using SuitRental.Desktop.ViewModels;
 using SuitRental.Desktop.Views;
+using SuitRental.Domain;
 using SuitRental.Infrastructure;
 
 namespace SuitRental.Desktop.Services;
@@ -87,10 +88,11 @@ public sealed class ToastService : INotifier
 public sealed class DialogService : IDialogService
 {
     private readonly Func<Ui> _ui;
+    private readonly IImageStore _images;
 
     public DialogService(IServiceProvider services) =>
         // Resolved on demand because Ui itself depends on this service.
-        _ui = () => (Ui)services.GetService(typeof(Ui))!;
+        (_ui, _images) = (() => (Ui)services.GetService(typeof(Ui))!, (IImageStore)services.GetService(typeof(IImageStore))!);
 
     private static Window? ActiveWindow =>
         System.Windows.Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible)
@@ -106,6 +108,13 @@ public sealed class DialogService : IDialogService
     {
         var window = new OutfitComponentPickerWindow(picker) { Owner = ActiveWindow };
         return Task.FromResult(window.ShowDialog() == true);
+    }
+
+    public Task<Product?> ShowDamagedProductPickerAsync(IEnumerable<Product> products, int? selectedProductId)
+    {
+        var picker = new DamagedProductPickerViewModel(_images, products, selectedProductId);
+        var window = new DamagedProductPickerWindow(picker) { Owner = ActiveWindow };
+        return Task.FromResult(window.ShowDialog() == true ? picker.SelectedProduct : null);
     }
 
     public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool destructive = false) =>
