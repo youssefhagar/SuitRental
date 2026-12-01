@@ -52,7 +52,7 @@ public sealed class DamagedItemsViewModel : PageViewModel
     public string Notes { get => _notes; set => SetProperty(ref _notes, value); }
     public Product? SelectedProduct { get => _selectedProduct; set { if (SetProperty(ref _selectedProduct, value)) { OnPropertyChanged(nameof(AvailableText)); OnPropertyChanged(nameof(SelectedProductImagePath)); OnPropertyChanged(nameof(SelectedProductSpecs)); } } }
     public DamagedListRow? SelectedRow { get => _selectedRow; set => SetProperty(ref _selectedRow, value); }
-    public string AvailableText => SelectedProduct is null ? "اختر منتجًا" : $"الكمية الصالحة حاليًا: {SelectedProduct.Quantity}";
+    public string AvailableText => SelectedProduct is null ? "اختر منتجًا" : $"الكمية بالمخزون حاليًا: {SelectedProduct.Quantity}";
     public string? SelectedProductImagePath => _images.Resolve(SelectedProduct?.ImageFile);
     public string SelectedProductSpecs => SelectedProduct is null ? "" : string.Join(" · ", new[] { SelectedProduct.Category,
         string.IsNullOrWhiteSpace(SelectedProduct.Size) ? "" : $"مقاس {SelectedProduct.Size}", SelectedProduct.Color }.Where(x => !string.IsNullOrWhiteSpace(x)));

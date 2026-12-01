@@ -56,7 +56,7 @@ public sealed class DamagedProductPickerViewModel : ObservableObject
     }
     public Product? SelectedProduct => Selected?.Product;
     public string SelectionSummary => Selected is null ? "لم يتم اختيار منتج" :
-        $"{Selected.Product.Name} · {Selected.Product.Code} · الكمية المتاحة حاليًا: {Selected.Product.Quantity}";
+        $"{Selected.Product.Name} · {Selected.Product.Code} · الكمية المسجلة بالمخزون: {Selected.Product.Quantity}";
     public bool CanConfirm => Selected is not null && Products.Contains(Selected) && IsEligible(Selected.Product);
     public IEnumerable<DamagedProductOption> VisibleProducts => Products.Where(x =>
         (Category == "الكل" || x.Product.Category == Category) &&

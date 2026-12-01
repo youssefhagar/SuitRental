@@ -47,7 +47,7 @@
         <Border Background="{StaticResource NavyDark}" CornerRadius="12" Padding="20,16" Margin="0,0,0,14">
             <StackPanel>
                 <TextBlock Text="اختيار قطعة للتسجيل في الهوالك" Foreground="White" FontSize="22" FontWeight="Bold"/>
-                <TextBlock Text="اختر المنتج الذي سيتم تسجيل وحدة واحدة منه كقطعة تالفة." Foreground="#D7E3EF" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="اختر المنتج الذي سيتم تسجيل وحدة واحدة منه كقطعة تالفة. يتم التحقق من الحجوزات عند التسجيل." Foreground="#D7E3EF" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
         <Grid Grid.Row="1" Margin="0,0,0,12">
@@ -85,7 +85,7 @@
                                         <TextBlock Text="{Binding Product.Code,StringFormat=الكود: {0}}" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
                                     </StackPanel>
                                     <Border Grid.Column="2" Background="{StaticResource SuccessSoft}" CornerRadius="8" Padding="11,7" VerticalAlignment="Center">
-                                        <StackPanel><TextBlock Text="{Binding Product.Quantity}" FontWeight="Bold" FontSize="18" Foreground="{StaticResource Success}" HorizontalAlignment="Center"/><TextBlock Text="كمية متاحة" Foreground="{StaticResource MutedBrush}" FontSize="11"/></StackPanel>
+                                        <StackPanel><TextBlock Text="{Binding Product.Quantity}" FontWeight="Bold" FontSize="18" Foreground="{StaticResource Success}" HorizontalAlignment="Center"/><TextBlock Text="بالمخزون" Foreground="{StaticResource MutedBrush}" FontSize="11"/></StackPanel>
                                     </Border>
                                 </Grid>
                             </DataTemplate>

@@ -21,6 +21,12 @@ async Task Rejects(Func<Task> action)
     try { await action(); } catch (RuleException) { return; }
     throw new Exception("expected the rule to reject this");
 }
+async Task<string> RejectsWithMessage(Func<Task> action)
+{
+    try { await action(); }
+    catch (RuleException ex) { return ex.Message; }
+    throw new Exception("expected the rule to reject this");
+}
 BookingProductSnapshot Snapshot(int id, decimal price) => new(id, $"P{id}", $"Product {id}", price, "Category", ProductKind.Rental, "M", "Navy");
 BookingComposition Composition(OutfitPricingMode mode = OutfitPricingMode.Fixed) => new()
 {
@@ -180,6 +186,73 @@ await Test("damage records each unit and repaired items return exactly once", as
     Equal(4, w.Store.Find<Product>(productId)!.Quantity);
     await Rejects(() => w.DamagedItems.ReturnRepairedAsync(first));
     Equal(4, w.Store.Find<Product>(productId)!.Quantity);
+});
+await Test("one unreserved unit can be registered and repaired exactly once", async w =>
+{
+    var productId = await w.Suit(quantity: 1);
+    await w.DamagedItems.RegisterAsync(productId, "تمزق", "");
+    Equal(0, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(1, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+    var damageId = await w.Store.ReadAsync(s => s.All<DamagedItem>().Single().Id);
+    await w.DamagedItems.ReturnRepairedAsync(damageId);
+    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(DamagedItemStatus.RepairedAndReturned, w.Store.Find<DamagedItem>(damageId)!.Status);
+    await Rejects(() => w.DamagedItems.ReturnRepairedAsync(damageId));
+    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+});
+await Test("a fully reserved single unit reports the booking reason without changing stock or history", async w =>
+{
+    var productId = await w.Suit(quantity: 1);
+    await w.Book(await w.Customer(), productId, 3, 5);
+    var message = await RejectsWithMessage(() => w.DamagedItems.RegisterAsync(productId, "تمزق", ""));
+    Equal("لا يمكن تسجيل هذه القطعة كتالفة لأنها مرتبطة بحجز قائم.", message);
+    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+});
+await Test("one unreserved unit can be damaged when one of two units is reserved", async w =>
+{
+    var productId = await w.Suit(quantity: 2);
+    await w.Book(await w.Customer(), productId, 3, 5);
+    await w.DamagedItems.RegisterAsync(productId, "تمزق", "");
+    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(1, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+    var message = await RejectsWithMessage(() => w.DamagedItems.RegisterAsync(productId, "بقعة", ""));
+    Equal("لا يمكن تسجيل هذه القطعة كتالفة لأنها مرتبطة بحجز قائم.", message);
+    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(1, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+});
+await Test("zero stock reports stock shortage and care restriction reports care state", async w =>
+{
+    var noStockId = await w.Suit(quantity: 0);
+    var stockMessage = await RejectsWithMessage(() => w.DamagedItems.RegisterAsync(noStockId, "تمزق", ""));
+    Equal("لا توجد كمية متاحة من هذه القطعة للتسجيل في الهوالك.", stockMessage);
+    Equal(0, w.Store.Find<Product>(noStockId)!.Quantity);
+    Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+
+    var careId = await w.Suit(code: "CARE-1", quantity: 2);
+    await w.Inventory.SetCareAsync(careId, CareState.Cleaning);
+    var careMessage = await RejectsWithMessage(() => w.DamagedItems.RegisterAsync(careId, "تمزق", ""));
+    Equal("لا يمكن تسجيل هذه القطعة حاليًا لأنها تحت التجهيز أو الرعاية.", careMessage);
+    Equal(2, w.Store.Find<Product>(careId)!.Quantity);
+    Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
+});
+await Test("damaged-items workflow shows the service reservation reason to the employee", async w =>
+{
+    var productId = await w.Suit(quantity: 1);
+    await w.Book(await w.Customer(), productId, 3, 5);
+    var notifier = new RecordingNotifier();
+    var dialogs = new NoopDialogService { ConfirmResult = true };
+    var ui = new Ui(notifier, dialogs, new QuietUiSounds(), new TestErrorLog());
+    var page = new DamagedItemsViewModel(ui, w.DamagedItems, w.Inventory, w.Images);
+    await page.LoadAsync();
+    page.SelectedProduct = w.Store.Find<Product>(productId);
+    page.Reason = "تمزق";
+    await page.RegisterCommand.ExecuteAsync(null);
+    Check(notifier.Messages.Any(m => m.Kind == ToastKind.Warning &&
+        m.Message == "لا يمكن تسجيل هذه القطعة كتالفة لأنها مرتبطة بحجز قائم."),
+        "employee notification must explain that the unit is reserved");
+    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
 });
 await Test("damaged product picker searches, filters eligibility, and returns only confirmed selection", async w =>
 {
