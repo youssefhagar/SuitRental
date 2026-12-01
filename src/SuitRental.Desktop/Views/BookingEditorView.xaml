@@ -79,29 +79,21 @@
                                                 <DockPanel>
                                                     <Border DockPanel.Dock="Right" Style="{StaticResource BookingReadOnlyPrice}"><TextBlock Text="{Binding SelectedPrice}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border>
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                <TextBlock Text="  مطلوب" Foreground="{StaticResource Danger}" Visibility="{Binding IsRequired, Converter={StaticResource Show}}"/>
-                                                    <TextBlock Text="  اختياري" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsRequired, Converter={StaticResource Show}, ConverterParameter=not}"/>
                                                 </DockPanel>
-                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}"/>
-                                                <TextBlock Text="{Binding SelectedName}"/>
-                                                <TextBlock Text="{Binding StateLabel}" Foreground="{StaticResource Warning}"/>
-                                                <ComboBox ItemsSource="{Binding ReplacementChoices}" DisplayMemberPath="Display" SelectedItem="{Binding ReplacementChoice, Mode=TwoWay}" IsEnabled="{Binding IsLocked, Converter={StaticResource Show}, ConverterParameter=not}" ToolTip="اختر بديلاً مع الاحتفاظ بارتباطه بالمكون الأصلي">
+                                                <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+                                                <TextBlock Text="تبديل القطعة" Style="{StaticResource Label}" Margin="0,4,0,2"/>
+                                                <ComboBox ItemsSource="{Binding ReplacementChoices}" DisplayMemberPath="Display" SelectedItem="{Binding ReplacementChoice, Mode=TwoWay}" IsEnabled="{Binding IsLocked, Converter={StaticResource Show}, ConverterParameter=not}">
                                                     <ComboBox.ItemContainerStyle><Style TargetType="ComboBoxItem"><Setter Property="IsEnabled" Value="{Binding CanSelect}"/></Style></ComboBox.ItemContainerStyle>
                                                 </ComboBox>
                                                 <CheckBox Content="إزالة المكون الاختياري" IsChecked="{Binding IsRemoved, Mode=TwoWay}" IsEnabled="{Binding IsLocked, Converter={StaticResource Show}, ConverterParameter=not}" Visibility="{Binding IsRequired, Converter={StaticResource Show}, ConverterParameter=not}"/>
-                                                <TextBlock Text="تم الاستبدال" Foreground="{StaticResource Warning}" Visibility="{Binding IsReplaced, Converter={StaticResource Show}}"/>
                                                 <TextBlock Text="{Binding DataContext.ValidationError, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Foreground="{StaticResource Danger}" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <DockPanel Margin="0,6,0,0" IsEnabled="{Binding IsHistoricalLocked, Converter={StaticResource Show}, ConverterParameter=not}">
-                                    <Button DockPanel.Dock="Left" Content="إضافة قطعة للطقم" Command="{Binding DataContext.AddAdditionalProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <ComboBox ItemsSource="{Binding DataContext.AdditionalProducts, RelativeSource={RelativeSource AncestorType=UserControl}}" DisplayMemberPath="Display" SelectedItem="{Binding DataContext.SelectedAdditionalProduct, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                                </DockPanel>
                                 <ItemsControl ItemsSource="{Binding AdditionalProducts}">
                                     <ItemsControl.ItemTemplate><DataTemplate>
-                                        <DockPanel Margin="3"><Button DockPanel.Dock="Left" Content="إزالة" Command="{Binding DataContext.RemoveAdditionalProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/><TextBlock Text="{Binding Option.Display}"/><Border Style="{StaticResource BookingReadOnlyPrice}" Margin="8,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border></DockPanel>
+                                        <DockPanel Margin="3"><TextBlock Text="{Binding Option.Display}"/><Border Style="{StaticResource BookingReadOnlyPrice}" Margin="8,0"><TextBlock Text="{Binding Price}" Style="{StaticResource BookingReadOnlyPriceText}"/></Border></DockPanel>
                                     </DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>

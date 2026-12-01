@@ -50,8 +50,7 @@
                                         <ItemsControl.ItemTemplate><DataTemplate>
                                             <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="5">
                                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                    <StackPanel><DockPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="  &#x645;&#x637;&#x644;&#x648;&#x628;" Foreground="{StaticResource Danger}" Visibility="{Binding IsRequired, Converter={StaticResource Show}}"/></DockPanel>
-                                                        <TextBlock Text="{Binding SelectedName}"/>
+                                                    <StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                                         <TextBlock Text="{Binding StateLabel}" Style="{StaticResource Muted}"/>
                                                         <TextBlock Text="&#x62D;&#x630;&#x641; &#x627;&#x62E;&#x62A;&#x64A;&#x627;&#x631;&#x64A;" Foreground="{StaticResource Warning}" Visibility="{Binding IsRemoved, Converter={StaticResource Show}}"/>
                                                     </StackPanel>

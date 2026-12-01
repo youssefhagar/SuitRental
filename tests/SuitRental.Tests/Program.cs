@@ -570,6 +570,32 @@ await Test("booking outfit price displays are not editable input controls", _ =>
     Check(createPage.Descendants(presentation + "Button").Any(x =>
         ((string?)x.Attribute("Command"))?.Contains("ReviewCommand", StringComparison.Ordinal) == true &&
         (string?)x.Attribute("Style") == "{StaticResource Primary}"), "booking confirmation lost its gold primary style");
+    Check(!editor.Descendants(presentation + "Button").Any(x =>
+        ((string?)x.Attribute("Command"))?.Contains("AdditionalProduct", StringComparison.Ordinal) == true),
+        "booking editor still exposes an add/remove outfit component action");
+    Check(!editor.Descendants(presentation + "Button").Any(x =>
+        ((string?)x.Attribute("Content"))?.Contains("إضافة قطعة للطقم", StringComparison.Ordinal) == true),
+        "booking editor still displays the add component button");
+    Check(editor.Descendants(presentation + "ComboBox").Any(x =>
+        (string?)x.Attribute("ItemsSource") == "{Binding ReplacementChoices}" &&
+        (string?)x.Attribute("DisplayMemberPath") == "Display"),
+        "component replacement selector is missing or does not display product names");
+    Check(editor.Descendants(presentation + "TextBlock").Any(x =>
+        (string?)x.Attribute("Text") == "\u062A\u0628\u062F\u064A\u0644 \u0627\u0644\u0642\u0637\u0639\u0629"),
+        "component replacement selector is missing its clear label");
+    var componentItems = editor.Descendants(presentation + "ItemsControl")
+        .Where(x => (string?)x.Attribute("ItemsSource") == "{Binding Components}");
+    Check(componentItems.All(list => !list.Descendants(presentation + "TextBlock").Any(x =>
+        ((string?)x.Attribute("Text"))?.Contains("SelectedName", StringComparison.Ordinal) == true ||
+        ((string?)x.Attribute("Text"))?.Contains("Detail", StringComparison.Ordinal) == true)),
+        "component display repeats product details");
+    Check(editor.Descendants(presentation + "Button").Any(x =>
+        ((string?)x.Attribute("Command"))?.Contains("OpenOutfitPickerCommand", StringComparison.Ordinal) == true) &&
+        editor.Descendants(presentation + "Button").Any(x =>
+            ((string?)x.Attribute("Command"))?.Contains("OpenIndependentProductPickerCommand", StringComparison.Ordinal) == true),
+        "outfit or independent rental product picker is missing");
+    Check(editor.Descendants(presentation + "TextBlock").Any(x =>
+        (string?)x.Attribute("Text") == "{Binding StatusLabel}"), "compact component status is missing");
     return Task.CompletedTask;
 });
 await Test("employee booking rejects a supplied ready-made outfit price override", async w =>
@@ -624,6 +650,18 @@ await Test("valid outfit booking persists the trusted calculated price", async w
     var saved = await w.Store.ReadAsync(s => s.Require<Booking>(id, "missing"));
     Equal(640m, saved.Total); Equal(640m, saved.OutfitSnapshots.Single().FinalPrice);
     Equal(120m, saved.Items.Single().Price);
+});
+await Test("new outfit booking rejects an arbitrary added component", async w =>
+{
+    var setup = await CreateFixedOutfit(w, 640m, 120m);
+    var extraProductId = await w.Suit(rent: 900m);
+    var request = SpoofedComposition(setup.OutfitId, setup.ProductId, setup.ComponentId, 640m);
+    request.AdditionalProducts = [new(Snapshot(extraProductId, 900m))];
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft
+    {
+        CustomerId = setup.CustomerId, PickupDate = w.Day(2), ReturnDate = w.Day(3), OutfitCompositions = [request]
+    }));
+    Equal(0, await w.Store.ReadAsync(s => s.All<Booking>().Count));
 });
 await Test("employee cannot override an independent rental item price", async w =>
 {
@@ -922,6 +960,13 @@ await Test("outfit and independent product sessions support multi-select, catego
     Equal(Ar.Money(1100m), editor.OutfitPickerTotal);
     editor.ConfirmOutfitPickerCommand.Execute(null);
     Equal(2, editor.OutfitCompositions.Count);
+    Check(editor.OutfitCompositions.Select(x => x.OutfitId).Distinct().Count() == 2,
+        "each selected outfit must retain its own identity");
+    Check(editor.OutfitCompositions.All(x => x.Components.Count == 1 && x.Components.Single().IsRequired),
+        "each selected outfit must retain its own predefined required component");
+    Check(editor.OutfitCompositions.Any(x => x.OutfitName == "Outfit A" && x.Total == 500m) &&
+        editor.OutfitCompositions.Any(x => x.OutfitName == "Outfit B" && x.Total == 600m),
+        "each selected outfit must retain its own calculated price");
 
     editor.OpenOutfitPickerCommand.Execute(null);
     editor.OutfitPickerItems.Single(x => x.Name == "Outfit C").IsSelected = true;
@@ -933,6 +978,8 @@ await Test("outfit and independent product sessions support multi-select, catego
     Equal(3, editor.OutfitPickerSelectionSummary.Count);
     editor.ConfirmOutfitPickerCommand.Execute(null);
     Equal(3, editor.OutfitCompositions.Count);
+    Check(editor.OutfitCompositions.Any(x => x.OutfitName == "Outfit C" && x.Total == 700m && x.Components.Count == 1),
+        "newly selected outfit did not keep its own component and calculated price");
     editor.OpenOutfitPickerCommand.Execute(null);
     editor.ConfirmOutfitPickerCommand.Execute(null);
     Equal(3, editor.OutfitCompositions.Count);

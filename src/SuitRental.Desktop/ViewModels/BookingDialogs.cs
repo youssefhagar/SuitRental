@@ -71,7 +71,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
     private string _selectionError = "";
     private OutfitCatalogChoice? _selectedOutfit;
     private BookingProductOption? _selectedIndependentProduct;
-    private BookingProductOption? _selectedAdditionalProduct;
     private bool _availableOnly = true;
     private string _discount = "", _extra = "", _extraNote = "", _notes = "", _deposit = "";
     private Option<PaymentMethod> _depositMethod = Options.Methods[0];
@@ -97,8 +96,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
         RemoveOutfitCommand = new RelayCommand<BookingOutfitEditorState>(RemoveOutfit);
         AddIndependentProductCommand = new RelayCommand(AddIndependentProduct);
         RemoveIndependentProductCommand = Commands.For<LineEdit>(l => Toggle(l.Suit));
-        AddAdditionalProductCommand = new RelayCommand<BookingOutfitEditorState>(AddAdditionalProduct);
-        RemoveAdditionalProductCommand = new RelayCommand<BookingAdditionalProductEditorState>(RemoveAdditionalProduct);
         ToggleSuitCommand = Commands.For<SuitChoice>(Toggle);
         RemoveLineCommand = Commands.For<LineEdit>(l => Toggle(l.Suit));
     }
@@ -118,7 +115,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public ObservableCollection<OutfitCatalogChoice> OutfitChoices { get; } = new();
     public ObservableCollection<BookingProductOption> ProductOptions { get; } = new();
     public ObservableCollection<BookingProductOption> IndependentProducts { get; } = new();
-    public ObservableCollection<BookingProductOption> AdditionalProducts { get; } = new();
     public ObservableCollection<BookingOutfitPickerItem> OutfitPickerItems { get; } = new();
     public ObservableCollection<BookingProductPickerItem> ProductPickerItems { get; } = new();
     public ObservableCollection<string> ProductPickerCategories { get; } = new();
@@ -152,7 +148,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public string ProductSearch { get => _productSearch; set { if (SetProperty(ref _productSearch, value)) FilterProducts(); } }
     public OutfitCatalogChoice? SelectedOutfit { get => _selectedOutfit; set => SetProperty(ref _selectedOutfit, value); }
     public BookingProductOption? SelectedIndependentProduct { get => _selectedIndependentProduct; set => SetProperty(ref _selectedIndependentProduct, value); }
-    public BookingProductOption? SelectedAdditionalProduct { get => _selectedAdditionalProduct; set => SetProperty(ref _selectedAdditionalProduct, value); }
     public bool HasOutfits => OutfitChoices.Count > 0;
     public bool HasSelectedOutfits => OutfitCompositions.Count > 0;
     public bool HasIndependentProducts => Lines.Count > 0;
@@ -169,8 +164,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public IRelayCommand<BookingOutfitEditorState> RemoveOutfitCommand { get; }
     public IRelayCommand AddIndependentProductCommand { get; }
     public IRelayCommand<LineEdit> RemoveIndependentProductCommand { get; }
-    public IRelayCommand<BookingOutfitEditorState> AddAdditionalProductCommand { get; }
-    public IRelayCommand<BookingAdditionalProductEditorState> RemoveAdditionalProductCommand { get; }
     public IRelayCommand<object> ToggleSuitCommand { get; }
     public IRelayCommand<object> RemoveLineCommand { get; }
 
@@ -344,7 +337,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
         var found = ProductOptions.Where(p => p.IsAvailable && !selected.Contains(p.Product.Id) &&
             Input.Matches(ProductSearch, p.Product.Name, p.Product.Code, p.Product.Category, p.Product.Model, p.Product.Size, p.Product.Color)).ToList();
         IndependentProducts.Reset(found);
-        AdditionalProducts.Reset(found);
         if (IsIndependentProductPickerOpen) RefreshProductPickerItems();
     }
 
@@ -658,27 +650,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
 
     private HashSet<int> SelectedBookingProductIds() => Lines.Select(l => l.Suit.Product.Id).Concat(SelectedCompositionProductIds).ToHashSet();
 
-    private void AddAdditionalProduct(BookingOutfitEditorState? outfit)
-    {
-        var option = SelectedAdditionalProduct;
-        if (outfit is null || option is null || outfit.IsHistoricalLocked || !option.IsAvailable ||
-            SelectedBookingProductIds().Contains(option.Product.Id)) return;
-        outfit.AdditionalProducts.Add(new BookingAdditionalProductEditorState(option));
-        SelectedAdditionalProduct = null;
-        FilterProducts();
-        Recalculate();
-    }
-
-    private void RemoveAdditionalProduct(BookingAdditionalProductEditorState? product)
-    {
-        if (product is null) return;
-        var outfit = OutfitCompositions.FirstOrDefault(x => x.AdditionalProducts.Contains(product));
-        if (outfit is null || outfit.IsHistoricalLocked) return;
-        outfit.AdditionalProducts.Remove(product);
-        FilterProducts();
-        Recalculate();
-    }
-
     public BookingDraft CreateDraftForReview() => CreateValidatedDraft();
 
     public void ShowReviewValidationError(string message) => Error = message;
@@ -699,7 +670,6 @@ public sealed class BookingEditorViewModel : DialogViewModel
         SuitSearch = OutfitSearch = ProductSearch = "";
         SelectedOutfit = null;
         SelectedIndependentProduct = null;
-        SelectedAdditionalProduct = null;
         ProductPickerCategory = "الكل";
         Discount = Extra = ExtraNote = Notes = Deposit = "";
         DepositMethod = Options.Methods[0];

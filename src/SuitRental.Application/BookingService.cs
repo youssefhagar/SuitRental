@@ -408,6 +408,8 @@ public sealed class BookingService
                 request.OriginalComponents.Any(component =>
                     !basis.OriginalComponents.Contains(component)))
                 throw new RuleException("The ready-made outfit price or configuration was changed in the booking request.");
+            if (!saved.ContainsKey(request.OutfitId) && request.AdditionalProducts.Count > 0)
+                throw new RuleException("New ready-made outfit bookings must use the outfit's predefined components.");
 
             var replacementIds = request.Replacements.ToDictionary(x => x.OriginalComponentId, x => x.Product.ProductId);
             var replacements = replacementIds.Select(pair =>

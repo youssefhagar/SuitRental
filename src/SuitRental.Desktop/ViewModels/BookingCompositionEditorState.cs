@@ -39,7 +39,6 @@ public sealed class BookingComponentEditorState : ObservableObject
     public BookingOutfitComponent Original { get; }
     public int ComponentId => Original.ComponentId;
     public string Name => Original.OriginalProduct.Name;
-    public string Detail => $"{Original.OriginalProduct.Category} · {Original.OriginalProduct.Size} · {Original.OriginalProduct.Color}";
     public bool IsRequired => Original.IsRequired;
     public bool IsLocked { get; }
     public IReadOnlyList<BookingProductOption> ReplacementChoices { get; }
@@ -50,7 +49,7 @@ public sealed class BookingComponentEditorState : ObservableObject
         {
             if (IsLocked || !SetProperty(ref _selected, value)) return;
             OnPropertyChanged(nameof(IsReplaced)); OnPropertyChanged(nameof(SelectedPrice));
-            OnPropertyChanged(nameof(SelectedName)); OnPropertyChanged(nameof(StateLabel)); _changed();
+            OnPropertyChanged(nameof(StatusLabel)); OnPropertyChanged(nameof(StateLabel)); _changed();
         }
     }
     public bool IsRemoved
@@ -59,14 +58,18 @@ public sealed class BookingComponentEditorState : ObservableObject
         set
         {
             if (IsLocked || IsRequired || !SetProperty(ref _removed, value)) return;
-            OnPropertyChanged(nameof(IsActive)); OnPropertyChanged(nameof(StateLabel)); _changed();
+            OnPropertyChanged(nameof(IsActive)); OnPropertyChanged(nameof(StatusLabel)); OnPropertyChanged(nameof(StateLabel)); _changed();
         }
     }
     public bool IsReplaced => SelectedProduct.ProductId != Original.OriginalProduct.ProductId;
     public bool IsActive => !IsRemoved;
     public string SelectedPrice => Ar.Money(SelectedProduct.RentalPrice);
-    public string SelectedName => SelectedProduct.Name;
-    public string StateLabel => IsRemoved ? "تم حذف المكون الاختياري" : IsReplaced ? $"بديل: {SelectedProduct.Name}" : "المكون الأصلي";
+    public string StatusLabel => IsRemoved ? "مكون اختياري · تمت الإزالة"
+        : IsReplaced ? IsRequired ? "تم تبديل المكون · مطلوب" : "تم تبديل المكون · اختياري"
+        : IsRequired ? "المكون الأصلي · مطلوب" : "مكون اختياري";
+    public string StateLabel => IsRemoved ? "مكون اختياري · تمت الإزالة"
+        : IsReplaced ? $"بديل: {SelectedProduct.Name} · {(IsRequired ? "مطلوب" : "اختياري")}"
+        : IsRequired ? "المكون الأصلي · مطلوب" : "مكون اختياري";
     public BookingProductOption? ReplacementChoice
     {
         get => _replacementChoice;
