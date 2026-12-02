@@ -30,31 +30,46 @@
 
                 <Grid Margin="0,2,0,10">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <Button Grid.Column="0" Command="{Binding OpenOutfitPickerCommand}" IsEnabled="{Binding SuitsEditable}" Padding="0" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
-                        <Border Background="#EEF3FA" BorderBrush="#D7E1EF" BorderThickness="1" CornerRadius="10" Padding="16" MinHeight="112">
-                            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <c:Icon Data="{StaticResource Icon.Shirt}" Width="30" Height="30" Foreground="#29466C" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="&#x627;&#x644;&#x623;&#x637;&#x642;&#x645; &#x627;&#x644;&#x62C;&#x627;&#x647;&#x632;&#x629;" FontSize="17" FontWeight="SemiBold" Foreground="#203B60"/>
-                                    <TextBlock Text="&#x627;&#x62E;&#x62A;&#x631; &#x637;&#x642;&#x645;&#x627;&#x64B; &#x623;&#x648; &#x623;&#x643;&#x62B;&#x631; &#x645;&#x639; &#x645;&#x643;&#x648;&#x646;&#x627;&#x62A;&#x647; &#x648;&#x62A;&#x633;&#x639;&#x64A;&#x631;&#x647;" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4"/>
-                                    <TextBlock Text="&#x627;&#x633;&#x62A;&#x639;&#x631;&#x627;&#x636; &#x627;&#x644;&#x623;&#x637;&#x642;&#x645; &#x2190;" Foreground="#29466C" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </Button>
-                    <Button Grid.Column="2" Command="{Binding OpenIndependentProductPickerCommand}" IsEnabled="{Binding SuitsEditable}" Padding="0" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
-                        <Border Background="#EDF5F2" BorderBrush="#D5E7DF" BorderThickness="1" CornerRadius="10" Padding="16" MinHeight="112">
-                            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <c:Icon Data="{StaticResource Icon.ShoppingBag}" Width="30" Height="30" Foreground="#286B58" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="&#x642;&#x637;&#x639; &#x627;&#x644;&#x625;&#x64A;&#x62C;&#x627;&#x631; &#x627;&#x644;&#x645;&#x646;&#x641;&#x635;&#x644;&#x629;" FontSize="17" FontWeight="SemiBold" Foreground="#205846"/>
-                                    <TextBlock Text="&#x623;&#x636;&#x641; &#x645;&#x646;&#x62A;&#x62C;&#x627;&#x62A; &#x625;&#x64A;&#x62C;&#x627;&#x631; &#x645;&#x633;&#x62A;&#x642;&#x644;&#x629; &#x645;&#x646; &#x627;&#x644;&#x645;&#x62E;&#x632;&#x648;&#x646;" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4"/>
-                                    <TextBlock Text="&#x627;&#x633;&#x62A;&#x639;&#x631;&#x627;&#x636; &#x627;&#x644;&#x642;&#x637;&#x639; &#x2190;" Foreground="#286B58" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </Button>
-                </Grid>
+
+                        <Button Grid.Column="0" Command="{Binding OpenOutfitPickerCommand}" IsEnabled="{Binding SuitsEditable}" Padding="0" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
+                            <Border Background="#DCE9F8" BorderBrush="#7297C5" BorderThickness="1.5" CornerRadius="10" Padding="16" MinHeight="112">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <c:Icon Data="{StaticResource Icon.Shirt}" Width="30" Height="30" Foreground="#174C83" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="&#x627;&#x644;&#x623;&#x637;&#x642;&#x645; &#x627;&#x644;&#x62C;&#x627;&#x647;&#x632;&#x629;" FontSize="17" FontWeight="Bold" Foreground="#173B66"/>
+                                        <TextBlock Text="&#x627;&#x62E;&#x62A;&#x631; &#x637;&#x642;&#x645;&#x627;&#x64B; &#x623;&#x648; &#x623;&#x643;&#x62B;&#x631; &#x645;&#x639; &#x645;&#x643;&#x648;&#x646;&#x627;&#x62A;&#x647; &#x648;&#x62A;&#x633;&#x639;&#x64A;&#x631;&#x647;" Foreground="#405B7B" TextWrapping="Wrap" Margin="0,4"/>
+                                        <TextBlock Text="&#x627;&#x633;&#x62A;&#x639;&#x631;&#x627;&#x636; &#x627;&#x644;&#x623;&#x637;&#x642;&#x645; &#x2190;" Foreground="#174C83" FontWeight="Bold"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Button>
+
+                        <Button Grid.Column="2" Command="{Binding OpenIndependentProductPickerCommand}" IsEnabled="{Binding SuitsEditable}" Padding="0" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
+                            <Border Background="#DCEFE5" BorderBrush="#75AD91" BorderThickness="1.5" CornerRadius="10" Padding="16" MinHeight="112">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <c:Icon Data="{StaticResource Icon.ShoppingBag}" Width="30" Height="30" Foreground="#176B4B" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="&#x642;&#x637;&#x639; &#x627;&#x644;&#x625;&#x64A;&#x62C;&#x627;&#x631; &#x627;&#x644;&#x645;&#x646;&#x641;&#x635;&#x644;&#x629;" FontSize="17" FontWeight="Bold" Foreground="#14543D"/>
+                                        <TextBlock Text="&#x623;&#x636;&#x641; &#x645;&#x646;&#x62A;&#x62C;&#x627;&#x62A; &#x625;&#x64A;&#x62C;&#x627;&#x631; &#x645;&#x633;&#x62A;&#x642;&#x644;&#x629; &#x645;&#x646; &#x627;&#x644;&#x645;&#x62E;&#x632;&#x648;&#x646;" Foreground="#416A56" TextWrapping="Wrap" Margin="0,4"/>
+                                        <TextBlock Text="&#x627;&#x633;&#x62A;&#x639;&#x631;&#x627;&#x636; &#x627;&#x644;&#x642;&#x637;&#x639; &#x2190;" Foreground="#176B4B" FontWeight="Bold"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Button>
+
+                    </Grid>
                 <TextBlock Text="{Binding SelectionError}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" Margin="0,0,0,5"/>
                 <TextBlock Text="&#x627;&#x644;&#x623;&#x637;&#x642;&#x645; &#x627;&#x644;&#x645;&#x62E;&#x62A;&#x627;&#x631;&#x629;" Style="{StaticResource H2}" Margin="0,4,0,5"/>
                 <Border Background="{StaticResource DangerSoft}" Padding="8" CornerRadius="6" Visibility="{Binding CompositionHistoryError, Converter={StaticResource Show}}">
