@@ -2,109 +2,261 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+
     <Grid Margin="20">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
         <!-- Stats while a count is open -->
-        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,14" Visibility="{Binding HasRunning, Converter={StaticResource Show}}">
-            <Border Style="{StaticResource Panel}" Margin="0,0,8,0"><StackPanel><TextBlock Text="قطع الجرد" Style="{StaticResource Muted}"/><TextBlock Text="{Binding TotalCount}" Style="{StaticResource BigValue}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="4,0"><StackPanel><TextBlock Text="المعدود" Style="{StaticResource Muted}"/><TextBlock Text="{Binding CountedCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Info}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="4,0"><StackPanel><TextBlock Text="نقص" Style="{StaticResource Muted}"/><TextBlock Text="{Binding ShortageCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Danger}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="8,0,0,0"><StackPanel><TextBlock Text="زيادة" Style="{StaticResource Muted}"/><TextBlock Text="{Binding SurplusCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Success}"/></StackPanel></Border>
+        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,14"
+                     Visibility="{Binding HasRunning, Converter={StaticResource Show}}">
+            <Border Style="{StaticResource Panel}" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="قطع الجرد" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding TotalCount}" Style="{StaticResource BigValue}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="المعدود" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding CountedCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Info}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="نقص" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding ShortageCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Danger}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="8,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="زيادة" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding SurplusCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Success}"/>
+                </StackPanel>
+            </Border>
         </UniformGrid>
 
         <!-- Stats when the shop has no open count -->
-        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,14" Visibility="{Binding NoRunning, Converter={StaticResource Show}}">
-            <Border Style="{StaticResource Panel}" Margin="0,0,8,0"><StackPanel><TextBlock Text="قطع الإيجار" Style="{StaticResource Muted}"/><TextBlock Text="{Binding RentalProducts}" Style="{StaticResource BigValue}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="4,0"><StackPanel><TextBlock Text="منتجات البيع" Style="{StaticResource Muted}"/><TextBlock Text="{Binding RetailProducts}" Style="{StaticResource BigValue}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="4,0"><StackPanel><TextBlock Text="جردات معتمدة" Style="{StaticResource Muted}"/><TextBlock Text="{Binding CompletedCount}" Style="{StaticResource BigValue}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="8,0,0,0"><StackPanel>
-                <TextBlock Text="آخر جرد معتمد" Style="{StaticResource Muted}"/>
-                <TextBlock Text="{Binding LastCompletedText}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" Margin="0,12,0,0" VerticalAlignment="Center" Visibility="{Binding HasLastCompleted, Converter={StaticResource Show}}"/>
-                <TextBlock Text="لا يوجد بعد" Style="{StaticResource Muted}" Margin="0,12,0,0" Visibility="{Binding NoLastCompleted, Converter={StaticResource Show}}"/>
-            </StackPanel></Border>
+        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,14"
+                     Visibility="{Binding NoRunning, Converter={StaticResource Show}}">
+            <Border Style="{StaticResource Panel}" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="قطع الإيجار" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding RentalProducts}" Style="{StaticResource BigValue}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="منتجات البيع" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding RetailProducts}" Style="{StaticResource BigValue}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="جردات معتمدة" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding CompletedCount}" Style="{StaticResource BigValue}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="8,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="آخر جرد معتمد" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding LastCompletedText}"
+                               FontWeight="SemiBold" FontSize="14"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,12,0,0" VerticalAlignment="Center"
+                               Visibility="{Binding HasLastCompleted, Converter={StaticResource Show}}"/>
+                    <TextBlock Text="لا يوجد بعد" Style="{StaticResource Muted}"
+                               Margin="0,12,0,0"
+                               Visibility="{Binding NoLastCompleted, Converter={StaticResource Show}}"/>
+                </StackPanel>
+            </Border>
         </UniformGrid>
 
         <Grid Grid.Row="1">
+
             <!-- ===================== جرد جارٍ ===================== -->
             <Grid Visibility="{Binding HasRunning, Converter={StaticResource Show}}">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Style="{StaticResource Panel}" Padding="12" Margin="0,0,0,12">
                     <DockPanel LastChildFill="False">
                         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                            <ComboBox Width="140" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" DisplayMemberPath="Label" MinHeight="38"/>
-                            <TextBox Width="220" Margin="10,0,0,0" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث بالاسم أو الكود"/>
+                            <ComboBox Width="140" ItemsSource="{Binding Filters}"
+                                      SelectedItem="{Binding Filter}"
+                                      DisplayMemberPath="Label" MinHeight="38"/>
+                            <TextBox Width="220" Margin="10,0,0,0"
+                                     Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                     c:Ux.Hint="بحث بالاسم أو الكود"/>
                         </StackPanel>
+
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding ExportCommand}" ToolTip="تصدير محضر الجرد إلى Excel" MinHeight="38">
-                                <StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.FileSpreadsheet}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="Excel"/></StackPanel>
+                            <Button Style="{StaticResource ButtonBaseStyle}"
+                                    Command="{Binding ExportCommand}"
+                                    ToolTip="تصدير محضر الجرد إلى Excel" MinHeight="38">
+                                <StackPanel Orientation="Horizontal">
+                                    <c:Icon Data="{StaticResource Icon.FileSpreadsheet}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                    <TextBlock Text="Excel"/>
+                                </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding PrintCommand}" Margin="8,0,0,0" ToolTip="طباعة محضر الجرد أو حفظه PDF" MinHeight="38">
-                                <StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Printer}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="طباعة / PDF"/></StackPanel>
+
+                            <Button Style="{StaticResource ButtonBaseStyle}"
+                                    Command="{Binding PrintCommand}"
+                                    Margin="8,0,0,0"
+                                    ToolTip="طباعة محضر الجرد أو حفظه PDF" MinHeight="38">
+                                <StackPanel Orientation="Horizontal">
+                                    <c:Icon Data="{StaticResource Icon.Printer}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                    <TextBlock Text="طباعة / PDF"/>
+                                </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource SmallNavy}" Content="الباقي مطابق" Command="{Binding MarkRemainingCommand}" Margin="10,0,0,0" MinHeight="38" MinWidth="110" ToolTip="تسجيل كل القطع التي لم تُعدّ بعد كمطابقة للمسجل"/>
-                            <Button Style="{StaticResource DangerOutline}" Content="إلغاء الجرد" Command="{Binding CancelCommand}" Margin="8,0,0,0" MinHeight="38" MinWidth="100"/>
-                            <Button Style="{StaticResource Primary}" Content="اعتماد الجرد" Command="{Binding CompleteCommand}" Margin="8,0,0,0" MinHeight="38" MinWidth="120"/>
+
+                            <Button Style="{StaticResource SmallNavy}"
+                                    Content="الباقي مطابق"
+                                    Command="{Binding MarkRemainingCommand}"
+                                    Margin="10,0,0,0" MinHeight="38" MinWidth="110"
+                                    ToolTip="تسجيل كل القطع التي لم تُعدّ بعد كمطابقة للمسجل"/>
+
+                            <Button Style="{StaticResource DangerOutline}"
+                                    Content="إلغاء الجرد"
+                                    Command="{Binding CancelCommand}"
+                                    Margin="8,0,0,0" MinHeight="38" MinWidth="100"/>
+
+                            <Button Style="{StaticResource Primary}"
+                                    Content="اعتماد الجرد"
+                                    Command="{Binding CompleteCommand}"
+                                    Margin="8,0,0,0" MinHeight="38" MinWidth="120"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
 
-                <Border Grid.Row="1" Background="{StaticResource WarningSoft}" CornerRadius="6" Padding="10,7" Margin="0,0,0,12" Visibility="{Binding HasAdded, Converter={StaticResource Show}}">
-                    <TextBlock Text="{Binding AddedWarning}" Foreground="{StaticResource Warning}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <Border Grid.Row="1" Background="{StaticResource WarningSoft}"
+                        CornerRadius="6" Padding="10,7" Margin="0,0,0,12"
+                        Visibility="{Binding HasAdded, Converter={StaticResource Show}}">
+                    <TextBlock Text="{Binding AddedWarning}"
+                               Foreground="{StaticResource Warning}"
+                               FontWeight="SemiBold" TextWrapping="Wrap"/>
                 </Border>
 
                 <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12">
                     <Grid>
-                        <DataGrid ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}" RowHeight="50">
+                        <DataGrid ItemsSource="{Binding Lines}"
+                                  SelectedItem="{Binding SelectedLine}"
+                                  RowHeight="50">
+
+                            <DataGrid.ColumnHeaderStyle>
+                                <Style TargetType="{x:Type DataGridColumnHeader}">
+                                    <Setter Property="Background" Value="#0F172A"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="FontSize" Value="13"/>
+                                    <Setter Property="Padding" Value="10,8"/>
+                                    <Setter Property="Height" Value="42"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    <Setter Property="BorderBrush" Value="#263449"/>
+                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                </Style>
+                            </DataGrid.ColumnHeaderStyle>
+
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="القطعة" Width="1.5*" SortMemberPath="Product">
-                                    <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-                                        <TextBlock Text="{Binding Product}" Style="{StaticResource Strong}"/>
-                                        <TextBlock Text="{Binding Code}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Product}" Style="{StaticResource Strong}"/>
+                                                <TextBlock Text="{Binding Code}" Style="{StaticResource Muted}"
+                                                           TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="التصنيف" Binding="{Binding Category, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="النوع" Binding="{Binding KindText, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="المسجل" Binding="{Binding SystemQuantity, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="خارج المحل" Binding="{Binding OutQuantity, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
+
+                                <DataGridTextColumn Header="التصنيف" Binding="{Binding Category, Mode=OneWay}"
+                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="النوع" Binding="{Binding KindText, Mode=OneWay}"
+                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="المسجل" Binding="{Binding SystemQuantity, Mode=OneWay}"
+                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="خارج المحل" Binding="{Binding OutQuantity, Mode=OneWay}"
+                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+
                                 <DataGridTemplateColumn Header="المتوقع بالرف" Width="Auto" SortMemberPath="Expected">
-                                    <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                                        <TextBlock Text="{Binding Expected, Mode=OneWay}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Expected, Mode=OneWay}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="المعدود" Binding="{Binding CountedText, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
+
+                                <DataGridTextColumn Header="المعدود" Binding="{Binding CountedText, Mode=OneWay}"
+                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+
                                 <DataGridTemplateColumn Header="النتيجة" Width="Auto" SortMemberPath="StatusText">
-                                    <DataGridTemplateColumn.CellTemplate><DataTemplate><c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="الآن" Binding="{Binding AvailabilityText, Mode=OneWay}" Width="1.1*" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="ملاحظة" Binding="{Binding Note, Mode=OneWay}" Width="*" ElementStyle="{StaticResource CellText}" />
+
+                                <DataGridTextColumn Header="الآن" Binding="{Binding AvailabilityText, Mode=OneWay}"
+                                                    Width="1.1*" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="ملاحظة" Binding="{Binding Note, Mode=OneWay}"
+                                                    Width="*" ElementStyle="{StaticResource CellText}"/>
                             </DataGrid.Columns>
                         </DataGrid>
-                        <TextBlock Style="{StaticResource Empty}" Text="لا توجد قطع مطابقة لهذا البحث أو التصنيف." Visibility="{Binding LinesEmpty, Converter={StaticResource Show}}"/>
+
+                        <TextBlock Style="{StaticResource Empty}"
+                                   Text="لا توجد قطع مطابقة لهذا البحث أو التصنيف."
+                                   Visibility="{Binding LinesEmpty, Converter={StaticResource Show}}"/>
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="3" Style="{StaticResource Panel}" Padding="14" Margin="0,12,0,0" Visibility="{Binding HasSelectedLine, Converter={StaticResource Show}}">
+                <Border Grid.Row="3" Style="{StaticResource Panel}" Padding="14"
+                        Margin="0,12,0,0"
+                        Visibility="{Binding HasSelectedLine, Converter={StaticResource Show}}">
                     <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.6*"/>
+                            <ColumnDefinition Width="1.1*"/>
+                            <ColumnDefinition Width="1.6*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
                         <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
                             <TextBlock Text="القطعة المحددة" Style="{StaticResource Label}" Margin="0"/>
                             <TextBlock Text="{Binding SelectedLine.Product}" Style="{StaticResource Strong}" FontSize="15"/>
                             <TextBlock Text="{Binding SelectedLine.Code}" Style="{StaticResource Muted}"/>
                             <TextBlock Text="{Binding SelectedLineSummary}" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
                         </StackPanel>
+
                         <StackPanel Grid.Column="1" Margin="0,0,10,0">
                             <TextBlock Text="العدد الموجود في المحل" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-                            <TextBox Text="{Binding CountedEntry, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" FlowDirection="LeftToRight"/>
+                            <TextBox Text="{Binding CountedEntry, UpdateSourceTrigger=PropertyChanged}"
+                                     MinHeight="38" FlowDirection="LeftToRight"/>
                         </StackPanel>
+
                         <StackPanel Grid.Column="2" Margin="0,0,10,0">
                             <TextBlock Text="ملاحظة" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-                            <TextBox Text="{Binding NoteEntry, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" c:Ux.Hint="مثال: الكم الأيسر مفقود"/>
+                            <TextBox Text="{Binding NoteEntry, UpdateSourceTrigger=PropertyChanged}"
+                                     MinHeight="38" c:Ux.Hint="مثال: الكم الأيسر مفقود"/>
                         </StackPanel>
+
                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Bottom">
-                            <Button Style="{StaticResource NavyButton}" Content="حفظ العدد" Command="{Binding SaveCountCommand}" MinWidth="120" MinHeight="38"/>
-                            <Button Style="{StaticResource SuccessButton}" Content="مطابق" Command="{Binding MatchCommand}" MinWidth="90" MinHeight="38" Margin="8,0,0,0" ToolTip="تسجيل القطعة مطابقة للكمية المتوقعة"/>
+                            <Button Style="{StaticResource NavyButton}" Content="حفظ العدد"
+                                    Command="{Binding SaveCountCommand}" MinWidth="120" MinHeight="38"/>
+                            <Button Style="{StaticResource SuccessButton}" Content="مطابق"
+                                    Command="{Binding MatchCommand}" MinWidth="90"
+                                    MinHeight="38" Margin="8,0,0,0"
+                                    ToolTip="تسجيل القطعة مطابقة للكمية المتوقعة"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -112,23 +264,42 @@
 
             <!-- ===================== لا يوجد جرد جارٍ ===================== -->
             <Grid Visibility="{Binding NoRunning, Converter={StaticResource Show}}">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Style="{StaticResource Panel}" Padding="16" Margin="0,0,0,12">
                     <DockPanel LastChildFill="True">
-                        <StackPanel DockPanel.Dock="Right" Width="400" Margin="16,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="ملاحظات الجرد (اختياري)" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-                            <TextBox Text="{Binding StartNotes, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="مثال: جرد نهاية ديسمبر"/>
-                            <Button Style="{StaticResource Primary}" Command="{Binding StartCommand}" Margin="0,10,0,0" MinHeight="42" HorizontalAlignment="Stretch">
-                                <StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.ClipboardCheck}" Margin="0,0,8,0" Width="17" Height="17"/><TextBlock Text="بدء جرد جديد"/></StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Width="400"
+                                    Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="ملاحظات الجرد (اختياري)"
+                                       Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding StartNotes, UpdateSourceTrigger=PropertyChanged}"
+                                     c:Ux.Hint="مثال: جرد نهاية ديسمبر"/>
+
+                            <Button Style="{StaticResource Primary}"
+                                    Command="{Binding StartCommand}"
+                                    Margin="0,10,0,0" MinHeight="42"
+                                    HorizontalAlignment="Stretch">
+                                <StackPanel Orientation="Horizontal">
+                                    <c:Icon Data="{StaticResource Icon.ClipboardCheck}" Margin="0,0,8,0" Width="17" Height="17"/>
+                                    <TextBlock Text="بدء جرد جديد"/>
+                                </StackPanel>
                             </Button>
-                            <TextBlock Text="لديك صلاحية عرض الجرد فقط." Style="{StaticResource Muted}" Margin="0,6,0,0" Visibility="{Binding NoPerform, Converter={StaticResource Show}}"/>
+
+                            <TextBlock Text="لديك صلاحية عرض الجرد فقط."
+                                       Style="{StaticResource Muted}" Margin="0,6,0,0"
+                                       Visibility="{Binding NoPerform, Converter={StaticResource Show}}"/>
                         </StackPanel>
+
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="جرد المحل" Style="{StaticResource H2}" Margin="0"/>
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
                                        Text="عند البدء تُثبَّت الكميات المسجلة لكل قطعة كنقطة مرجعية. عدّد ما هو على الرف فعلًا ثم اعتمد الجرد لينسحب الفرق على المخزون — القطع مع العملاء تُحتسب خارج المحل تلقائيًا."/>
-                            <TextBlock Text="{Binding LastCompletedText, StringFormat='آخر جرد معتمد: {0}'}" Style="{StaticResource Muted}" Margin="0,8,0,0" Visibility="{Binding HasLastCompleted, Converter={StaticResource Show}}"/>
+                            <TextBlock Text="{Binding LastCompletedText, StringFormat='آخر جرد معتمد: {0}'}"
+                                       Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                       Visibility="{Binding HasLastCompleted, Converter={StaticResource Show}}"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -137,31 +308,83 @@
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,10">
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                                <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding ExportCommand}" IsEnabled="{Binding HasReportTarget}" ToolTip="تصدير محضر الجرد المحدد إلى Excel">
-                                    <StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.FileSpreadsheet}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تصدير Excel"/></StackPanel>
+                                <Button Style="{StaticResource ButtonBaseStyle}"
+                                        Command="{Binding ExportCommand}"
+                                        IsEnabled="{Binding HasReportTarget}"
+                                        ToolTip="تصدير محضر الجرد المحدد إلى Excel">
+                                    <StackPanel Orientation="Horizontal">
+                                        <c:Icon Data="{StaticResource Icon.FileSpreadsheet}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                        <TextBlock Text="تصدير Excel"/>
+                                    </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding PrintCommand}" IsEnabled="{Binding HasReportTarget}" Margin="8,0,0,0" ToolTip="طباعة محضر الجرد المحدد أو حفظه PDF">
-                                    <StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Printer}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="طباعة / PDF"/></StackPanel>
+
+                                <Button Style="{StaticResource ButtonBaseStyle}"
+                                        Command="{Binding PrintCommand}"
+                                        IsEnabled="{Binding HasReportTarget}"
+                                        Margin="8,0,0,0"
+                                        ToolTip="طباعة محضر الجرد المحدد أو حفظه PDF">
+                                    <StackPanel Orientation="Horizontal">
+                                        <c:Icon Data="{StaticResource Icon.Printer}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                        <TextBlock Text="طباعة / PDF"/>
+                                    </StackPanel>
                                 </Button>
                             </StackPanel>
-                            <TextBox DockPanel.Dock="Right" Width="260" Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث في الجردات السابقة"/>
+
+                            <TextBox DockPanel.Dock="Right" Width="260"
+                                     Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged}"
+                                     c:Ux.Hint="بحث في الجردات السابقة"/>
                         </DockPanel>
+
                         <Grid>
-                            <DataGrid ItemsSource="{Binding HistoryRows}" SelectedItem="{Binding SelectedHistory}" RowHeight="50">
+                            <DataGrid ItemsSource="{Binding HistoryRows}"
+                                      SelectedItem="{Binding SelectedHistory}"
+                                      RowHeight="50">
+
+                                <DataGrid.ColumnHeaderStyle>
+                                    <Style TargetType="{x:Type DataGridColumnHeader}">
+                                        <Setter Property="Background" Value="#0F172A"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="FontSize" Value="13"/>
+                                        <Setter Property="Padding" Value="10,8"/>
+                                        <Setter Property="Height" Value="42"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                        <Setter Property="BorderBrush" Value="#263449"/>
+                                        <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                    </Style>
+                                </DataGrid.ColumnHeaderStyle>
+
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="الرقم" Binding="{Binding Number, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                                    <DataGridTextColumn Header="بدأ" Binding="{Binding Started, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                                    <DataGridTextColumn Header="بواسطة" Binding="{Binding StartedBy, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
+                                    <DataGridTextColumn Header="الرقم" Binding="{Binding Number, Mode=OneWay}"
+                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="بدأ" Binding="{Binding Started, Mode=OneWay}"
+                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="بواسطة" Binding="{Binding StartedBy, Mode=OneWay}"
+                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+
                                     <DataGridTemplateColumn Header="الحالة" Width="Auto">
-                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="القطع" Binding="{Binding LineCount, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                                    <DataGridTextColumn Header="النتيجة" Binding="{Binding Result, Mode=OneWay}" Width="1.4*" ElementStyle="{StaticResource CellText}" />
-                                    <DataGridTextColumn Header="انتهى" Binding="{Binding Finished, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                                    <DataGridTextColumn Header="ملاحظات" Binding="{Binding Notes, Mode=OneWay}" Width="*" ElementStyle="{StaticResource CellText}" />
+
+                                    <DataGridTextColumn Header="القطع" Binding="{Binding LineCount, Mode=OneWay}"
+                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="النتيجة" Binding="{Binding Result, Mode=OneWay}"
+                                                        Width="1.4*" ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="انتهى" Binding="{Binding Finished, Mode=OneWay}"
+                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="ملاحظات" Binding="{Binding Notes, Mode=OneWay}"
+                                                        Width="*" ElementStyle="{StaticResource CellText}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <TextBlock Style="{StaticResource Empty}" Text="لم يُجرَ أي جرد بعد. ابدأ أول جرد من الأعلى." Visibility="{Binding HistoryEmpty, Converter={StaticResource Show}}"/>
+
+                            <TextBlock Style="{StaticResource Empty}"
+                                       Text="لم يُجرَ أي جرد بعد. ابدأ أول جرد من الأعلى."
+                                       Visibility="{Binding HistoryEmpty, Converter={StaticResource Show}}"/>
                         </Grid>
                     </DockPanel>
                 </Border>
