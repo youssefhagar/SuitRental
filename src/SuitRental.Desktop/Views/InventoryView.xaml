@@ -5,18 +5,55 @@
 
     <DockPanel Margin="20">
         <DockPanel DockPanel.Dock="Top">
-            <Button Style="{StaticResource NavyButton}" Command="{Binding AddCommand}" IsEnabled="{Binding CanAddProduct}" DockPanel.Dock="Left" VerticalAlignment="Bottom" Margin="10,0,0,8"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Plus}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="إضافة قطعة"/></StackPanel></Button>
+            <Button Style="{StaticResource NavyButton}" Command="{Binding AddCommand}" IsEnabled="{Binding CanAddProduct}" DockPanel.Dock="Left" VerticalAlignment="Bottom" Margin="10,0,0,8">
+                <StackPanel Orientation="Horizontal">
+                    <c:Icon Data="{StaticResource Icon.Plus}" Margin="0,0,8,0" Width="16" Height="16"/>
+                    <TextBlock Text="إضافة قطعة"/>
+                </StackPanel>
+            </Button>
+
             <WrapPanel>
-                <StackPanel Margin="0,0,10,8"><TextBlock Text="بحث" Style="{StaticResource Muted}"/><Grid Width="220"><TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="الاسم، الكود، الموديل، اللون"/></Grid></StackPanel>
-                <StackPanel Margin="0,0,10,8"><TextBlock Text="التصنيف" Style="{StaticResource Muted}"/><ComboBox Width="130" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}"/></StackPanel>
-                <StackPanel Margin="0,0,10,8"><TextBlock Text="المقاس" Style="{StaticResource Muted}"/><ComboBox Width="90" ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size}"/></StackPanel>
-                <StackPanel Margin="0,0,10,8"><TextBlock Text="الحالة" Style="{StaticResource Muted}"/><ComboBox Width="130" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status}"/></StackPanel>
-                <StackPanel Margin="0,0,10,8"><TextBlock Text="التوفر" Style="{StaticResource Muted}"/><ComboBox Width="160" ItemsSource="{Binding Availabilities}" SelectedItem="{Binding AvailabilityChoice}"/></StackPanel>
-                <StackPanel Margin="0,0,10,8" Visibility="{Binding ByDates, Converter={StaticResource Show}}"><TextBlock Text="من" Style="{StaticResource Muted}"/><DatePicker Width="130" SelectedDate="{Binding From}"/></StackPanel>
-                <StackPanel Margin="0,0,10,8" Visibility="{Binding ByDates, Converter={StaticResource Show}}"><TextBlock Text="إلى" Style="{StaticResource Muted}"/><DatePicker Width="130" SelectedDate="{Binding To}"/></StackPanel>
+                <StackPanel Margin="0,0,10,8">
+                    <TextBlock Text="بحث" Style="{StaticResource Muted}"/>
+                    <Grid Width="220">
+                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="الاسم، الكود، الموديل، اللون"/>
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,10,8">
+                    <TextBlock Text="التصنيف" Style="{StaticResource Muted}"/>
+                    <ComboBox Width="130" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,10,8">
+                    <TextBlock Text="المقاس" Style="{StaticResource Muted}"/>
+                    <ComboBox Width="90" ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,10,8">
+                    <TextBlock Text="الحالة" Style="{StaticResource Muted}"/>
+                    <ComboBox Width="130" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,10,8">
+                    <TextBlock Text="التوفر" Style="{StaticResource Muted}"/>
+                    <ComboBox Width="160" ItemsSource="{Binding Availabilities}" SelectedItem="{Binding AvailabilityChoice}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,10,8" Visibility="{Binding ByDates, Converter={StaticResource Show}}">
+                    <TextBlock Text="من" Style="{StaticResource Muted}"/>
+                    <DatePicker Width="130" SelectedDate="{Binding From}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,10,8" Visibility="{Binding ByDates, Converter={StaticResource Show}}">
+                    <TextBlock Text="إلى" Style="{StaticResource Muted}"/>
+                    <DatePicker Width="130" SelectedDate="{Binding To}"/>
+                </StackPanel>
+
                 <Button Style="{StaticResource Link}" Content="مسح الفلاتر" Command="{Binding ClearCommand}" VerticalAlignment="Bottom" Margin="0,0,0,13"/>
             </WrapPanel>
         </DockPanel>
+
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                 <CheckBox Content="عرض المؤرشف" IsChecked="{Binding ShowArchived}" Margin="0,0,18,0"/>
@@ -29,114 +66,209 @@
         <Border DockPanel.Dock="Left" Width="290" Margin="14,0,0,0" Style="{StaticResource Panel}" Padding="14">
             <Grid>
                 <TextBlock Style="{StaticResource Empty}" Text="اختر قطعة لعرض تفاصيلها." Visibility="{Binding NoSelection, Converter={StaticResource Show}}"/>
+
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource Show}}">
                     <StackPanel>
                         <c:ProductImage Path="{Binding Selected.ImagePath}" DecodeWidth="520" Width="Auto" Height="240"/>
                         <TextBlock Text="{Binding Selected.Name}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" Margin="0,10,0,0"/>
                         <TextBlock Text="{Binding Selected.Code}" Style="{StaticResource Muted}"/>
                         <c:StatusChip Text="{Binding Selected.StatusText}" Tone="{Binding Selected.Tone}" Margin="0,6"/>
+
                         <Button Style="{StaticResource Link}" Command="{Binding OpenBookingCommand}" Visibility="{Binding Selected.HasBooking, Converter={StaticResource Show}}">
                             <TextBlock Text="{Binding Selected.BookingText}" TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource Info}"/>
                         </Button>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Category}" FontWeight="Bold" />
-    <TextBlock Text="التصنيف" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Model}" FontWeight="Bold" />
-    <TextBlock Text="الموديل" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Size}" FontWeight="Bold" />
-    <TextBlock Text="المقاس" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Color}" FontWeight="Bold" />
-    <TextBlock Text="اللون" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Kind}" FontWeight="Bold" />
-    <TextBlock Text="النوع" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Rent}" FontWeight="Bold" />
-    <TextBlock Text="سعر الإيجار" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Sale}" FontWeight="Bold" />
-    <TextBlock Text="سعر البيع" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Cost}" FontWeight="Bold" />
-    <TextBlock Text="تكلفة الشراء" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Quantity}" FontWeight="Bold" />
-    <TextBlock Text="الكمية" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Condition}" FontWeight="Bold" />
-    <TextBlock Text="الجودة" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
-                        <DockPanel Margin="0,3" >
-    <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Care}" FontWeight="Bold" />
-    <TextBlock Text="العناية" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-</DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Category}" FontWeight="Bold"/>
+                            <TextBlock Text="التصنيف" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Model}" FontWeight="Bold"/>
+                            <TextBlock Text="الموديل" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Size}" FontWeight="Bold"/>
+                            <TextBlock Text="المقاس" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Color}" FontWeight="Bold"/>
+                            <TextBlock Text="اللون" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Kind}" FontWeight="Bold"/>
+                            <TextBlock Text="النوع" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Rent}" FontWeight="Bold"/>
+                            <TextBlock Text="سعر الإيجار" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Sale}" FontWeight="Bold"/>
+                            <TextBlock Text="سعر البيع" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Cost}" FontWeight="Bold"/>
+                            <TextBlock Text="تكلفة الشراء" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Quantity}" FontWeight="Bold"/>
+                            <TextBlock Text="الكمية" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Condition}" FontWeight="Bold"/>
+                            <TextBlock Text="الجودة" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Care}" FontWeight="Bold"/>
+                            <TextBlock Text="العناية" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
                         <TextBlock Text="{Binding Selected.Notes}" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
 
                         <StackPanel Visibility="{Binding Selected.CanSetCare, Converter={StaticResource Show}, FallbackValue=Collapsed}">
                             <TextBlock Text="تغيير حالة العناية" Style="{StaticResource Label}"/>
                             <ItemsControl ItemsSource="{Binding CareStates}" IsTabStop="False">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate><DataTemplate>
-                                    <Button Style="{StaticResource Small}" Content="{Binding Label}" Margin="0,0,4,4"
-                                            Command="{Binding DataContext.SetCareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                </DataTemplate></ItemsControl.ItemTemplate>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource Small}" Content="{Binding Label}" Margin="0,0,4,4"
+                                                Command="{Binding DataContext.SetCareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
 
-                        <Button Style="{StaticResource Primary}" Command="{Binding BookCommand}" Margin="0,12,0,0" Visibility="{Binding Selected.CanBook, Converter={StaticResource Show}, FallbackValue=Collapsed}"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.CalendarDays}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حجز هذه القطعة"/></StackPanel></Button>
-                        <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding EditCommand}" IsEnabled="{Binding CanEditProduct}" Margin="0,8,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Pencil}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تعديل"/></StackPanel></Button>
-                        <Button Style="{StaticResource DangerOutline}" Command="{Binding RemoveCommand}" Margin="0,8,0,0" Visibility="{Binding Selected.IsActive, Converter={StaticResource Show}, FallbackValue=Collapsed}"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Trash2}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حذف أو أرشفة"/></StackPanel></Button>
-                        <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding RestoreCommand}" Margin="0,8,0,0" Visibility="{Binding Selected.IsArchived, Converter={StaticResource Show}, FallbackValue=Collapsed}"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.ArchiveRestore}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="استعادة من الأرشيف"/></StackPanel></Button>
+                        <Button Style="{StaticResource Primary}" Command="{Binding BookCommand}" Margin="0,12,0,0" Visibility="{Binding Selected.CanBook, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+                            <StackPanel Orientation="Horizontal">
+                                <c:Icon Data="{StaticResource Icon.CalendarDays}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                <TextBlock Text="حجز هذه القطعة"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding EditCommand}" IsEnabled="{Binding CanEditProduct}" Margin="0,8,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <c:Icon Data="{StaticResource Icon.Pencil}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                <TextBlock Text="تعديل"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource DangerOutline}" Command="{Binding RemoveCommand}" Margin="0,8,0,0" Visibility="{Binding Selected.IsActive, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+                            <StackPanel Orientation="Horizontal">
+                                <c:Icon Data="{StaticResource Icon.Trash2}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                <TextBlock Text="حذف أو أرشفة"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding RestoreCommand}" Margin="0,8,0,0" Visibility="{Binding Selected.IsArchived, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+                            <StackPanel Orientation="Horizontal">
+                                <c:Icon Data="{StaticResource Icon.ArchiveRestore}" Margin="0,0,8,0" Width="16" Height="16"/>
+                                <TextBlock Text="استعادة من الأرشيف"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
         </Border>
 
         <Grid>
-            <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" RowHeight="62" Visibility="{Binding Table, Converter={StaticResource Show}}">
-                <DataGrid.RowStyle><Style TargetType="DataGridRow">
-    <EventSetter Event="MouseDoubleClick" Handler="OnRowDoubleClick"/>
-</Style></DataGrid.RowStyle>
+            <DataGrid ItemsSource="{Binding Rows}"
+                      SelectedItem="{Binding Selected}"
+                      RowHeight="62"
+                      Visibility="{Binding Table, Converter={StaticResource Show}}">
+
+                <!-- Table Header Styling -->
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="#0F172A"/>
+                        <Setter Property="Foreground" Value="#FFFFFF"/>
+                        <Setter Property="FontWeight" Value="Bold"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Padding" Value="12,10"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="BorderBrush" Value="#334155"/>
+                        <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <EventSetter Event="MouseDoubleClick" Handler="OnRowDoubleClick"/>
+                    </Style>
+                </DataGrid.RowStyle>
+
                 <DataGrid.Columns>
+
                     <DataGridTemplateColumn Header="الصورة" Width="68">
-                        <DataGridTemplateColumn.CellTemplate><DataTemplate><c:ProductImage Path="{Binding ImagePath}" Width="46" Height="52"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <c:ProductImage Path="{Binding ImagePath}" Width="46" Height="52"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
+
                     <DataGridTemplateColumn Header="القطعة" Width="*" SortMemberPath="Code">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-        <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}"/>
-        <TextBlock Text="{Binding Code}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-    </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding Code}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
                     <DataGridTemplateColumn Header="التصنيف" Width="Auto" SortMemberPath="Category">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-        <TextBlock Text="{Binding Category}" Style="{StaticResource Strong}"/>
-        <TextBlock Text="{Binding Model}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-    </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
-                    <DataGridTextColumn Header="المقاس" Binding="{Binding Size, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="اللون" Binding="{Binding Color, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Category}" Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding Model}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="المقاس" Binding="{Binding Size, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                    <DataGridTextColumn Header="اللون" Binding="{Binding Color, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}"/>
+
                     <DataGridTemplateColumn Header="الحالة" Width="Auto" SortMemberPath="StatusText">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
-                    <DataGridTextColumn Header="الإيجار" Binding="{Binding Rent, Mode=OneWay}" Width="Auto" SortMemberPath="RentValue" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="الكمية" Binding="{Binding Quantity, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="الإيجار" Binding="{Binding Rent, Mode=OneWay}" Width="Auto" SortMemberPath="RentValue" ElementStyle="{StaticResource CellText}"/>
+                    <DataGridTextColumn Header="الكمية" Binding="{Binding Quantity, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}"/>
+
                 </DataGrid.Columns>
             </DataGrid>
+
             <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource Tile}"
-                     Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="{Binding Gallery, Converter={StaticResource Show}}">
-                <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                     Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     Visibility="{Binding Gallery, Converter={StaticResource Show}}">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Width="150">
@@ -149,6 +281,7 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+
             <TextBlock Style="{StaticResource Empty}" Text="{Binding EmptyText}" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"/>
         </Grid>
     </DockPanel>
