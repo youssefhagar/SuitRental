@@ -28,7 +28,9 @@
                 <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Navy}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Frame" Property="Opacity" Value="0.5"/>
+                <Setter TargetName="Frame" Property="Background" Value="{StaticResource NeutralSoft}"/>
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource LineStrong}"/>
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -156,6 +158,7 @@
           </Border>
 
           <Button Click="OnSubmit" IsDefault="True" IsEnabled="{Binding CanSubmit}"
+                  Style="{StaticResource ButtonBaseStyle}"
                   Background="{StaticResource Gold}" BorderBrush="{StaticResource Gold}" Foreground="{StaticResource NavyDark}"
                   FontSize="14" FontWeight="Bold" MinHeight="46" Margin="0,4,0,0" TabIndex="5">
             <Grid MinWidth="150">

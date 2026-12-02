@@ -12,8 +12,8 @@
         <WrapPanel Margin="0,0,0,12">
             <Button Style="{StaticResource NavyButton}" Content="{Binding Row.NextActionText}" Command="{Binding NextStepCommand}" Margin="0,0,8,6" Visibility="{Binding CanNextStep, Converter={StaticResource Show}}"/>
             <Button Style="{StaticResource Primary}" Content="تسجيل دفعة" Command="{Binding PayCommand}" Margin="0,0,8,6" Visibility="{Binding CanPay, Converter={StaticResource Show}}"/>
-            <Button Content="تعديل الحجز" Command="{Binding EditCommand}" Margin="0,0,8,6" Visibility="{Binding CanEdit, Converter={StaticResource Show}}"/>
-            <Button Content="رد مبلغ" Command="{Binding RefundCommand}" Margin="0,0,8,6" Visibility="{Binding CanRefund, Converter={StaticResource Show}}"/>
+            <Button Style="{StaticResource ButtonBaseStyle}" Background="{StaticResource Navy}" BorderBrush="{StaticResource Navy}" Foreground="White" Content="تعديل الحجز" Command="{Binding EditCommand}" Margin="0,0,8,6" Visibility="{Binding CanEdit, Converter={StaticResource Show}}"/>
+            <Button Style="{StaticResource ButtonBaseStyle}" Foreground="{StaticResource Danger}" BorderBrush="{StaticResource Danger}" Content="رد مبلغ" Command="{Binding RefundCommand}" Margin="0,0,8,6" Visibility="{Binding CanRefund, Converter={StaticResource Show}}"/>
             <Button Style="{StaticResource DangerOutline}" Content="إلغاء الحجز" Command="{Binding CancelBookingCommand}" Margin="0,0,8,6" Visibility="{Binding CanCancel, Converter={StaticResource Show}}"/>
         </WrapPanel>
         <Grid>
