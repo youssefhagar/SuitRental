@@ -115,6 +115,7 @@ public sealed class World
     public BookingService Bookings { get; }
     public InventoryService Inventory { get; }
     public DamagedItemsService DamagedItems { get; }
+    public StocktakeService Stocktake { get; }
     public CustomerService Customers { get; }
     public SalesService Sales { get; }
     public ReportService Reports { get; }
@@ -128,6 +129,7 @@ public sealed class World
         Bookings = new(Store, Clock);
         Inventory = new(Store, Clock, Images);
         DamagedItems = new(Store, Clock);
+        Stocktake = new(Store, Clock);
         Customers = new(Store, Clock);
         Sales = new(Store, Clock);
         Reports = new(Store, Clock);

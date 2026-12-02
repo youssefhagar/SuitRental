@@ -178,6 +178,51 @@ public class DamagedItem : Entity
 }
 
 /// <summary>
+/// One physical count of the shop. Every active product becomes a line holding what the system
+/// recorded at that moment; the stock itself changes only when the count is posted.
+/// </summary>
+public class Stocktake : Entity
+{
+    public DateTime StartedAt { get; set; }
+    /// <summary>Name of the signed-in employee, kept as text so the record outlives the account.</summary>
+    public string StartedByName { get; set; } = "";
+    public StocktakeStatus Status { get; set; } = StocktakeStatus.InProgress;
+    public DateTime? CompletedAt { get; set; }
+    public string CompletedByName { get; set; } = "";
+    public DateTime? CancelledAt { get; set; }
+    public string CancelReason { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public bool IsSample { get; set; }
+    public List<StocktakeItem> Items { get; set; } = new();
+
+    public string Number => $"J-{Id:00000}";
+}
+
+/// <summary>One product in a stocktake. The snapshots are what the system held when the line was counted.</summary>
+public class StocktakeItem : Entity
+{
+    public int StocktakeId { get; set; }
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
+    public string ProductNameSnapshot { get; set; } = "";
+    public string ProductCodeSnapshot { get; set; } = "";
+    public string ProductCategorySnapshot { get; set; } = "";
+    public ProductKind ProductKindSnapshot { get; set; }
+    /// <summary>Usable units on record, including any that are with customers.</summary>
+    public int SystemQuantity { get; set; }
+    /// <summary>Rental units with customers at that moment. Always zero for retail goods.</summary>
+    public int OutQuantity { get; set; }
+    /// <summary>Units found in the shop. Null until the line is counted.</summary>
+    public int? CountedQuantity { get; set; }
+    public string Note { get; set; } = "";
+
+    /// <summary>Units that should have been in the shop: on record minus out with customers.</summary>
+    public int ExpectedQuantity => SystemQuantity - OutQuantity;
+    /// <summary>What the stock must change by. Null until the line is counted.</summary>
+    public int? Difference => CountedQuantity is null ? null : CountedQuantity - ExpectedQuantity;
+}
+
+/// <summary>
 /// One original outfit component and its booking-time state. Product IDs are scalar snapshots,
 /// not foreign keys, so later inventory edits cannot rewrite or remove this history.
 /// </summary>

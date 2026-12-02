@@ -386,6 +386,132 @@ await Test("a distant reservation leaves the suit available today", async w =>
     Equal(ProductStatus.Reserved, (await w.Inventory.ListAsync())[0].Status);
 });
 
+Console.WriteLine("Stocktake");
+await Test("starting a count freezes recorded quantities for every active product", async w =>
+{
+    var product = await w.Suit(quantity: 3);
+    await w.Inventory.SaveAsync(new Product { Kind = ProductKind.Retail, Code = "R1", Name = "قميص", Category = "c", SalePrice = 50, Quantity = 7 });
+    var id = await w.Stocktake.StartAsync("جرد نهاية الشهر");
+    var detail = await w.Stocktake.GetAsync(id);
+    Equal(2, detail.Lines.Count);
+    Equal(3, detail.Lines.Single(x => x.Item.ProductId == product).Item.SystemQuantity);
+    Equal(7, detail.Lines.Single(x => x.Item.ProductKindSnapshot == ProductKind.Retail).Item.SystemQuantity);
+    Check(detail.AddedSince == 0);
+    var message = await RejectsWithMessage(() => w.Stocktake.StartAsync(""));
+    Check(message.Contains("جرد جارٍ"), message);
+});
+await Test("delivered units lower the expected shelf count and posting corrects stock", async w =>
+{
+    var product = await w.Suit(quantity: 4);
+    var booking = await w.Book(await w.Customer(), product, 0, 2, 500, 100);
+    await w.Bookings.MarkReadyAsync(booking);
+    await w.Bookings.DeliverAsync(booking);
+    var id = await w.Stocktake.StartAsync("");
+    var line = (await w.Stocktake.GetAsync(id)).Lines.Single();
+    Equal(4, line.Item.SystemQuantity);
+    Equal(1, line.Item.OutQuantity);
+    Equal(3, line.Item.ExpectedQuantity);
+    await w.Stocktake.SetCountedAsync(id, product, 2, "الكم الأيسر مفقود");
+    Equal(-1, (await w.Stocktake.GetAsync(id)).Lines.Single().Item.Difference);
+    var result = await w.Stocktake.CompleteAsync(id, false);
+    Equal(1, result.Shortage); Equal(0, result.Surplus);
+    Equal(3, w.Store.Find<Product>(product)!.Quantity);
+    await Rejects(() => w.Stocktake.SetCountedAsync(id, product, 5, ""));
+});
+await Test("a count taken before a stock change is refused until it is retaken", async w =>
+{
+    var product = await w.Suit(quantity: 2);
+    var id = await w.Stocktake.StartAsync("");
+    await w.Stocktake.SetCountedAsync(id, product, 2, "");
+    await w.Sales.CreateAsync(new SaleDraft { Lines = { new SaleLine(product, 1, 100) } });
+    await Rejects(() => w.Stocktake.CompleteAsync(id, false));
+    await w.Stocktake.SetCountedAsync(id, product, 2, "");
+    var result = await w.Stocktake.CompleteAsync(id, false);
+    Equal(1, result.Surplus);
+    Equal(2, w.Store.Find<Product>(product)!.Quantity);
+});
+await Test("marking the rest as matching completes the board", async w =>
+{
+    var p1 = await w.Suit("S1", quantity: 2);
+    var p2 = await w.Suit("S2", quantity: 5);
+    var id = await w.Stocktake.StartAsync("");
+    await w.Stocktake.SetCountedAsync(id, p1, 1, "");
+    Equal(1, await w.Stocktake.MarkRemainingMatchingAsync(id));
+    var lines = (await w.Stocktake.GetAsync(id)).Lines;
+    Equal(5, lines.Single(x => x.Item.ProductId == p2).Item.CountedQuantity);
+    var result = await w.Stocktake.CompleteAsync(id, false);
+    Equal(1, result.Shortage);
+    Equal(1, w.Store.Find<Product>(p1)!.Quantity);
+    Equal(5, w.Store.Find<Product>(p2)!.Quantity);
+});
+await Test("completing refuses while lines are uncounted unless asked to post only the counted", async w =>
+{
+    var p1 = await w.Suit("S1", quantity: 3);
+    var p2 = await w.Suit("S2", quantity: 3);
+    var id = await w.Stocktake.StartAsync("");
+    await w.Stocktake.SetCountedAsync(id, p1, 4, "");
+    var message = await RejectsWithMessage(() => w.Stocktake.CompleteAsync(id, false));
+    Check(message.Contains("لم تُعدّ"), message);
+    await w.Stocktake.CompleteAsync(id, true);
+    Equal(4, w.Store.Find<Product>(p1)!.Quantity);
+    Equal(3, w.Store.Find<Product>(p2)!.Quantity);
+});
+await Test("cancelling closes the count without touching quantities", async w =>
+{
+    var product = await w.Suit(quantity: 2);
+    var id = await w.Stocktake.StartAsync("");
+    await w.Stocktake.SetCountedAsync(id, product, 9, "");
+    await w.Stocktake.CancelAsync(id, "ضياع العد");
+    Equal(2, w.Store.Find<Product>(product)!.Quantity);
+    await Rejects(() => w.Stocktake.SetCountedAsync(id, product, 1, ""));
+    await Rejects(() => w.Stocktake.CompleteAsync(id, false));
+    var report = await w.Stocktake.BuildReportAsync(id);
+    Check(report.Tables.All(t => t.Rows.All(row => row.Length == t.Headers.Count)));
+});
+await Test("posting cannot push rental stock below what open bookings hold", async w =>
+{
+    var product = await w.Suit(quantity: 3);
+    var customer = await w.Customer();
+    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(3), ReturnDate = w.Day(5), Lines = { new BookingLine(product, 500, Quantity: 2) } });
+    var id = await w.Stocktake.StartAsync("");
+    await w.Stocktake.SetCountedAsync(id, product, 0, "");
+    await Rejects(() => w.Stocktake.CompleteAsync(id, false));
+    Equal(3, w.Store.Find<Product>(product)!.Quantity);
+});
+await Test("products in an open count cannot be removed; past counts force archiving", async w =>
+{
+    var product = await w.Suit(quantity: 1);
+    var id = await w.Stocktake.StartAsync("");
+    await Rejects(() => w.Inventory.RemoveAsync(product));
+    await Rejects(() => w.Inventory.SaveAsync(new Product
+    {
+        Id = product, Kind = ProductKind.Retail, Code = "S1", Name = "x", Category = "c", SalePrice = 10, Quantity = 1
+    }));
+    await w.Stocktake.CancelAsync(id, "");
+    Equal(RemoveOutcome.Archived, await w.Inventory.RemoveAsync(product));
+});
+await Test("the stocktake report lists differences and every line with matching columns", async w =>
+{
+    var product = await w.Suit(quantity: 3);
+    var id = await w.Stocktake.StartAsync("");
+    await w.Stocktake.SetCountedAsync(id, product, 2, "كم شارب");
+    var report = await w.Stocktake.BuildReportAsync(id);
+    Check(report.Tables.All(t => t.Rows.All(row => row.Length == t.Headers.Count)), "column mismatch");
+    Equal(1, report.Tables[0].Rows.Count);
+    Check(report.Metrics.Single(m => m.Label == "نقص").Value == "1");
+});
+await Test("stocktake actions demand their permissions", async w =>
+{
+    var product = await w.Suit(quantity: 1);
+    Authorization.SignIn(new Employee { Id = 77, IsOwner = false, IsActive = true, PermissionsJson = Authorization.WritePermissions(["ViewStocktake"]) });
+    await w.Stocktake.OverviewAsync();
+    await Rejects(() => w.Stocktake.StartAsync(""));
+    Authorization.SignIn(new Employee { Id = 78, IsOwner = false, IsActive = true, PermissionsJson = Authorization.WritePermissions(["PerformStocktake"]) });
+    var id = await w.Stocktake.StartAsync("");
+    await Rejects(() => w.Stocktake.ListAsync());
+    await Rejects(() => w.Stocktake.BuildReportAsync(id));
+});
+
 Console.WriteLine("Lifecycle");
 await Test("full cycle: reserved, preparing, ready, delivered, returned", async w =>
 {

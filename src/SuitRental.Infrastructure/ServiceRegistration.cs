@@ -19,6 +19,7 @@ public static class ServiceRegistration
         services.AddSingleton<BookingService>();
         services.AddSingleton<InventoryService>();
         services.AddSingleton<DamagedItemsService>();
+        services.AddSingleton<StocktakeService>();
         services.AddSingleton<CustomerService>();
         services.AddSingleton<SalesService>();
         services.AddSingleton<DashboardService>();

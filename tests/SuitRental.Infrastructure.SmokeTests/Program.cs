@@ -217,6 +217,37 @@ try
         Check(await app.GetRequiredService<SettingsService>().IsEmptyAsync(), "sample data is removed");
     }
 
+    // Stocktake start, count, post and cancel against a real database.
+    root += "-stocktake";
+    await using (var app = await Start())
+    {
+        var inventory = app.GetRequiredService<InventoryService>();
+        var stocktake = app.GetRequiredService<StocktakeService>();
+        var productId = await inventory.SaveAsync(new Product { Code = "STK-1", Name = "جرد حقيقي", Category = "Test", RentalPrice = 60m, Quantity = 3 });
+        var id = await stocktake.StartAsync("جرد حقيقي");
+        await stocktake.SetCountedAsync(id, productId, 2, "نقص");
+        var result = await stocktake.CompleteAsync(id, false);
+        Check(result.Shortage == 1 && result.Surplus == 0, "shortage posted once");
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 2, "posted quantity is stored");
+        Check((await stocktake.ListAsync()).Single(t => t.Id == id).Status == StocktakeStatus.Completed, "stocktake is completed");
+        var second = await stocktake.StartAsync("");
+        var refused = false;
+        try { await inventory.RemoveAsync(productId); }
+        catch (RuleException) { refused = true; }
+        Check(refused, "a product inside an open count cannot be removed");
+        await stocktake.SetCountedAsync(second, productId, 1, "");
+        await stocktake.CancelAsync(second, "خطأ في العد");
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 2, "cancelled count leaves stock untouched");
+    }
+    await using (var app = await Start())
+    {
+        var stocktake = app.GetRequiredService<StocktakeService>();
+        var list = await stocktake.ListAsync();
+        Check(list.Count == 2 && list.All(t => t.Status != StocktakeStatus.InProgress), "stocktake history survives a restart with no open count");
+        var report = await stocktake.BuildReportAsync(list.First(t => t.Status == StocktakeStatus.Completed).Id);
+        Check(report.Tables.Count == 2 && report.Tables.All(t => t.Rows.All(row => row.Length == t.Headers.Count)), "stocktake report builds after a restart");
+    }
+
     Console.WriteLine("\nSmoke test passed.");
     return 0;
 }

@@ -111,6 +111,21 @@ public sealed class AppDbContext : DbContext
             e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             e.Navigation(x => x.Product).AutoInclude();
         });
+        b.Entity<Stocktake>(e =>
+        {
+            e.Ignore(x => x.Number);
+            e.HasIndex(x => x.Status);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.StocktakeId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Items).AutoInclude();
+        });
+        b.Entity<StocktakeItem>(e =>
+        {
+            e.Ignore(x => x.ExpectedQuantity);
+            e.Ignore(x => x.Difference);
+            e.HasIndex(x => new { x.StocktakeId, x.ProductId }).IsUnique();
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.Navigation(x => x.Product).AutoInclude();
+        });
         b.Entity<ShopSettings>();
         b.Entity<Employee>(e =>
         {

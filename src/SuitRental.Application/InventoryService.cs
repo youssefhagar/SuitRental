@@ -55,8 +55,8 @@ public sealed class InventoryService
                 var isNew = input.Id == 0;
                 var p = isNew ? new Product { CreatedAt = _clock.Now } : s.Require<Product>(input.Id, Missing);
 
-                if (!isNew && p.Kind != input.Kind && IsReferenced(s, p.Id))
-                    throw new RuleException("لا يمكن تغيير نوع قطعة لها حجوزات أو مبيعات سابقة.");
+                if (!isNew && p.Kind != input.Kind && (IsReferenced(s, p.Id) || InOpenStocktake(s, p.Id)))
+                    throw new RuleException("لا يمكن تغيير نوع قطعة لها حجوزات أو مبيعات أو جرد سابق.");
 
                 p.Kind = input.Kind;
                 p.Code = input.Code.Trim();
@@ -110,7 +110,12 @@ public sealed class InventoryService
     private static bool IsReferenced(IDataSession s, int productId) =>
         s.All<Booking>().Any(b => b.Items.Any(i => i.ProductId == productId)) ||
         s.All<Sale>().Any(x => x.Items.Any(i => i.ProductId == productId)) ||
-        s.All<DamagedItem>().Any(x => x.ProductId == productId);
+        s.All<DamagedItem>().Any(x => x.ProductId == productId) ||
+        s.All<Stocktake>().Any(t => t.Items.Any(i => i.ProductId == productId));
+
+    /// <summary>Stock changes must not be made behind a count that is still open.</summary>
+    private static bool InOpenStocktake(IDataSession s, int productId) =>
+        s.All<Stocktake>().Any(t => t.Status == StocktakeStatus.InProgress && t.Items.Any(i => i.ProductId == productId));
 
     /// <summary>Deletes a never-used product; archives one that appears in history.</summary>
     public async Task<RemoveOutcome> RemoveAsync(int id)
@@ -120,6 +125,7 @@ public sealed class InventoryService
         var outcome = await _store.WriteAsync(s =>
         {
             var p = s.Require<Product>(id, Missing);
+            if (InOpenStocktake(s, id)) throw new RuleException("القطعة ضمن جرد جارٍ. أكمل الجرد أو ألغِه قبل الحذف أو الأرشفة.");
             var open = s.All<Booking>().FirstOrDefault(b => b.IsOpen && b.Items.Any(i => i.ProductId == id));
             if (open is not null) throw new RuleException($"القطعة مرتبطة بالحجز {open.Number}. أنهِ الحجز أو ألغِه أولًا.");
             if (IsReferenced(s, id))

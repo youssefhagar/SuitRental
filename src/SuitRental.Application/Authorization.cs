@@ -12,6 +12,7 @@ public static class PermissionCatalog
         ["الحجوزات"] = ["ViewBookings", "CreateBooking", "EditBooking", "CancelBooking", "ManageDelivery", "ConfirmDelivery", "ConfirmReturn", "ManagePayments"],
         ["العملاء والمقاسات"] = ["ViewCustomers", "AddCustomer", "EditCustomer", "DeleteCustomer", "ViewMeasurements", "EditMeasurements"],
         ["المخزون"] = ["ViewInventory", "AddClothing", "EditClothing", "DeleteClothing", "ManageItemStatus"],
+        ["الجرد"] = ["ViewStocktake", "PerformStocktake"],
         ["المبيعات"] = ["ViewSalesHistory", "CreateSalesInvoice", "ApplyDiscount", "VoidSale"],
         ["التقارير والمالية"] = ["ViewDashboard", "ViewReports", "ViewAnalytics", "ViewOutstandingBalances", "ViewFinancialInformation"],
         ["الإدارة"] = ["ManageSettings", "ViewOutfits", "ManageOutfits"]
@@ -23,6 +24,7 @@ public static class PermissionCatalog
         ["ManageDelivery"]="إدارة التسليم والاسترجاع", ["ConfirmDelivery"]="تأكيد التسليم", ["ConfirmReturn"]="تأكيد الاسترجاع", ["ManagePayments"]="إدارة المدفوعات",
         ["ViewCustomers"]="عرض العملاء", ["AddCustomer"]="إضافة عميل", ["EditCustomer"]="تعديل بيانات العميل", ["DeleteCustomer"]="حذف عميل", ["ViewMeasurements"]="عرض المقاسات", ["EditMeasurements"]="تعديل المقاسات",
         ["ViewInventory"]="عرض المخزون", ["AddClothing"]="إضافة قطعة", ["EditClothing"]="تعديل قطعة", ["DeleteClothing"]="حذف قطعة", ["ManageItemStatus"]="إدارة حالة القطع",
+        ["ViewStocktake"]="عرض الجرد", ["PerformStocktake"]="تنفيذ الجرد واعتماده",
         ["ViewSalesHistory"]="عرض سجل المبيعات", ["CreateSalesInvoice"]="إنشاء فاتورة بيع", ["ApplyDiscount"]="تطبيق خصم", ["VoidSale"]="إلغاء فاتورة",
         ["ViewDashboard"]="عرض لوحة المعلومات", ["ViewReports"]="عرض التقارير", ["ViewAnalytics"]="عرض التحليلات", ["ViewOutstandingBalances"]="عرض أرصدة العملاء", ["ViewFinancialInformation"]="عرض المعلومات المالية",
         ["ManageSettings"]="إدارة الإعدادات", ["ViewOutfits"]="عرض الأطقم الجاهزة", ["ManageOutfits"]="إدارة الأطقم الجاهزة"

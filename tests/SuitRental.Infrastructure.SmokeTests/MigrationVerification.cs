@@ -42,8 +42,8 @@ internal static class MigrationVerification
     {
         if (await Scalar(db,"PRAGMA integrity_check") != "ok") throw new Exception("integrity_check failed");
         if (await Scalar(db,"SELECT count(*) FROM pragma_foreign_key_check") != "0") throw new Exception("foreign_key_check failed");
-        if (await Scalar(db,"PRAGMA user_version") != "5") throw new Exception("schema version is not 5");
-        foreach(var table in new[]{"Product","Customer","Booking","BookingItem","Payment","Employees","ReadyMadeOutfit","ReadyMadeOutfitComponent","BookingOutfitSnapshot","BookingOutfitComponentSnapshot","DamagedItem"})
+        if (await Scalar(db,"PRAGMA user_version") != DatabaseInitializer.SchemaVersion.ToString()) throw new Exception("schema version is not current");
+        foreach(var table in new[]{"Product","Customer","Booking","BookingItem","Payment","Employees","ReadyMadeOutfit","ReadyMadeOutfitComponent","BookingOutfitSnapshot","BookingOutfitComponentSnapshot","DamagedItem","Stocktake","StocktakeItem"})
             if(await Scalar(db,$"SELECT count(*) FROM sqlite_master WHERE type='table' AND name='{table}'") != "1") throw new Exception($"missing {table}");
         foreach(var col in new[]{"OutfitIdSnapshot","OutfitNameSnapshot","PricingSnapshot"})
             if(await Scalar(db,$"SELECT count(*) FROM pragma_table_info('BookingItem') WHERE name='{col}'") != "1") throw new Exception($"missing {col}");

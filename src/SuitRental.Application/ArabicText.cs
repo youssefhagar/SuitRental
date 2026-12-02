@@ -111,6 +111,13 @@ public static class Ar
         PaymentState.Partial => "مدفوع جزئيًا",
         _ => "غير مدفوع"
     };
+
+    public static string Status(StocktakeStatus s) => s switch
+    {
+        StocktakeStatus.InProgress => "قيد الجرد",
+        StocktakeStatus.Completed => "مكتمل ومعتمد",
+        _ => "ملغي"
+    };
 }
 
 /// <summary>Reads what people actually type: Arabic or Western digits and separators.</summary>

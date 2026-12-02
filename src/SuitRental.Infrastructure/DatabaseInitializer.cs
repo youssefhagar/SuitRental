@@ -6,7 +6,7 @@ namespace SuitRental.Infrastructure;
 public sealed class DatabaseInitializer
 {
     /// <summary>Raise this and add a step in <see cref="Upgrade"/> whenever the tables change.</summary>
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
 
     private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly AppPaths _paths;
@@ -87,6 +87,13 @@ public sealed class DatabaseInitializer
             await AddColumnIfMissing(db, "BookingOutfitSnapshot", "Units", "INTEGER NOT NULL DEFAULT 1");
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DamagedItem (Id INTEGER NOT NULL CONSTRAINT PK_DamagedItem PRIMARY KEY AUTOINCREMENT, ProductId INTEGER NOT NULL, DamagedAt TEXT NOT NULL, Reason TEXT NOT NULL, Notes TEXT NOT NULL, Status INTEGER NOT NULL, ReturnedAt TEXT NULL, CONSTRAINT FK_DamagedItem_Product_ProductId FOREIGN KEY (ProductId) REFERENCES Product (Id) ON DELETE RESTRICT);");
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS IX_DamagedItem_ProductId_Status ON DamagedItem (ProductId, Status);");
+        }
+        if (from < 6)
+        {
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS Stocktake (Id INTEGER NOT NULL CONSTRAINT PK_Stocktake PRIMARY KEY AUTOINCREMENT, StartedAt TEXT NOT NULL, StartedByName TEXT NOT NULL, Status INTEGER NOT NULL, CompletedAt TEXT NULL, CompletedByName TEXT NOT NULL, CancelledAt TEXT NULL, CancelReason TEXT NOT NULL, Notes TEXT NOT NULL, IsSample INTEGER NOT NULL);");
+            await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS IX_Stocktake_Status ON Stocktake (Status);");
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS StocktakeItem (Id INTEGER NOT NULL CONSTRAINT PK_StocktakeItem PRIMARY KEY AUTOINCREMENT, StocktakeId INTEGER NOT NULL, ProductId INTEGER NOT NULL, ProductNameSnapshot TEXT NOT NULL, ProductCodeSnapshot TEXT NOT NULL, ProductCategorySnapshot TEXT NOT NULL, ProductKindSnapshot INTEGER NOT NULL, SystemQuantity INTEGER NOT NULL, OutQuantity INTEGER NOT NULL, CountedQuantity INTEGER NULL, Note TEXT NOT NULL, CONSTRAINT FK_StocktakeItem_Stocktake_StocktakeId FOREIGN KEY (StocktakeId) REFERENCES Stocktake (Id) ON DELETE CASCADE, CONSTRAINT FK_StocktakeItem_Product_ProductId FOREIGN KEY (ProductId) REFERENCES Product (Id) ON DELETE RESTRICT);");
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_StocktakeItem_StocktakeId_ProductId ON StocktakeItem (StocktakeId, ProductId);");
         }
         await WriteVersionAsync(db, SchemaVersion);
         await tx.CommitAsync();
@@ -178,7 +185,8 @@ public sealed class DatabaseInitializer
         command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table';";
         var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var reader = await command.ExecuteReaderAsync()) while (await reader.ReadAsync()) existing.Add(reader.GetString(0));
-        return db.Model.GetEntityTypes().Where(t => t.ClrType != typeof(SuitRental.Domain.Employee) && t.ClrType != typeof(SuitRental.Domain.DamagedItem))
+        return db.Model.GetEntityTypes().Where(t => t.ClrType != typeof(SuitRental.Domain.Employee) && t.ClrType != typeof(SuitRental.Domain.DamagedItem)
+                && t.ClrType != typeof(SuitRental.Domain.Stocktake) && t.ClrType != typeof(SuitRental.Domain.StocktakeItem))
             .All(t => t.GetTableName() is { } name && existing.Contains(name));
     }
 

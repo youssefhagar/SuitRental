@@ -36,7 +36,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     public ShellViewModel(Ui ui, ShellInfo info, INavigator navigator, BookingWorkflow workflow,
         DashboardViewModel home, BookingsViewModel bookings, CustomersViewModel customers, InventoryViewModel inventory,
-        PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, AnalyticsViewModel analytics, SettingsViewModel settings, EmployeesViewModel employees, ReadyMadeOutfitsViewModel outfits, DamagedItemsViewModel damagedItems)
+        PreparationViewModel preparation, SalesViewModel sales, ReportsViewModel reports, AnalyticsViewModel analytics, SettingsViewModel settings, EmployeesViewModel employees, ReadyMadeOutfitsViewModel outfits, DamagedItemsViewModel damagedItems, StocktakeViewModel stocktake)
     {
         _ui = ui; _workflow = workflow; Info = info; _navigator = navigator;
         _workflow.OpenBookingPage = ShowBookingPageAsync;
@@ -48,6 +48,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             new(Section.Inventory, "المخزون", "Icon.Shirt", inventory),
             new(Section.Outfits, "الأطقم الجاهزة", "Icon.Package", outfits),
             new(Section.DamagedItems, "الهوالك", "Icon.TriangleAlert", damagedItems),
+            new(Section.Stocktake, "جرد المحل", "Icon.ClipboardCheck", stocktake),
             new(Section.Preparation, "تجهيز وتسليم البدل", "Icon.PackageCheck", preparation),
             new(Section.Sales, "المبيعات", "Icon.ShoppingBag", sales),
             new(Section.Reports, "التقارير", "Icon.ChartColumn", reports),
@@ -159,6 +160,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         Section.Inventory => Authorization.Allows("ViewInventory"),
         Section.Outfits => Authorization.Allows("ViewOutfits"),
         Section.DamagedItems => Authorization.Allows("ViewInventory"),
+        Section.Stocktake => Authorization.Allows("ViewStocktake"),
         Section.Sales => Authorization.Allows("ViewSalesHistory"),
         Section.Reports => Authorization.Allows("ViewReports"),
         Section.Analytics => Authorization.Allows("ViewAnalytics"),

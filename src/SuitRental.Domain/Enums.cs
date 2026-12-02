@@ -7,6 +7,8 @@ public enum CareState { None, Cleaning, Maintenance, Alteration }
 
 public enum ProductCondition { New, Excellent, Good, NeedsAttention }
 
+public enum StocktakeStatus { InProgress, Completed, Cancelled }
+
 /// <summary>Stored booking stage. "Late" is never stored; it is derived from the dates.</summary>
 public enum BookingStatus { Reserved, Preparing, Ready, Delivered, Returned, Cancelled }
 
