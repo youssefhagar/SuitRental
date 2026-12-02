@@ -46,7 +46,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
             new(Section.Bookings, "الحجوزات", "Icon.CalendarDays", bookings),
             new(Section.Customers, "العملاء والمقاسات", "Icon.Ruler", customers),
             new(Section.Inventory, "المخزون", "Icon.Shirt", inventory),
-            new(Section.Outfits, "الأطقم الجاهزة", "Icon.Package", outfits),
+            new(Section.Outfits, "الأطقم الجاهزة", "Icon.Shirt", outfits),
             new(Section.DamagedItems, "الهوالك", "Icon.TriangleAlert", damagedItems),
             new(Section.Stocktake, "جرد المحل", "Icon.ClipboardCheck", stocktake),
             new(Section.Preparation, "تجهيز وتسليم البدل", "Icon.PackageCheck", preparation),
