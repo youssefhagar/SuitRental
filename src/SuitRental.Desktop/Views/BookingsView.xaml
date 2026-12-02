@@ -27,7 +27,14 @@
 
         <Grid>
 
-            <DataGrid ItemsSource="{Binding Rows}">
+            <DataGrid ItemsSource="{Binding Rows}"
+          AlternationCount="2"
+          AlternatingRowBackground="#F1F5F9"
+          Background="White"
+          GridLinesVisibility="Horizontal"
+          HorizontalGridLinesBrush="#E2E8F0"
+          VerticalGridLinesBrush="Transparent"
+          RowBackground="White">
 
                 <!-- Table Header Styling -->
                 <DataGrid.ColumnHeaderStyle>
