@@ -122,7 +122,14 @@
 
             <Grid MinHeight="160">
                 <DataGrid c:Ux.Report="{Binding SelectedTable}"
-                          RowHeight="38">
+          RowHeight="38"
+          AlternationCount="2"
+          AlternatingRowBackground="#F1F5F9"
+          Background="White"
+          GridLinesVisibility="Horizontal"
+          HorizontalGridLinesBrush="#E2E8F0"
+          VerticalGridLinesBrush="Transparent"
+          RowBackground="White">
 
                     <DataGrid.ColumnHeaderStyle>
                         <Style TargetType="{x:Type DataGridColumnHeader}">
