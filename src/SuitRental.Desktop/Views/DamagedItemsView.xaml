@@ -3,44 +3,162 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
     <Grid Margin="20">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
         <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,14">
-            <Border Style="{StaticResource Panel}" Margin="0,0,8,0"><StackPanel><TextBlock Text="إجمالي السجلات" Style="{StaticResource Muted}"/><TextBlock Text="{Binding TotalCount}" Style="{StaticResource BigValue}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="4,0"><StackPanel><TextBlock Text="بانتظار الإصلاح" Style="{StaticResource Muted}"/><TextBlock Text="{Binding AwaitingCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Warning}"/></StackPanel></Border>
-            <Border Style="{StaticResource Panel}" Margin="8,0,0,0"><StackPanel><TextBlock Text="تم الإصلاح وإعادتها للمخزون" Style="{StaticResource Muted}"/><TextBlock Text="{Binding ReturnedCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Success}"/></StackPanel></Border>
+            <Border Style="{StaticResource Panel}" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="إجمالي السجلات" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding TotalCount}" Style="{StaticResource BigValue}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="بانتظار الإصلاح" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding AwaitingCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Warning}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Panel}" Margin="8,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="تم الإصلاح وإعادتها للمخزون" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding ReturnedCount}" Style="{StaticResource BigValue}" Foreground="{StaticResource Success}"/>
+                </StackPanel>
+            </Border>
         </UniformGrid>
-        <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,0,0,14" Visibility="{Binding CanManage, Converter={StaticResource Show}}">
+
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,0,0,14"
+                Visibility="{Binding CanManage, Converter={StaticResource Show}}">
             <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel Margin="0,0,10,0"><TextBlock Text="المنتج" Style="{StaticResource Label}" Margin="0,0,0,4"/><Button MinHeight="46" Padding="10,6" HorizontalContentAlignment="Stretch" Command="{Binding OpenProductPickerCommand}" Background="{StaticResource Surface}" BorderBrush="{StaticResource LineStrong}" BorderThickness="1"><Button.Content><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="54"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><c:ProductImage Path="{Binding SelectedProductImagePath}" Width="46" Height="52"/><StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0"><TextBlock Text="{Binding SelectedProduct.Name,TargetNullValue=اختر منتجاً}" FontWeight="SemiBold"/><TextBlock Text="{Binding SelectedProductSpecs}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding SelectedProduct.Code}" Style="{StaticResource Muted}" FontSize="11"/></StackPanel><TextBlock Grid.Column="2" Text="⌕" FontSize="21" Foreground="{StaticResource Navy}" VerticalAlignment="Center" Margin="8,0,0,0"/></Grid></Button.Content></Button><TextBlock Text="{Binding AvailableText}" Style="{StaticResource Muted}" Margin="0,4,0,0"/></StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="سبب التلف" Style="{StaticResource Label}" Margin="0,0,0,4"/><TextBox Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" MinHeight="38"/></StackPanel>
-                <StackPanel Grid.Column="2" Margin="0,0,10,0"><TextBlock Text="ملاحظات" Style="{StaticResource Label}" Margin="0,0,0,4"/><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="46" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
-                <Button Grid.Column="3" Style="{StaticResource DangerButton}" Command="{Binding RegisterCommand}" VerticalAlignment="Bottom" MinWidth="142" Content="تسجيل التلف"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="1.3*"/>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="المنتج" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                    <Button MinHeight="46" Padding="10,6" HorizontalContentAlignment="Stretch"
+                            Command="{Binding OpenProductPickerCommand}"
+                            Background="{StaticResource Surface}"
+                            BorderBrush="{StaticResource LineStrong}" BorderThickness="1">
+                        <Button.Content>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="54"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <c:ProductImage Path="{Binding SelectedProductImagePath}" Width="46" Height="52"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
+                                    <TextBlock Text="{Binding SelectedProduct.Name,TargetNullValue=اختر منتجاً}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding SelectedProductSpecs}" Style="{StaticResource Muted}"/>
+                                    <TextBlock Text="{Binding SelectedProduct.Code}" Style="{StaticResource Muted}" FontSize="11"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="⌕" FontSize="21"
+                                           Foreground="{StaticResource Navy}" VerticalAlignment="Center"
+                                           Margin="8,0,0,0"/>
+                            </Grid>
+                        </Button.Content>
+                    </Button>
+                    <TextBlock Text="{Binding AvailableText}" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                    <TextBlock Text="سبب التلف" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" MinHeight="38"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                    <TextBlock Text="ملاحظات" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                             MinHeight="46" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+
+                <Button Grid.Column="3" Style="{StaticResource DangerButton}"
+                        Command="{Binding RegisterCommand}" VerticalAlignment="Bottom"
+                        MinWidth="142" Content="تسجيل التلف"/>
             </Grid>
         </Border>
+
         <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,10">
-                    <ComboBox DockPanel.Dock="Left" Width="190" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" DisplayMemberPath="Label" MinHeight="38"/>
-                    <TextBox DockPanel.Dock="Right" Width="260" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="بحث بالمنتج أو السبب أو الملاحظات"/>
+                    <ComboBox DockPanel.Dock="Left" Width="190"
+                              ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
+                              DisplayMemberPath="Label" MinHeight="38"/>
+                    <TextBox DockPanel.Dock="Right" Width="260"
+                             Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                             c:Ux.Hint="بحث بالمنتج أو السبب أو الملاحظات"/>
                 </DockPanel>
+
                 <Grid>
-                <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="54">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="تفاصيل القطعة" Binding="{Binding Product}" Width="2*"/>
-                        <DataGridTextColumn Header="تاريخ التسجيل" Binding="{Binding Date}" Width="*"/>
-                        <DataGridTextColumn Header="سبب التلف" Binding="{Binding Item.Reason}" Width="1.4*"/>
-                        <DataGridTextColumn Header="ملاحظات" Binding="{Binding Item.Notes}" Width="1.5*"/>
-                        <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="1.3*"/>
-                        <DataGridTextColumn Header="تاريخ العودة" Binding="{Binding ReturnDate}" Width="*"/>
-                        <DataGridTemplateColumn Header="إجراء" Width="150">
-                            <DataGridTemplateColumn.CellTemplate><DataTemplate><Button Style="{StaticResource SuccessButton}" Content="إعادة للمخزون" Command="{Binding DataContext.ReturnCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" IsEnabled="{Binding CanReturn}" MinHeight="32"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
-                <TextBlock Text="لا توجد سجلات تلف لعرضها." Background="{StaticResource Surface}" IsHitTestVisible="False">
-                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Empty}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding TotalCount}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                </TextBlock>
+                    <DataGrid ItemsSource="{Binding Rows}"
+                              SelectedItem="{Binding SelectedRow}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              CanUserAddRows="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              RowHeight="54">
+
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="{x:Type DataGridColumnHeader}">
+                                <Setter Property="Background" Value="#0F172A"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="FontSize" Value="13"/>
+                                <Setter Property="Padding" Value="10,8"/>
+                                <Setter Property="Height" Value="42"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                <Setter Property="BorderBrush" Value="#263449"/>
+                                <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
+
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="تفاصيل القطعة" Binding="{Binding Product}" Width="2*"/>
+                            <DataGridTextColumn Header="تاريخ التسجيل" Binding="{Binding Date}" Width="*"/>
+                            <DataGridTextColumn Header="سبب التلف" Binding="{Binding Item.Reason}" Width="1.4*"/>
+                            <DataGridTextColumn Header="ملاحظات" Binding="{Binding Item.Notes}" Width="1.5*"/>
+                            <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="1.3*"/>
+                            <DataGridTextColumn Header="تاريخ العودة" Binding="{Binding ReturnDate}" Width="*"/>
+
+                            <DataGridTemplateColumn Header="إجراء" Width="150">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SuccessButton}"
+                                                Content="إعادة للمخزون"
+                                                Command="{Binding DataContext.ReturnCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                IsEnabled="{Binding CanReturn}"
+                                                MinHeight="32"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="لا توجد سجلات تلف لعرضها."
+                               Background="{StaticResource Surface}"
+                               IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Empty}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TotalCount}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </Grid>
             </DockPanel>
         </Border>
