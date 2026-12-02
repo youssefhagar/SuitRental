@@ -4,62 +4,181 @@
              xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
 
     <DockPanel Margin="20">
+
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <Grid DockPanel.Dock="Left" Margin="12,0,0,0" VerticalAlignment="Top"><Grid Width="270"><TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث بالاسم أو الهاتف أو رقم الحجز"/></Grid></Grid>
-            <ListBox Style="{StaticResource SegmentList}" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"/>
+            <Grid DockPanel.Dock="Left"
+                  Margin="12,0,0,0"
+                  VerticalAlignment="Top">
+                <Grid Width="270">
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                             c:Ux.Hint="ابحث بالاسم أو الهاتف أو رقم الحجز"/>
+                </Grid>
+            </Grid>
+
+            <ListBox Style="{StaticResource SegmentList}"
+                     ItemsSource="{Binding Filters}"
+                     SelectedItem="{Binding Filter}"/>
         </DockPanel>
-        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="2,8,0,0"/>
+
+        <TextBlock DockPanel.Dock="Bottom"
+                   Text="{Binding Summary}"
+                   Style="{StaticResource Muted}"
+                   Margin="2,8,0,0"/>
+
         <Grid>
+
             <DataGrid ItemsSource="{Binding Rows}">
-                <DataGrid.RowStyle><Style TargetType="DataGridRow">
-    <EventSetter Event="MouseDoubleClick" Handler="OnRowDoubleClick"/>
-</Style></DataGrid.RowStyle>
+
+                <!-- Table Header Styling -->
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="#0F172A"/>
+                        <Setter Property="Foreground" Value="#FFFFFF"/>
+                        <Setter Property="FontWeight" Value="Bold"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Padding" Value="12,10"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="BorderBrush" Value="#334155"/>
+                        <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <EventSetter Event="MouseDoubleClick"
+                                      Handler="OnRowDoubleClick"/>
+                    </Style>
+                </DataGrid.RowStyle>
+
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="الرقم" Binding="{Binding Number, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTemplateColumn Header="العميل" Width="1.2*" SortMemberPath="Customer">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-        <TextBlock Text="{Binding Customer}" Style="{StaticResource Strong}"/>
-        <TextBlock Text="{Binding Phone}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-    </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="القطع" Width="1.6*" SortMemberPath="Suits">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-        <TextBlock Text="{Binding Suits}" Style="{StaticResource Strong}"/>
-        <TextBlock Text="{Binding Codes}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-    </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="الاستلام" Width="Auto" SortMemberPath="PickupDate">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-        <TextBlock Text="{Binding Pickup}" Style="{StaticResource Strong}"/>
-        <TextBlock Text="{Binding PickupRelative}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-    </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="الإرجاع" Width="Auto" SortMemberPath="Booking.ReturnDate">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-        <TextBlock Text="{Binding Return}" Style="{StaticResource Strong}"/>
-        <TextBlock Text="{Binding ReturnRelative}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-    </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="الحالة" Width="Auto" SortMemberPath="StatusText">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate><c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
-                    <DataGridTextColumn Header="الإجمالي" Binding="{Binding Total, Mode=OneWay}" Width="Auto" SortMemberPath="TotalValue" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="المتبقي" Binding="{Binding Remaining, Mode=OneWay}" Width="Auto" SortMemberPath="RemainingValue" ElementStyle="{StaticResource CellText}" />
+
+                    <DataGridTextColumn Header="الرقم"
+                                        Binding="{Binding Number, Mode=OneWay}"
+                                        Width="Auto"
+                                        ElementStyle="{StaticResource CellText}"/>
+
+                    <DataGridTemplateColumn Header="العميل"
+                                            Width="1.2*"
+                                            SortMemberPath="Customer">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Customer}"
+                                               Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding Phone}"
+                                               Style="{StaticResource Muted}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="القطع"
+                                            Width="1.6*"
+                                            SortMemberPath="Suits">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Suits}"
+                                               Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding Codes}"
+                                               Style="{StaticResource Muted}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="الاستلام"
+                                            Width="Auto"
+                                            SortMemberPath="PickupDate">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Pickup}"
+                                               Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding PickupRelative}"
+                                               Style="{StaticResource Muted}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="الإرجاع"
+                                            Width="Auto"
+                                            SortMemberPath="Booking.ReturnDate">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Return}"
+                                               Style="{StaticResource Strong}"/>
+                                    <TextBlock Text="{Binding ReturnRelative}"
+                                               Style="{StaticResource Muted}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="الحالة"
+                                            Width="Auto"
+                                            SortMemberPath="StatusText">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <c:StatusChip Text="{Binding StatusText}"
+                                              Tone="{Binding Tone}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="الإجمالي"
+                                        Binding="{Binding Total, Mode=OneWay}"
+                                        Width="Auto"
+                                        SortMemberPath="TotalValue"
+                                        ElementStyle="{StaticResource CellText}"/>
+
+                    <DataGridTextColumn Header="المتبقي"
+                                        Binding="{Binding Remaining, Mode=OneWay}"
+                                        Width="Auto"
+                                        SortMemberPath="RemainingValue"
+                                        ElementStyle="{StaticResource CellText}"/>
+
                     <DataGridTemplateColumn Width="Auto">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate>
-        <Button Style="{StaticResource SmallNavy}" Content="{Binding NextActionText}" Visibility="{Binding CanRunNextAction, Converter={StaticResource Show}}"
-                Command="{Binding DataContext.NextCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-    </DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource SmallNavy}"
+                                        Content="{Binding NextActionText}"
+                                        Visibility="{Binding CanRunNextAction, Converter={StaticResource Show}}"
+                                        Command="{Binding DataContext.NextCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
                     <DataGridTemplateColumn Width="Auto">
-    <DataGridTemplateColumn.CellTemplate><DataTemplate>
-        <Button Style="{StaticResource Small}" Content="التفاصيل"
-                Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-    </DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Small}"
+                                        Content="التفاصيل"
+                                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
                 </DataGrid.Columns>
             </DataGrid>
-            <TextBlock Style="{StaticResource Empty}" Text="{Binding EmptyText}" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"/>
+
+            <TextBlock Style="{StaticResource Empty}"
+                       Text="{Binding EmptyText}"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"/>
+
         </Grid>
     </DockPanel>
 </UserControl>
