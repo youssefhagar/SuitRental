@@ -239,6 +239,7 @@ public sealed class StocktakeViewModel : PageViewModel
             AddedSince = 0;
         }
         OnPropertyChanged(nameof(Running)); OnPropertyChanged(nameof(HasRunning)); OnPropertyChanged(nameof(NoRunning));
+        NotifyStocktakeCommands();
         Apply();
         NotifyReportCommands();
     }
@@ -363,5 +364,12 @@ public sealed class StocktakeViewModel : PageViewModel
         var doc = await _service.BuildReportAsync(target.Id);
         var shop = (await _settings.GetAsync()).ShopName;
         if (_printer.Print(doc, shop)) Ui.Succeeded("أُرسل محضر الجرد إلى الطباعة.");
+    }
+    private void NotifyStocktakeCommands()
+    {
+        StartCommand.NotifyCanExecuteChanged();
+        MarkRemainingCommand.NotifyCanExecuteChanged();
+        CompleteCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
     }
 }
