@@ -34,6 +34,7 @@ public sealed class AppDbContext : DbContext
             e.Ignore(x => x.Collected);
             e.Ignore(x => x.Remaining);
             e.Ignore(x => x.PaymentState);
+            e.Property(x => x.StockDeducted).HasDefaultValue(false);
             e.HasIndex(x => x.PickupDate);
             e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
@@ -48,6 +49,7 @@ public sealed class AppDbContext : DbContext
         {
             e.Property(x => x.Price).HasPrecision(12, 2);
             e.Property(x => x.Quantity).HasDefaultValue(1);
+            e.Property(x => x.ReturnedQuantity).HasDefaultValue(0);
             e.Property(x => x.ProductNameSnapshot).HasDefaultValue("");
             e.Property(x => x.ProductCodeSnapshot).HasDefaultValue("");
             e.Property(x => x.ProductCategorySnapshot).HasDefaultValue("");

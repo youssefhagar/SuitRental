@@ -6,7 +6,7 @@ namespace SuitRental.Infrastructure;
 public sealed class DatabaseInitializer
 {
     /// <summary>Raise this and add a step in <see cref="Upgrade"/> whenever the tables change.</summary>
-    public const int SchemaVersion = 6;
+    public const int SchemaVersion = 7;
 
     private readonly IDbContextFactory<AppDbContext> _factory;
     private readonly AppPaths _paths;
@@ -95,6 +95,11 @@ public sealed class DatabaseInitializer
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS StocktakeItem (Id INTEGER NOT NULL CONSTRAINT PK_StocktakeItem PRIMARY KEY AUTOINCREMENT, StocktakeId INTEGER NOT NULL, ProductId INTEGER NOT NULL, ProductNameSnapshot TEXT NOT NULL, ProductCodeSnapshot TEXT NOT NULL, ProductCategorySnapshot TEXT NOT NULL, ProductKindSnapshot INTEGER NOT NULL, SystemQuantity INTEGER NOT NULL, OutQuantity INTEGER NOT NULL, CountedQuantity INTEGER NULL, Note TEXT NOT NULL, CONSTRAINT FK_StocktakeItem_Stocktake_StocktakeId FOREIGN KEY (StocktakeId) REFERENCES Stocktake (Id) ON DELETE CASCADE, CONSTRAINT FK_StocktakeItem_Product_ProductId FOREIGN KEY (ProductId) REFERENCES Product (Id) ON DELETE RESTRICT);");
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_StocktakeItem_StocktakeId_ProductId ON StocktakeItem (StocktakeId, ProductId);");
         }
+        if (from < 7)
+        {
+            await AddColumnIfMissing(db, "Booking", "StockDeducted", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissing(db, "BookingItem", "ReturnedQuantity", "INTEGER NOT NULL DEFAULT 0");
+        }
         await WriteVersionAsync(db, SchemaVersion);
         await tx.CommitAsync();
     }
@@ -112,7 +117,9 @@ public sealed class DatabaseInitializer
             "ProductNameSnapshot" or "ProductCodeSnapshot" or "ProductCategorySnapshot" or
             "ProductKindSnapshot" or "ProductSizeSnapshot" or "ProductColorSnapshot" or
             "RentalPriceSnapshot" or "IsAdditionalProductSnapshot" or "Quantity")) &&
-            !(table == "BookingOutfitSnapshot" && column == "Units"))
+            !(table == "BookingOutfitSnapshot" && column == "Units") &&
+            !(table == "Booking" && column == "StockDeducted") &&
+            !(table == "BookingItem" && column == "ReturnedQuantity"))
             throw new InvalidOperationException("Unexpected migration column.");
         await using var alter = db.Database.GetDbConnection().CreateCommand();
         alter.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {declaration};";

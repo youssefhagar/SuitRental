@@ -80,6 +80,8 @@ public class Booking : Entity
     public DateTime? DeliveredAt { get; set; }
     public DateTime? ReturnedAt { get; set; }
     public bool IsSample { get; set; }
+    /// <summary>Persisted idempotency marker; false on pre-migration bookings.</summary>
+    public bool StockDeducted { get; set; }
     public List<BookingItem> Items { get; set; } = new();
     public List<BookingOutfitSnapshot> OutfitSnapshots { get; set; } = new();
     public List<Payment> Payments { get; set; } = new();
@@ -132,6 +134,7 @@ public class BookingItem : Entity
     public decimal Price { get; set; }
     /// <summary>Number of units reserved from the shared product stock.</summary>
     public int Quantity { get; set; } = 1;
+    public int ReturnedQuantity { get; set; }
     public string Notes { get; set; } = "";
     public int? OutfitIdSnapshot { get; set; }
     public string OutfitNameSnapshot { get; set; } = "";

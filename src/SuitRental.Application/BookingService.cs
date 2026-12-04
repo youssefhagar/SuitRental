@@ -26,7 +26,7 @@ public sealed class BookingDraft
     public PaymentMethod DepositMethod { get; set; }
 }
 
-public sealed record ReturnChoice(int ProductId, CareState Care);
+public sealed record ReturnChoice(int ProductId, CareState Care, int? Quantity = null);
 
 public sealed class BookingService
 {
@@ -60,7 +60,22 @@ public sealed class BookingService
                 Authorization.Demand("AddCustomer");
                 newCustomer = CustomerService.CreateForBooking(s, _clock, d.NewCustomer);
             }
-            return Save(s, d, newCustomer);
+            var previous = d.Id is int existingId ? s.Require<Booking>(existingId, Missing) : null;
+            var oldQuantities = previous?.Items.ToDictionary(i => i.ProductId, i => i.Quantity - i.ReturnedQuantity) ?? new Dictionary<int, int>();
+            var booking = Save(s, d, newCustomer);
+            if (previous is null || previous.StockDeducted)
+            {
+                var newQuantities = booking.Items.ToDictionary(i => i.ProductId, i => i.Quantity - i.ReturnedQuantity);
+                foreach (var productId in oldQuantities.Keys.Union(newQuantities.Keys))
+                {
+                    var product = s.Require<Product>(productId, "Product not found.");
+                    var delta = newQuantities.GetValueOrDefault(productId) - oldQuantities.GetValueOrDefault(productId);
+                    if (delta > product.Quantity) throw new RuleException($"Insufficient physical stock for {product.Name}.");
+                    product.Quantity -= delta;
+                }
+                booking.StockDeducted = true;
+            }
+            return booking;
         });
         return booking.Id;
     }
@@ -612,16 +627,28 @@ public sealed class BookingService
             var b = s.Require<Booking>(id, Missing);
             Expect(b, BookingStatus.Delivered);
             if (extraCharge < 0) throw new RuleException("المبلغ الإضافي لا يمكن أن يكون سالبًا.");
+            var supplied = choices.GroupBy(c => c.ProductId).ToDictionary(g => g.Key, g => g.Single());
             foreach (var item in b.Items)
+            {
+                var choice = supplied.GetValueOrDefault(item.ProductId);
+                var quantity = choice?.Quantity ?? (item.Quantity - item.ReturnedQuantity);
+                if (quantity < 1 || quantity > item.Quantity - item.ReturnedQuantity)
+                    throw new RuleException("Returned quantity is outside the outstanding quantity.");
+                item.ReturnedQuantity += quantity;
                 if (item.Product is { } p)
-                    p.Care = choices.FirstOrDefault(c => c.ProductId == p.Id)?.Care ?? CareState.Cleaning;
+                {
+                    if (b.StockDeducted && choice?.Care != CareState.Maintenance) p.Quantity += quantity;
+                    p.Care = choice?.Care ?? CareState.Cleaning;
+                }
+            }
             if (extraCharge > 0)
             {
                 b.ExtraCharges = Money.Round(b.ExtraCharges + extraCharge);
                 b.ExtraChargesNote = string.Join("، ", new[] { b.ExtraChargesNote, extraNote.Trim() }.Where(x => x.Length > 0));
             }
-            b.Status = BookingStatus.Returned;
-            b.ReturnedAt = _clock.Now;
+            var fullyReturned = b.Items.All(i => i.ReturnedQuantity == i.Quantity);
+            b.Status = fullyReturned ? BookingStatus.Returned : BookingStatus.Delivered;
+            if (fullyReturned) b.ReturnedAt = _clock.Now;
             s.Log(_clock, ActivityKind.Return, $"استرجاع {b.Number} من {b.Customer?.FullName}", b.IsSample);
             return true;
         }); }
@@ -638,6 +665,12 @@ public sealed class BookingService
                 throw new RuleException($"المبلغ المردود يجب أن يكون بين صفر و{Ar.Money(b.Collected)}.");
             if (refund > 0)
                 b.Payments.Add(new Payment { BookingId = b.Id, PaidAt = _clock.Now, Kind = PaymentKind.Refund, Method = refundMethod, Amount = refund, Note = "رد عند الإلغاء" });
+            if (b.StockDeducted)
+            {
+                foreach (var item in b.Items)
+                    s.Require<Product>(item.ProductId, "Product not found.").Quantity += item.Quantity - item.ReturnedQuantity;
+                b.StockDeducted = false;
+            }
             b.Status = BookingStatus.Cancelled;
             b.CancelReason = reason.Trim();
             b.CancelledAt = _clock.Now;

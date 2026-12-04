@@ -34,7 +34,6 @@ public static class Availability
         if (returnDate < pickup) return new(false, "تاريخ الإرجاع يجب أن يكون في يوم الاستلام أو بعده.");
         if (product.Kind != ProductKind.Rental) return new(false, "هذا المنتج للبيع وليس للإيجار.");
         if (product.IsArchived) return new(false, "القطعة مؤرشفة.");
-        if (product.Quantity < 1) return new(false, "القطعة مباعة.");
 
         if (requestedQuantity < 1) return new(false, "الكمية المطلوبة يجب أن تكون واحدة على الأقل.");
         var quantity = QuantityFor(product, bookings, pickup, returnDate, today, bufferDays, ignoreBookingId);
@@ -60,7 +59,7 @@ public static class Availability
     {
         if (returnDate < pickup) return new(0, 0, "تاريخ الإرجاع يجب أن يكون في يوم الاستلام أو بعده.");
         var requestedEnd = returnDate.AddDays(bufferDays);
-        var intervals = bookings.Where(b => b.IsOpen && b.Id != ignoreBookingId)
+        var intervals = bookings.Where(b => b.IsOpen && !b.StockDeducted && b.Id != ignoreBookingId)
             .SelectMany(b => b.Items.Where(i => i.ProductId == product.Id && i.Quantity > 0)
                 .Select(i => (Start: b.PickupDate, End: BlockedUntil(b, today, bufferDays), Units: i.Quantity)))
             .Where(x => pickup <= x.End && x.Start <= requestedEnd).ToList();
@@ -75,7 +74,7 @@ public static class Availability
 
     public static int PeakReserved(IEnumerable<Booking> bookings, int productId, DateOnly today, int bufferDays)
     {
-        var intervals = bookings.Where(b => b.IsOpen).SelectMany(b => b.Items.Where(i => i.ProductId == productId && i.Quantity > 0)
+        var intervals = bookings.Where(b => b.IsOpen && !b.StockDeducted).SelectMany(b => b.Items.Where(i => i.ProductId == productId && i.Quantity > 0)
             .Select(i => (Start: b.PickupDate, End: BlockedUntil(b, today, bufferDays), Units: i.Quantity))).ToList();
         return intervals.SelectMany(x => new[] { x.Start, x.End })
             .Distinct().Select(day => intervals.Where(x => x.Start <= day && x.End >= day).Sum(x => x.Units)).DefaultIfEmpty(0).Max();
@@ -95,7 +94,6 @@ public static class Availability
     public static ProductStatus StatusOf(Product p, IEnumerable<Booking> bookings, DateOnly today)
     {
         if (p.IsArchived) return ProductStatus.Archived;
-        if (p.Quantity < 1) return ProductStatus.OutOfStock;
         if (p.Kind == ProductKind.Retail) return ProductStatus.Available;
 
         var current = CurrentBooking(bookings, p.Id);
@@ -109,7 +107,7 @@ public static class Availability
             case CareState.Alteration: return ProductStatus.Alteration;
         }
 
-        return current?.Status switch
+        var status = current?.Status switch
         {
             BookingStatus.Preparing => ProductStatus.Preparing,
             BookingStatus.Ready => ProductStatus.Ready,
@@ -117,5 +115,6 @@ public static class Availability
             BookingStatus.Reserved when current.PickupDate <= today.AddDays(ReservedWindowDays) => ProductStatus.Reserved,
             _ => ProductStatus.Available
         };
+        return status == ProductStatus.Available && p.Quantity < 1 ? ProductStatus.OutOfStock : status;
     }
 }

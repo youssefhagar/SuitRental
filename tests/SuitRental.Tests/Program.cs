@@ -513,6 +513,36 @@ await Test("stocktake actions demand their permissions", async w =>
 });
 
 Console.WriteLine("Lifecycle");
+await Test("confirmed booking deducts stock once and cancellation restores it once", async w =>
+{
+    var (s, c) = (await w.Suit(quantity: 3), await w.Customer());
+    var id = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = c, PickupDate = w.Day(5), ReturnDate = w.Day(7), Lines = [new(s, 500, Quantity: 2)] });
+    Equal(1, w.Store.Find<Product>(s)!.Quantity);
+    await w.Bookings.GetAsync(id);
+    Equal(1, w.Store.Find<Product>(s)!.Quantity);
+    await w.Bookings.CancelAsync(id, "test");
+    Equal(3, w.Store.Find<Product>(s)!.Quantity);
+    await Rejects(() => w.Bookings.CancelAsync(id, "again"));
+    Equal(3, w.Store.Find<Product>(s)!.Quantity);
+});
+await Test("insufficient stock rejects booking atomically", async w =>
+{
+    var (s, c) = (await w.Suit(quantity: 1), await w.Customer());
+    await Rejects(() => w.Bookings.SaveAsync(new BookingDraft { CustomerId = c, PickupDate = w.Day(5), ReturnDate = w.Day(7), Lines = [new(s, 500, Quantity: 2)] }));
+    Equal(1, w.Store.Find<Product>(s)!.Quantity);
+    Equal(0, (await w.Bookings.ListAsync()).Count);
+});
+await Test("partial and full returns restore only each newly returned unit", async w =>
+{
+    var (s, c) = (await w.Suit(quantity: 3), await w.Customer());
+    var id = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = c, PickupDate = w.Day(0), ReturnDate = w.Day(3), Lines = [new(s, 500, Quantity: 3)] });
+    await w.Bookings.MarkReadyAsync(id); await w.Bookings.DeliverAsync(id);
+    await w.Bookings.ReturnAsync(id, [new ReturnChoice(s, CareState.Cleaning, 1)]);
+    Equal(1, w.Store.Find<Product>(s)!.Quantity);
+    await w.Bookings.ReturnAsync(id, [new ReturnChoice(s, CareState.Cleaning, 2)]);
+    Equal(3, w.Store.Find<Product>(s)!.Quantity);
+    Equal(BookingStatus.Returned, (await w.Bookings.GetAsync(id)).Status);
+});
 await Test("full cycle: reserved, preparing, ready, delivered, returned", async w =>
 {
     var (s, c) = (await w.Suit(), await w.Customer());
