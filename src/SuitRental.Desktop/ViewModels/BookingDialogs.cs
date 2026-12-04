@@ -810,6 +810,9 @@ public sealed class BookingEditorViewModel : DialogViewModel
         return await _bookings.SaveAsync(draft);
     }
 
+    /// <summary>The booking exactly as it was stored, read back after a save so its number comes from the saved record.</summary>
+    public Task<Booking> GetSavedBookingAsync(int id) => _bookings.GetAsync(id);
+
     public async Task ResetForNewBookingAsync()
     {
         foreach (var suit in _allSuits) suit.IsSelected = false;

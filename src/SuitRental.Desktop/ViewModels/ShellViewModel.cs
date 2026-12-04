@@ -33,6 +33,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     private readonly INavigator _navigator;
     private readonly Action<Section, int?> _navigationHandler;
     private PageViewModel _current;
+    private BookingReviewPageViewModel? _review;
 
     public ShellViewModel(Ui ui, ShellInfo info, INavigator navigator, BookingWorkflow workflow,
         DashboardViewModel home, BookingsViewModel bookings, CustomersViewModel customers, InventoryViewModel inventory,
@@ -61,22 +62,22 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         NavigateCommand = new AsyncRelayCommand<object>(o => o is NavItem item ? OpenAsync(item, null) : Task.CompletedTask);
         NewBookingCommand = new AsyncRelayCommand(async () =>
         {
+            if (Review is { } review)
+            {
+                review.BackToEditCommand.Execute(null);
+                return;
+            }
             if (Current is BookingCreationPageViewModel creation)
             {
                 creation.BackCommand.Execute(null);
                 return;
             }
-            if (Current is BookingReviewPageViewModel review)
-            {
-                review.BackToEditCommand.Execute(null);
-                return;
-            }
             await _ui.RunAsync(() => _workflow.NewAsync());
-        }, () => Current is BookingCreationPageViewModel creation
-            ? creation.BackCommand.CanExecute(null)
-            : Current is BookingReviewPageViewModel review
-                ? review.BackToEditCommand.CanExecute(null)
-            : Authorization.Allows("CreateBooking"));
+        }, () => Review is { } openReview
+            ? openReview.BackToEditCommand.CanExecute(null)
+            : Current is BookingCreationPageViewModel creation
+                ? creation.BackCommand.CanExecute(null)
+                : Authorization.Allows("CreateBooking"));
         LogoutCommand = new AsyncRelayCommand(async () =>
         {
             var confirmed = await _ui.Dialogs.ShowAsync(new LogoutConfirmationViewModel(_ui));
@@ -98,14 +99,28 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         private set
         {
             if (!SetProperty(ref _current, value)) return;
+            // The review belongs to the booking page and cannot stay open over another page.
+            Review = null;
             OnPropertyChanged(nameof(BookingHeaderActionText));
             OnPropertyChanged(nameof(BookingHeaderIconKey));
             NewBookingCommand.NotifyCanExecuteChanged();
         }
     }
-    public string BookingHeaderActionText => Current is BookingReviewPageViewModel
+    /// <summary>The booking review while it is open, shown as a modal over the booking page.</summary>
+    public BookingReviewPageViewModel? Review
+    {
+        get => _review;
+        private set
+        {
+            if (!SetProperty(ref _review, value)) return;
+            OnPropertyChanged(nameof(BookingHeaderActionText));
+            OnPropertyChanged(nameof(BookingHeaderIconKey));
+            NewBookingCommand.NotifyCanExecuteChanged();
+        }
+    }
+    public string BookingHeaderActionText => Review is not null
         ? "العودة للتعديل" : Current is BookingCreationPageViewModel ? "العودة إلى الحجوزات" : "إنشاء حجز";
-    public string BookingHeaderIconKey => Current is BookingCreationPageViewModel or BookingReviewPageViewModel
+    public string BookingHeaderIconKey => Review is not null || Current is BookingCreationPageViewModel
         ? "Icon.ChevronRight" : "Icon.Plus";
     public IAsyncRelayCommand<object> NavigateCommand { get; }
     public IAsyncRelayCommand NewBookingCommand { get; }
@@ -123,11 +138,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
     {
         foreach (var item in Items) item.IsActive = item.Section == Section.Bookings;
         page.Finished += saved => _ = ReturnFromBookingAsync(saved);
+        // The review opens over the booking page, which stays in place underneath it.
         page.ReviewRequested += review =>
         {
-            review.BackRequested += () => Current = page;
-            review.Completed += () => Current = page;
-            Current = review;
+            review.BackRequested += () => Review = null;
+            review.CloseRequested += () => Review = null;
+            Review = review;
         };
         Current = page;
         return Task.CompletedTask;

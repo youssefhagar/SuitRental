@@ -70,6 +70,10 @@
                 <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Top" Visibility="{Binding Current.IsBusy, Converter={StaticResource Show}}"/>
             </Grid>
         </DockPanel>
+        <!-- The booking review opens as a modal over the whole window; the page underneath stays in place.
+             It spans both grid columns so it always covers and centers on the full window, not the sidebar.
+             It sits under the toast host so success toasts stay visible while the dialog is open. -->
+        <ContentControl Grid.ColumnSpan="2" Content="{Binding Review}" Focusable="False"/>
         <v:ToastHost Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
     </Grid>
     <Window.InputBindings>
