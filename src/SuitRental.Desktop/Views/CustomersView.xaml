@@ -1,133 +1,696 @@
 <UserControl x:Class="SuitRental.Desktop.Views.CustomersView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="clr-namespace:SuitRental.Desktop.Controls">
+             xmlns:c="clr-namespace:SuitRental.Desktop.Controls"
+             FlowDirection="RightToLeft"
+             Background="#F3F5F9">
 
-    <Grid Margin="20">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border Style="{StaticResource Panel}" Padding="12">
-            <DockPanel>
-                <Button Style="{StaticResource NavyButton}" Command="{Binding NewCommand}" IsEnabled="{Binding CanAdd}" DockPanel.Dock="Top" Margin="0,0,0,8"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.UserPlus}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="عميل جديد"/></StackPanel></Button>
-                <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Top" c:Ux.Hint="ابحث بالاسم أو الهاتف" Margin="0,0,0,8"/>
+    <UserControl.Resources>
+
+        <!-- Colors -->
+        <SolidColorBrush x:Key="CustomerBackground" Color="#F3F5F9"/>
+        <SolidColorBrush x:Key="CustomerWhite" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="CustomerNavy" Color="#1D3557"/>
+        <SolidColorBrush x:Key="CustomerBlue" Color="#2F5D8A"/>
+        <SolidColorBrush x:Key="CustomerGold" Color="#C69C52"/>
+        <SolidColorBrush x:Key="CustomerGreen" Color="#16845B"/>
+        <SolidColorBrush x:Key="CustomerRed" Color="#C74747"/>
+        <SolidColorBrush x:Key="CustomerText" Color="#243247"/>
+        <SolidColorBrush x:Key="CustomerMuted" Color="#78869A"/>
+        <SolidColorBrush x:Key="CustomerLine" Color="#E5EAF1"/>
+        <SolidColorBrush x:Key="CustomerSoftBlue" Color="#EDF3FA"/>
+        <SolidColorBrush x:Key="CustomerSoftGreen" Color="#EAF6F0"/>
+        <SolidColorBrush x:Key="CustomerSoftRed" Color="#FCEEEE"/>
+        <SolidColorBrush x:Key="CustomerSoftGold" Color="#FAF4E8"/>
+
+        <!-- Main Card -->
+        <Style x:Key="CustomerCard" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CustomerWhite}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CustomerLine}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18"/>
+        </Style>
+
+        <!-- Section Title -->
+        <Style x:Key="CustomerSectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource CustomerNavy}"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+
+        <!-- Muted Text -->
+        <Style x:Key="CustomerMutedText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource CustomerMuted}"/>
+        </Style>
+
+        <!-- Main Buttons -->
+        <Style x:Key="CustomerActionButton" TargetType="Button">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{StaticResource CustomerNavy}"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+
+        <!-- Stat Card -->
+        <Style x:Key="CustomerStatCard" TargetType="Border">
+            <Setter Property="Padding" Value="15"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+
+        <!-- Measurement Card -->
+        <Style x:Key="CustomerMeasureCard" TargetType="Border">
+            <Setter Property="Background" Value="#F8FAFD"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CustomerLine}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+        </Style>
+
+        <!-- Customer List Item -->
+        <Style x:Key="CustomerListItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,7"/>
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#E8EDF3"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#F4F7FB"/>
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#C9D7E8"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#EDF3FA"/>
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#547BA5"/>
+                                <Setter TargetName="ItemBorder" Property="BorderThickness" Value="1.5"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid Background="{StaticResource CustomerBackground}" Margin="20">
+
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="310"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= CUSTOMER LIST ================= -->
+
+        <Border Grid.Column="0"
+                Style="{StaticResource CustomerCard}"
+                Padding="14">
+
+            <DockPanel LastChildFill="True">
+
+                <StackPanel DockPanel.Dock="Top">
+
+                    <TextBlock Text="العملاء"
+                               FontSize="21"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource CustomerNavy}"
+                               Margin="0,0,0,4"/>
+
+                    <TextBlock Text="إدارة بيانات العملاء ومتابعة تعاملاتهم"
+                               FontSize="11"
+                               Foreground="{StaticResource CustomerMuted}"
+                               Margin="0,0,0,16"/>
+
+                    <Button Style="{StaticResource NavyButton}"
+                            Command="{Binding NewCommand}"
+                            IsEnabled="{Binding CanAdd}"
+                            Height="43"
+                            Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Center">
+                            <c:Icon Data="{StaticResource Icon.UserPlus}"
+                                    Width="17" Height="17"
+                                    Margin="0,0,8,0"/>
+                            <TextBlock Text="إضافة عميل جديد"
+                                       FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Background="#F6F8FB"
+                            BorderBrush="#E2E8F0"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="9"
+                            Margin="0,0,0,14">
+
+                        <DockPanel>
+                            <TextBlock Text="⌕"
+                                       FontSize="22"
+                                       Foreground="{StaticResource CustomerMuted}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+
+                            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     VerticalContentAlignment="Center"
+                                     FontSize="13"
+                                     c:Ux.Hint="ابحث بالاسم أو رقم الهاتف"/>
+                        </DockPanel>
+                    </Border>
+
+                    <TextBlock Text="قائمة العملاء"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource CustomerText}"
+                               Margin="0,0,0,10"/>
+
+                </StackPanel>
+
                 <Grid>
-                    <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+                    <ListBox Style="{StaticResource RowList}"
+                             ItemsSource="{Binding Rows}"
+                             SelectedItem="{Binding Selected}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ItemContainerStyle="{StaticResource CustomerListItem}">
+
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Outstanding}" Visibility="{Binding CanViewFinancials,Converter={StaticResource Show}}" Foreground="{StaticResource Danger}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Right"/>
-                                        <TextBlock Text="{Binding Count}" Style="{StaticResource Muted}" HorizontalAlignment="Right"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="14"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource CustomerText}"
+                                                   TextTrimming="CharacterEllipsis"/>
+
+                                        <TextBlock Text="{Binding Phone}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource CustomerMuted}"
+                                                   Margin="0,4,0,0"/>
                                     </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}"/>
-                                        <TextBlock Text="{Binding Phone}" Style="{StaticResource Muted}"/>
+
+                                    <StackPanel Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                HorizontalAlignment="Left">
+
+                                        <TextBlock Text="{Binding Outstanding}"
+                                                   Visibility="{Binding CanViewFinancials, Converter={StaticResource Show}}"
+                                                   Foreground="{StaticResource CustomerRed}"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   HorizontalAlignment="Left"/>
+
+                                        <TextBlock Text="{Binding Count}"
+                                                   Foreground="{StaticResource CustomerMuted}"
+                                                   FontSize="11"
+                                                   HorizontalAlignment="Left"
+                                                   Margin="0,4,0,0"/>
                                     </StackPanel>
-                                </DockPanel>
+                                </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock Style="{StaticResource Empty}" Text="{Binding EmptyText}" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"/>
+
+                    <TextBlock Style="{StaticResource Empty}"
+                               Text="{Binding EmptyText}"
+                               Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
                 </Grid>
+
             </DockPanel>
         </Border>
 
+        <!-- ================= CUSTOMER PROFILE ================= -->
+
         <Grid Grid.Column="2">
-            <Border Style="{StaticResource Panel}" Visibility="{Binding NoProfile, Converter={StaticResource Show}}">
-                <TextBlock Style="{StaticResource Empty}" Text="اختر عميلًا لعرض ملفه، أو أضف عميلًا جديدًا."/>
+
+            <!-- No Profile -->
+            <Border Style="{StaticResource CustomerCard}"
+                    Visibility="{Binding NoProfile, Converter={StaticResource Show}}">
+
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+
+                    <Border Width="76"
+                            Height="76"
+                            CornerRadius="38"
+                            Background="{StaticResource CustomerSoftBlue}"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,18">
+                        <TextBlock Text="♙"
+                                   FontSize="38"
+                                   Foreground="{StaticResource CustomerBlue}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+
+                    <TextBlock Text="ملف العميل"
+                               FontSize="21"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource CustomerNavy}"
+                               HorizontalAlignment="Center"/>
+
+                    <TextBlock Text="اختر عميلًا من القائمة لعرض بياناته وتفاصيل تعاملاته"
+                               FontSize="13"
+                               Foreground="{StaticResource CustomerMuted}"
+                               TextAlignment="Center"
+                               Margin="0,8,0,0"/>
+                </StackPanel>
             </Border>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasProfile, Converter={StaticResource Show}}">
+
+            <!-- Profile Content -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{Binding HasProfile, Converter={StaticResource Show}}">
+
                 <StackPanel>
-                    <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
+
+                    <!-- Profile Header -->
+                    <Border Style="{StaticResource CustomerCard}"
+                            Margin="0,0,0,14">
+
                         <StackPanel>
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Top">
-                                    <Button Style="{StaticResource Primary}" Command="{Binding BookCommand}" ><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.CalendarDays}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حجز لهذا العميل"/></StackPanel></Button>
-                                    <Button Style="{StaticResource ButtonBaseStyle}" Command="{Binding EditCommand}" IsEnabled="{Binding CanEditCustomer}" Margin="8,0,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Pencil}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="تعديل البيانات والمقاسات"/></StackPanel></Button>
-                                    <Button Style="{StaticResource DangerOutline}" Command="{Binding DeleteCommand}" IsEnabled="{Binding CanDeleteCustomer}" Margin="8,0,0,0"><StackPanel Orientation="Horizontal"><c:Icon Data="{StaticResource Icon.Trash2}" Margin="0,0,8,0" Width="16" Height="16"/><TextBlock Text="حذف"/></StackPanel></Button>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Customer Info -->
+                                <StackPanel Grid.Column="0"
+                                            VerticalAlignment="Center">
+
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="24"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource CustomerNavy}"
+                                               TextWrapping="Wrap"/>
+
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="0,9,0,0">
+
+                                        <TextBlock Text="☎"
+                                                   Foreground="{StaticResource CustomerBlue}"
+                                                   Margin="0,0,7,0"/>
+
+                                        <TextBlock Text="{Binding Phone}"
+                                                   FontSize="13"
+                                                   Foreground="{StaticResource CustomerText}"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Address}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource CustomerMuted}"
+                                               Margin="0,7,0,0"
+                                               TextWrapping="Wrap"
+                                               Visibility="{Binding Address, Converter={StaticResource Show}}"/>
                                 </StackPanel>
+
+                                <!-- Actions -->
+                                <WrapPanel Grid.Column="1"
+                                           VerticalAlignment="Top"
+                                           HorizontalAlignment="Left">
+
+                                    <Button Style="{StaticResource Primary}"
+                                            Command="{Binding BookCommand}"
+                                            Height="40"
+                                            Padding="14,0"
+                                            Margin="0,0,8,8">
+                                        <StackPanel Orientation="Horizontal">
+                                            <c:Icon Data="{StaticResource Icon.CalendarDays}"
+                                                    Width="16" Height="16"
+                                                    Margin="0,0,7,0"/>
+                                            <TextBlock Text="حجز جديد"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Style="{StaticResource ButtonBaseStyle}"
+                                            Command="{Binding EditCommand}"
+                                            IsEnabled="{Binding CanEditCustomer}"
+                                            Height="40"
+                                            Padding="13,0"
+                                            Margin="0,0,8,8">
+                                        <StackPanel Orientation="Horizontal">
+                                            <c:Icon Data="{StaticResource Icon.Pencil}"
+                                                    Width="15" Height="15"
+                                                    Margin="0,0,7,0"/>
+                                            <TextBlock Text="تعديل"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Style="{StaticResource DangerOutline}"
+                                            Command="{Binding DeleteCommand}"
+                                            IsEnabled="{Binding CanDeleteCustomer}"
+                                            Height="40"
+                                            Padding="13,0"
+                                            Margin="0,0,0,8">
+                                        <StackPanel Orientation="Horizontal">
+                                            <c:Icon Data="{StaticResource Icon.Trash2}"
+                                                    Width="15" Height="15"
+                                                    Margin="0,0,7,0"/>
+                                            <TextBlock Text="حذف"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                </WrapPanel>
+                            </Grid>
+
+                            <!-- Notes -->
+                            <Border Background="#F7F9FC"
+                                    BorderBrush="{StaticResource CustomerLine}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12"
+                                    Margin="0,16,0,0"
+                                    Visibility="{Binding HasNotes, Converter={StaticResource Show}}">
+
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontSize="21" FontWeight="Bold" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Phone}" Foreground="{StaticResource MutedBrush}"/>
-                                    <TextBlock Text="{Binding Address}" Style="{StaticResource Muted}" Visibility="{Binding Address, Converter={StaticResource Show}}"/>
+                                    <TextBlock Text="ملاحظات العميل"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource CustomerMuted}"
+                                               Margin="0,0,0,5"/>
+
+                                    <TextBlock Text="{Binding Notes}"
+                                               FontSize="13"
+                                               Foreground="{StaticResource CustomerText}"
+                                               TextWrapping="Wrap"/>
                                 </StackPanel>
-                            </DockPanel>
-                            <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding HasNotes, Converter={StaticResource Show}}"/>
-                            <Border Height="1" Background="{StaticResource Line}" Margin="0,12"/>
-                            <UniformGrid Rows="1" Visibility="{Binding CanViewFinancialInformation,Converter={StaticResource Show}}">
-                                <StackPanel><TextBlock Text="عدد الحجوزات" Style="{StaticResource Muted}"/><TextBlock Text="{Binding BookingCount}" Style="{StaticResource BigValue}"/></StackPanel>
-                                <StackPanel><TextBlock Text="إجمالي المحصل" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Collected}" Style="{StaticResource BigValue}"/></StackPanel>
-                                <StackPanel><TextBlock Text="المتبقي عليه" Style="{StaticResource Muted}"/><TextBlock Text="{Binding Outstanding}" Style="{StaticResource BigValue}"/></StackPanel>
+                            </Border>
+
+                            <!-- Financial Statistics -->
+                            <UniformGrid Rows="1"
+                                         Margin="0,18,0,0"
+                                         Visibility="{Binding CanViewFinancialInformation, Converter={StaticResource Show}}">
+
+                                <Border Style="{StaticResource CustomerStatCard}"
+                                        Background="#EDF3FA"
+                                        BorderBrush="#DCE7F3">
+
+                                    <StackPanel>
+                                        <TextBlock Text="عدد الحجوزات"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource CustomerBlue}"/>
+
+                                        <TextBlock Text="{Binding BookingCount}"
+                                                   FontSize="25"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource CustomerNavy}"
+                                                   Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CustomerStatCard}"
+                                        Background="#EAF6F0"
+                                        BorderBrush="#D4EBDD">
+
+                                    <StackPanel>
+                                        <TextBlock Text="إجمالي المحصل"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource CustomerGreen}"/>
+
+                                        <TextBlock Text="{Binding Collected}"
+                                                   FontSize="25"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource CustomerGreen}"
+                                                   Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CustomerStatCard}"
+                                        Background="#FCEEEE"
+                                        BorderBrush="#F2DADA"
+                                        Margin="0">
+
+                                    <StackPanel>
+                                        <TextBlock Text="المتبقي عليه"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource CustomerRed}"/>
+
+                                        <TextBlock Text="{Binding Outstanding}"
+                                                   FontSize="25"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource CustomerRed}"
+                                                   Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
                             </UniformGrid>
+
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding CanViewMeasurements,Converter={StaticResource Show}}">
+                    <!-- Measurements -->
+                    <Border Style="{StaticResource CustomerCard}"
+                            Margin="0,0,0,14"
+                            Visibility="{Binding CanViewMeasurements, Converter={StaticResource Show}}">
+
                         <StackPanel>
-                            <TextBlock Text="المقاسات المحفوظة" Style="{StaticResource H2}" Margin="0"/>
-                            <TextBlock Text="{Binding MeasureCaption}" Style="{StaticResource Muted}" Margin="0,0,0,10"/>
-                            <ItemsControl ItemsSource="{Binding MeasureValues}" IsTabStop="False">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+
+                            <TextBlock Text="المقاسات المحفوظة"
+                                       Style="{StaticResource CustomerSectionTitle}"/>
+
+                            <TextBlock Text="{Binding MeasureCaption}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource CustomerMuted}"
+                                       Margin="0,0,0,14"/>
+
+                            <ItemsControl ItemsSource="{Binding MeasureValues}"
+                                          IsTabStop="False">
+
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{StaticResource GoldSoft}" CornerRadius="6" Padding="10,6" Margin="0,0,8,8">
-                                            <DockPanel>
-                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Value}" FontSize="18" FontWeight="Bold"/>
-                                                <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                            </DockPanel>
+                                        <Border Style="{StaticResource CustomerMeasureCard}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource CustomerMuted}"
+                                                           HorizontalAlignment="Center"/>
+
+                                                <TextBlock Text="{Binding Value}"
+                                                           FontSize="20"
+                                                           FontWeight="Bold"
+                                                           Foreground="{StaticResource CustomerNavy}"
+                                                           HorizontalAlignment="Center"
+                                                           Margin="0,7,0,0"/>
+                                            </StackPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Expander Header="قياسات سابقة" Visibility="{Binding HasOlderMeasurements, Converter={StaticResource Show}}">
-                                <ItemsControl ItemsSource="{Binding OlderMeasurements}" IsTabStop="False">
-                                    <ItemsControl.ItemTemplate><DataTemplate>
-                                        <TextBlock Text="{Binding Text}" Style="{StaticResource Muted}" Margin="0,4"/>
-                                    </DataTemplate></ItemsControl.ItemTemplate>
-                                </ItemsControl>
+
+                            <Expander Header="عرض القياسات السابقة"
+                                      Foreground="{StaticResource CustomerBlue}"
+                                      FontWeight="SemiBold"
+                                      Margin="0,8,0,0"
+                                      Visibility="{Binding HasOlderMeasurements, Converter={StaticResource Show}}">
+
+                                <Border Background="#F8FAFD"
+                                        CornerRadius="8"
+                                        Padding="12"
+                                        Margin="0,8,0,0">
+
+                                    <ItemsControl ItemsSource="{Binding OlderMeasurements}"
+                                                  IsTabStop="False">
+
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Text}"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource CustomerMuted}"
+                                                           Margin="0,5"
+                                                           TextWrapping="Wrap"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
                             </Expander>
+
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
+                    <!-- Rental History -->
+                    <Border Style="{StaticResource CustomerCard}"
+                            Margin="0,0,0,14">
+
                         <StackPanel>
-                            <TextBlock Text="سجل التأجير" Style="{StaticResource H2}"/>
-                            <ItemsControl ItemsSource="{Binding Bookings}" IsTabStop="False">
+
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="سجل التأجير"
+                                           Style="{StaticResource CustomerSectionTitle}"
+                                           Margin="0"/>
+
+                                <TextBlock Text="الحجوزات السابقة والحالية"
+                                           FontSize="11"
+                                           Foreground="{StaticResource CustomerMuted}"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Left"/>
+                            </DockPanel>
+
+                            <ItemsControl ItemsSource="{Binding Bookings}"
+                                          IsTabStop="False">
+
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource Link}" Margin="0,3"
+
+                                        <Button Style="{StaticResource Link}"
+                                                HorizontalContentAlignment="Stretch"
+                                                Padding="12"
+                                                Margin="0,0,0,8"
+                                                Background="#F8FAFD"
+                                                BorderBrush="{StaticResource CustomerLine}"
+                                                BorderThickness="1"
                                                 Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
-                                            <DockPanel>
-                                                <c:StatusChip DockPanel.Dock="Left" Text="{Binding StatusText}" Tone="{Binding Tone}" Margin="10,0,0,0"/>
-                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Total}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Suits}" Style="{StaticResource Strong}"/>
-                                                    <TextBlock Text="{Binding Period}" Style="{StaticResource Muted}"/>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0"
+                                                            VerticalAlignment="Center">
+
+                                                    <TextBlock Text="{Binding Suits}"
+                                                               FontSize="13"
+                                                               FontWeight="Bold"
+                                                               Foreground="{StaticResource CustomerText}"
+                                                               TextWrapping="Wrap"/>
+
+                                                    <TextBlock Text="{Binding Period}"
+                                                               FontSize="11"
+                                                               Foreground="{StaticResource CustomerMuted}"
+                                                               Margin="0,6,0,0"/>
                                                 </StackPanel>
-                                            </DockPanel>
+
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Total}"
+                                                           FontSize="13"
+                                                           FontWeight="Bold"
+                                                           Foreground="{StaticResource CustomerNavy}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="12,0"/>
+
+                                                <c:StatusChip Grid.Column="2"
+                                                              Text="{Binding StatusText}"
+                                                              Tone="{Binding Tone}"
+                                                              VerticalAlignment="Center"/>
+                                            </Grid>
+
                                         </Button>
+
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Style="{StaticResource Empty}" Text="لا توجد حجوزات سابقة." Visibility="{Binding NoBookings, Converter={StaticResource Show}}"/>
+
+                            <Border Background="#F8FAFD"
+                                    CornerRadius="8"
+                                    Padding="15"
+                                    Visibility="{Binding NoBookings, Converter={StaticResource Show}}">
+
+                                <TextBlock Text="لا توجد حجوزات مسجلة لهذا العميل حتى الآن."
+                                           FontSize="12"
+                                           Foreground="{StaticResource CustomerMuted}"
+                                           HorizontalAlignment="Center"/>
+                            </Border>
+
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Panel}" Visibility="{Binding HasPurchases, Converter={StaticResource Show}}">
+                    <!-- Purchases -->
+                    <Border Style="{StaticResource CustomerCard}"
+                            Margin="0,0,0,14"
+                            Visibility="{Binding HasPurchases, Converter={StaticResource Show}}">
+
                         <StackPanel>
-                            <TextBlock Text="المشتريات" Style="{StaticResource H2}"/>
-                            <ItemsControl ItemsSource="{Binding Purchases}" IsTabStop="False">
-                                <ItemsControl.ItemTemplate><DataTemplate>
-                                    <StackPanel Margin="0,4">
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Date}" Style="{StaticResource Muted}"/>
-                                    </StackPanel>
-                                </DataTemplate></ItemsControl.ItemTemplate>
+
+                            <TextBlock Text="المشتريات"
+                                       Style="{StaticResource CustomerSectionTitle}"/>
+
+                            <ItemsControl ItemsSource="{Binding Purchases}"
+                                          IsTabStop="False">
+
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+
+                                        <Border Background="#F8FAFD"
+                                                BorderBrush="{StaticResource CustomerLine}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="13"
+                                                Margin="0,0,0,8">
+
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Text}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource CustomerText}"
+                                                           TextWrapping="Wrap"/>
+
+                                                <TextBlock Text="{Binding Date}"
+                                                           FontSize="11"
+                                                           Foreground="{StaticResource CustomerMuted}"
+                                                           Margin="0,6,0,0"/>
+                                            </StackPanel>
+
+                                        </Border>
+
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
                         </StackPanel>
                     </Border>
+
                 </StackPanel>
             </ScrollViewer>
+
         </Grid>
+
     </Grid>
 </UserControl>
