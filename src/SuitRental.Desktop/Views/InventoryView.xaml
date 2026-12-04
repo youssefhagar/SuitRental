@@ -7,7 +7,7 @@
 
     <UserControl.Resources>
 
-        <!-- Palette -->
+        <!-- ===== Palette ===== -->
         <SolidColorBrush x:Key="InvBackground" Color="#F3F5F9"/>
         <SolidColorBrush x:Key="InvWhite" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="InvNavy" Color="#1D3557"/>
@@ -18,12 +18,13 @@
         <SolidColorBrush x:Key="InvText" Color="#243247"/>
         <SolidColorBrush x:Key="InvMuted" Color="#78869A"/>
         <SolidColorBrush x:Key="InvLine" Color="#E5EAF1"/>
+        <SolidColorBrush x:Key="InvField" Color="#F8FAFD"/>
         <SolidColorBrush x:Key="InvSoftBlue" Color="#EDF3FA"/>
         <SolidColorBrush x:Key="InvSoftGold" Color="#FAF4E8"/>
         <SolidColorBrush x:Key="InvSoftGreen" Color="#EAF6F0"/>
         <SolidColorBrush x:Key="InvSoftRed" Color="#FCEEEE"/>
 
-        <!-- Cards -->
+        <!-- ===== Cards ===== -->
         <Style x:Key="InvCard" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource InvWhite}"/>
             <Setter Property="BorderBrush" Value="{StaticResource InvLine}"/>
@@ -33,73 +34,110 @@
         </Style>
 
         <Style x:Key="InvSectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{StaticResource InvNavy}"/>
-            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
 
-        <Style x:Key="InvMutedText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="{StaticResource InvMuted}"/>
-        </Style>
-
-        <!-- Filter Labels -->
+        <!-- ===== Filters ===== -->
         <Style x:Key="InvFilterLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{StaticResource InvMuted}"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
         </Style>
 
-        <!-- Filter Inputs -->
         <Style x:Key="InvFilterCombo" TargetType="ComboBox">
             <Setter Property="Height" Value="36"/>
-            <Setter Property="MinWidth" Value="100"/>
-            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="Padding" Value="8,3"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         <Style x:Key="InvFilterDate" TargetType="DatePicker">
             <Setter Property="Height" Value="36"/>
-            <Setter Property="Width" Value="125"/>
+            <Setter Property="Width" Value="130"/>
             <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
-        <!-- Detail row -->
-        <Style x:Key="InvDetailRow" TargetType="Border">
-            <Setter Property="Background" Value="#F8FAFD"/>
+        <!-- ===== Segmented toggle (جدول / صور) ===== -->
+        <Style x:Key="InvSegment" TargetType="RadioButton">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource InvNavy}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="Transparent"
+                                CornerRadius="6"
+                                MinWidth="78"
+                                Padding="14,7">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E3EBF5"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1D3557"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===== Details panel ===== -->
+        <Style x:Key="InvInfoRow" TargetType="Border">
             <Setter Property="BorderBrush" Value="{StaticResource InvLine}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="7"/>
-            <Setter Property="Padding" Value="10,9"/>
-            <Setter Property="Margin" Value="0,0,0,7"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="0,9"/>
         </Style>
 
-        <!-- Detail Label -->
-        <Style x:Key="InvDetailLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11"/>
+        <Style x:Key="InvInfoLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="Foreground" Value="{StaticResource InvMuted}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- Detail Value -->
-        <Style x:Key="InvDetailValue" TargetType="TextBlock">
+        <Style x:Key="InvInfoValue" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{StaticResource InvText}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
 
-        <!-- Inventory Table -->
+        <Style x:Key="InvStatLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{StaticResource InvMuted}"/>
+        </Style>
+
+        <Style x:Key="InvStatValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+            <Setter Property="Foreground" Value="{StaticResource InvNavy}"/>
+        </Style>
+
+        <!-- ===== Table ===== -->
         <Style x:Key="InvTableHeader" TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="#1D3557"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="12,13"/>
+            <Setter Property="Padding" Value="10,13"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="BorderBrush" Value="#344C6B"/>
@@ -113,18 +151,19 @@
             <Setter Property="BorderBrush" Value="#EDF0F5"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="#F1F6FC"/>
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#E7F0FA"/>
+                    <Setter Property="Background" Value="#E3EEF9"/>
                     <Setter Property="Foreground" Value="{StaticResource InvNavy}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Gallery Item -->
+        <!-- ===== Gallery item ===== -->
         <Style x:Key="InvGalleryItem" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="8"/>
             <Setter Property="Margin" Value="0,0,12,12"/>
@@ -152,7 +191,6 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="GalleryBorder" Property="BorderBrush" Value="#2F5D8A"/>
-                                <Setter TargetName="GalleryBorder" Property="BorderThickness" Value="2"/>
                                 <Setter TargetName="GalleryBorder" Property="Background" Value="#EDF3FA"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -165,591 +203,215 @@
 
     <Grid Background="{StaticResource InvBackground}" Margin="18">
 
+        <!-- العمود الأول (يمين): الجدول/الصور — العمود الأخير (يسار): تفاصيل القطعة -->
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300"/>
-            <ColumnDefinition Width="14"/>
             <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="14"/>
+            <ColumnDefinition Width="340"/>
         </Grid.ColumnDefinitions>
 
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <!-- 0 header -->
             <RowDefinition Height="12"/>
             <RowDefinition Height="Auto"/>
+            <!-- 2 filters -->
             <RowDefinition Height="12"/>
+            <RowDefinition Height="Auto"/>
+            <!-- 4 toolbar -->
+            <RowDefinition Height="10"/>
             <RowDefinition Height="*"/>
+            <!-- 6 content -->
         </Grid.RowDefinitions>
 
-        <!-- ================= HEADER & FILTERS ================= -->
+        <!-- ================= HEADER ================= -->
+        <Grid Grid.Row="0" Grid.ColumnSpan="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-        <Border Grid.Row="0"
-                Grid.ColumnSpan="3"
-                Style="{StaticResource InvCard}"
-                Padding="16">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="إدارة المخزون"
+                           FontSize="22"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource InvNavy}"/>
+                <TextBlock Text="تابع القطع والكميات والأسعار وحالة التوفر في مكان واحد"
+                           FontSize="12"
+                           Foreground="{StaticResource InvMuted}"
+                           Margin="0,3,0,0"/>
+            </StackPanel>
 
-            <DockPanel LastChildFill="True">
-
-                <Button Style="{StaticResource NavyButton}"
-                        Command="{Binding AddCommand}"
-                        IsEnabled="{Binding CanAddProduct}"
-                        Height="40"
-                        MinWidth="145"
-                        Padding="14,0"
-                        DockPanel.Dock="Left"
-                        VerticalAlignment="Bottom"
-                        Margin="12,0,0,0">
-
-                    <StackPanel Orientation="Horizontal"
-                                HorizontalAlignment="Center">
-                        <c:Icon Data="{StaticResource Icon.Plus}"
-                                Width="16" Height="16"
-                                Margin="0,0,8,0"/>
-                        <TextBlock Text="إضافة قطعة جديدة"
-                                   FontWeight="SemiBold"/>
-                    </StackPanel>
-                </Button>
-
-                <StackPanel>
-
-                    <TextBlock Text="إدارة المخزون"
-                               FontSize="21"
-                               FontWeight="Bold"
-                               Foreground="{StaticResource InvNavy}"/>
-
-                    <TextBlock Text="إدارة القطع والكميات والأسعار وحالة التوفر"
-                               FontSize="11"
-                               Foreground="{StaticResource InvMuted}"
-                               Margin="0,4,0,15"/>
-
-                    <WrapPanel VerticalAlignment="Bottom">
-
-                        <!-- Search -->
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="بحث عن قطعة"
-                                       Style="{StaticResource InvFilterLabel}"/>
-
-                            <Border Width="205"
-                                    Height="36"
-                                    Background="#F8FAFD"
-                                    BorderBrush="{StaticResource InvLine}"
-                                    BorderThickness="1"
-                                    CornerRadius="7"
-                                    Padding="9,0">
-
-                                <DockPanel>
-                                    <TextBlock Text="⌕"
-                                               FontSize="20"
-                                               Foreground="{StaticResource InvMuted}"
-                                               VerticalAlignment="Center"
-                                               Margin="0,0,7,0"/>
-
-                                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                                             c:Ux.Hint="الاسم، الكود، الموديل، اللون"
-                                             Background="Transparent"
-                                             BorderThickness="0"
-                                             FontSize="12"
-                                             VerticalContentAlignment="Center"/>
-                                </DockPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Category -->
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="التصنيف"
-                                       Style="{StaticResource InvFilterLabel}"/>
-                            <ComboBox Width="120"
-                                      Style="{StaticResource InvFilterCombo}"
-                                      ItemsSource="{Binding Categories}"
-                                      SelectedItem="{Binding Category}"/>
-                        </StackPanel>
-
-                        <!-- Size -->
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="المقاس"
-                                       Style="{StaticResource InvFilterLabel}"/>
-                            <ComboBox Width="85"
-                                      Style="{StaticResource InvFilterCombo}"
-                                      ItemsSource="{Binding Sizes}"
-                                      SelectedItem="{Binding Size}"/>
-                        </StackPanel>
-
-                        <!-- Status -->
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="الحالة"
-                                       Style="{StaticResource InvFilterLabel}"/>
-                            <ComboBox Width="115"
-                                      Style="{StaticResource InvFilterCombo}"
-                                      ItemsSource="{Binding Statuses}"
-                                      SelectedItem="{Binding Status}"/>
-                        </StackPanel>
-
-                        <!-- Availability -->
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="التوفر"
-                                       Style="{StaticResource InvFilterLabel}"/>
-                            <ComboBox Width="145"
-                                      Style="{StaticResource InvFilterCombo}"
-                                      ItemsSource="{Binding Availabilities}"
-                                      SelectedItem="{Binding AvailabilityChoice}"/>
-                        </StackPanel>
-
-                        <!-- Date From -->
-                        <StackPanel Margin="0,0,12,0"
-                                    Visibility="{Binding ByDates, Converter={StaticResource Show}}">
-                            <TextBlock Text="من تاريخ"
-                                       Style="{StaticResource InvFilterLabel}"/>
-                            <DatePicker Style="{StaticResource InvFilterDate}"
-                                        SelectedDate="{Binding From}"/>
-                        </StackPanel>
-
-                        <!-- Date To -->
-                        <StackPanel Margin="0,0,12,0"
-                                    Visibility="{Binding ByDates, Converter={StaticResource Show}}">
-                            <TextBlock Text="إلى تاريخ"
-                                       Style="{StaticResource InvFilterLabel}"/>
-                            <DatePicker Style="{StaticResource InvFilterDate}"
-                                        SelectedDate="{Binding To}"/>
-                        </StackPanel>
-
-                        <Button Style="{StaticResource Link}"
-                                Content="مسح الفلاتر"
-                                Command="{Binding ClearCommand}"
-                                VerticalAlignment="Bottom"
-                                Margin="0,0,0,9"
-                                Foreground="{StaticResource InvRed}"
-                                FontWeight="SemiBold"/>
-
-                    </WrapPanel>
+            <Button Grid.Column="1"
+                    Style="{StaticResource NavyButton}"
+                    Command="{Binding AddCommand}"
+                    IsEnabled="{Binding CanAddProduct}"
+                    ToolTip="إضافة قطعة جديدة إلى المخزون"
+                    Height="42"
+                    MinWidth="160"
+                    Padding="16,0"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <c:Icon Data="{StaticResource Icon.Plus}"
+                            Width="16" Height="16"
+                            Margin="0,0,8,0"/>
+                    <TextBlock Text="إضافة قطعة جديدة" FontWeight="SemiBold"/>
                 </StackPanel>
-            </DockPanel>
-        </Border>
+            </Button>
+        </Grid>
 
-        <!-- ================= VIEW OPTIONS ================= -->
-
+        <!-- ================= FILTERS ================= -->
         <Border Grid.Row="2"
                 Grid.ColumnSpan="3"
                 Style="{StaticResource InvCard}"
-                Padding="12,10">
+                Padding="16,14,16,6">
 
-            <DockPanel>
+            <WrapPanel VerticalAlignment="Bottom">
 
-                <StackPanel DockPanel.Dock="Left"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center">
-
-                    <CheckBox Content="عرض المؤرشف"
-                              IsChecked="{Binding ShowArchived}"
-                              VerticalAlignment="Center"
-                              Margin="0,0,22,0"
-                              FontSize="12"
-                              Foreground="{StaticResource InvText}"/>
-
-                    <Border Background="#F0F4F9"
+                <!-- Search -->
+                <StackPanel Margin="0,0,14,10">
+                    <TextBlock Text="بحث" Style="{StaticResource InvFilterLabel}"/>
+                    <Border Width="260"
+                            Height="36"
+                            Background="{StaticResource InvField}"
+                            BorderBrush="{StaticResource InvLine}"
+                            BorderThickness="1"
                             CornerRadius="7"
-                            Padding="4">
+                            Padding="10,0">
+                        <DockPanel>
+                            <TextBlock Text="&#xE721;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="13"
+                                       Foreground="{StaticResource InvMuted}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+                            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                     c:Ux.Hint="ابحث بالاسم أو الكود أو الموديل أو اللون"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     FontSize="12"
+                                     VerticalContentAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
 
+                <StackPanel Margin="0,0,14,10">
+                    <TextBlock Text="التصنيف" Style="{StaticResource InvFilterLabel}"/>
+                    <ComboBox Width="130"
+                              Style="{StaticResource InvFilterCombo}"
+                              ItemsSource="{Binding Categories}"
+                              SelectedItem="{Binding Category}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,14,10">
+                    <TextBlock Text="المقاس" Style="{StaticResource InvFilterLabel}"/>
+                    <ComboBox Width="90"
+                              Style="{StaticResource InvFilterCombo}"
+                              ItemsSource="{Binding Sizes}"
+                              SelectedItem="{Binding Size}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,14,10">
+                    <TextBlock Text="الحالة" Style="{StaticResource InvFilterLabel}"/>
+                    <ComboBox Width="120"
+                              Style="{StaticResource InvFilterCombo}"
+                              ItemsSource="{Binding Statuses}"
+                              SelectedItem="{Binding Status}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,14,10">
+                    <TextBlock Text="التوفر" Style="{StaticResource InvFilterLabel}"/>
+                    <ComboBox Width="150"
+                              Style="{StaticResource InvFilterCombo}"
+                              ItemsSource="{Binding Availabilities}"
+                              SelectedItem="{Binding AvailabilityChoice}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,14,10"
+                            Visibility="{Binding ByDates, Converter={StaticResource Show}}">
+                    <TextBlock Text="من تاريخ" Style="{StaticResource InvFilterLabel}"/>
+                    <DatePicker Style="{StaticResource InvFilterDate}"
+                                SelectedDate="{Binding From}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,14,10"
+                            Visibility="{Binding ByDates, Converter={StaticResource Show}}">
+                    <TextBlock Text="إلى تاريخ" Style="{StaticResource InvFilterLabel}"/>
+                    <DatePicker Style="{StaticResource InvFilterDate}"
+                                SelectedDate="{Binding To}"/>
+                </StackPanel>
+
+                <Button Style="{StaticResource Link}"
+                        Content="مسح كل الفلاتر"
+                        Command="{Binding ClearCommand}"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,0,18"
+                        Foreground="{StaticResource InvRed}"
+                        FontWeight="SemiBold"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- ================= TOOLBAR (view + count) ================= -->
+        <Border Grid.Row="4"
+                Grid.Column="0"
+                Style="{StaticResource InvCard}"
+                Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Right: view switch -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="طريقة العرض"
+                               FontSize="11"
+                               Foreground="{StaticResource InvMuted}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,10,0"/>
+                    <Border Background="#F0F4F9"
+                            CornerRadius="8"
+                            Padding="3">
                         <StackPanel Orientation="Horizontal">
-
                             <RadioButton Content="جدول"
                                          IsChecked="{Binding Table}"
                                          GroupName="InventoryView"
-                                         Padding="10,6"
-                                         FontSize="12"
-                                         FontWeight="SemiBold"
-                                         Foreground="{StaticResource InvNavy}"
-                                         VerticalAlignment="Center"
-                                         Margin="0,0,4,0"/>
-
+                                         Style="{StaticResource InvSegment}"
+                                         Margin="0,0,3,0"/>
                             <RadioButton Content="صور"
                                          IsChecked="{Binding Gallery}"
                                          GroupName="InventoryView"
-                                         Padding="10,6"
-                                         FontSize="12"
-                                         FontWeight="SemiBold"
-                                         Foreground="{StaticResource InvNavy}"
-                                         VerticalAlignment="Center"/>
+                                         Style="{StaticResource InvSegment}"/>
                         </StackPanel>
                     </Border>
-
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal"
+                <!-- Left: archived + count -->
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
                             VerticalAlignment="Center">
+                    <CheckBox Content="إظهار القطع المؤرشفة"
+                              IsChecked="{Binding ShowArchived}"
+                              VerticalAlignment="Center"
+                              Margin="0,0,18,0"
+                              FontSize="12"
+                              Foreground="{StaticResource InvText}"/>
 
                     <Border Background="{StaticResource InvSoftBlue}"
                             CornerRadius="6"
-                            Padding="10,6"
-                            Margin="0,0,8,0">
-                        <TextBlock Text="{Binding CountText, StringFormat='المعروض: {0}'}"
+                            Padding="11,6">
+                        <TextBlock Text="{Binding CountText, StringFormat='عدد القطع: {0}'}"
                                    FontSize="12"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource InvNavy}"/>
                     </Border>
-
-                    <TextBlock Text="النتائج الحالية"
-                               FontSize="11"
-                               Foreground="{StaticResource InvMuted}"
-                               VerticalAlignment="Center"/>
                 </StackPanel>
-
-            </DockPanel>
-        </Border>
-
-        <!-- ================= PRODUCT DETAILS PANEL ================= -->
-
-        <Border Grid.Row="4"
-                Grid.Column="0"
-                Style="{StaticResource InvCard}"
-                Padding="13">
-
-            <Grid>
-
-                <StackPanel HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Visibility="{Binding NoSelection, Converter={StaticResource Show}}">
-
-                    <Border Width="68"
-                            Height="68"
-                            CornerRadius="34"
-                            Background="{StaticResource InvSoftBlue}"
-                            HorizontalAlignment="Center"
-                            Margin="0,0,0,14">
-                        <TextBlock Text="◇"
-                                   FontSize="35"
-                                   Foreground="{StaticResource InvBlue}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
-                    </Border>
-
-                    <TextBlock Text="تفاصيل القطعة"
-                               FontSize="18"
-                               FontWeight="Bold"
-                               Foreground="{StaticResource InvNavy}"
-                               HorizontalAlignment="Center"/>
-
-                    <TextBlock Text="اختر قطعة من الجدول أو معرض الصور لعرض تفاصيلها"
-                               FontSize="11"
-                               Foreground="{StaticResource InvMuted}"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap"
-                               Margin="0,7,0,0"/>
-                </StackPanel>
-
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled"
-                              Visibility="{Binding HasSelection, Converter={StaticResource Show}}">
-
-                    <StackPanel>
-
-                        <!-- Image -->
-                        <Border Background="#F3F6FA"
-                                CornerRadius="10"
-                                Padding="5">
-
-                            <c:ProductImage Path="{Binding Selected.ImagePath}"
-                                            DecodeWidth="520"
-                                            Width="Auto"
-                                            Height="220"/>
-                        </Border>
-
-                        <!-- Name -->
-                        <TextBlock Text="{Binding Selected.Name}"
-                                   FontSize="18"
-                                   FontWeight="Bold"
-                                   Foreground="{StaticResource InvNavy}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,13,0,5"/>
-
-                        <TextBlock Text="{Binding Selected.Code}"
-                                   FontSize="12"
-                                   Foreground="{StaticResource InvMuted}"/>
-
-                        <c:StatusChip Text="{Binding Selected.StatusText}"
-                                      Tone="{Binding Selected.Tone}"
-                                      Margin="0,10,0,12"/>
-
-                        <!-- Booking Information -->
-                        <Border Background="{StaticResource InvSoftBlue}"
-                                BorderBrush="#D8E5F3"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="10"
-                                Margin="0,0,0,13"
-                                Visibility="{Binding Selected.HasBooking, Converter={StaticResource Show}}">
-
-                            <Button Style="{StaticResource Link}"
-                                    Command="{Binding OpenBookingCommand}"
-                                    HorizontalContentAlignment="Stretch">
-
-                                <TextBlock Text="{Binding Selected.BookingText}"
-                                           TextWrapping="Wrap"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource InvBlue}"/>
-                            </Button>
-                        </Border>
-
-                        <!-- Details -->
-                        <TextBlock Text="معلومات القطعة"
-                                   Style="{StaticResource InvSectionTitle}"
-                                   Margin="0,0,0,10"/>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Category}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="التصنيف"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Model}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="الموديل"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Size}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="المقاس"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Color}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="اللون"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Kind}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="النوع"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Rent}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           Foreground="{StaticResource InvGreen}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="سعر الإيجار"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Sale}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="سعر البيع"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Cost}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="تكلفة الشراء"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Background="{StaticResource InvSoftBlue}"
-                                BorderBrush="#D8E5F3"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="12"
-                                Margin="0,2,0,8">
-
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Quantity}"
-                                           FontSize="21"
-                                           FontWeight="Bold"
-                                           Foreground="{StaticResource InvNavy}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="الكمية المتاحة بالمخزون"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource InvBlue}"
-                                           VerticalAlignment="Center"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Condition}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="الجودة"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InvDetailRow}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding Selected.Care}"
-                                           Style="{StaticResource InvDetailValue}"
-                                           DockPanel.Dock="Left"/>
-                                <TextBlock Text="العناية"
-                                           Style="{StaticResource InvDetailLabel}"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Background="#F8FAFD"
-                                BorderBrush="{StaticResource InvLine}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="10"
-                                Margin="0,0,0,12"
-                                Visibility="{Binding Selected.Notes, Converter={StaticResource Show}}">
-
-                            <StackPanel>
-                                <TextBlock Text="ملاحظات"
-                                           FontSize="11"
-                                           FontWeight="Bold"
-                                           Foreground="{StaticResource InvMuted}"
-                                           Margin="0,0,0,5"/>
-
-                                <TextBlock Text="{Binding Selected.Notes}"
-                                           FontSize="12"
-                                           Foreground="{StaticResource InvText}"
-                                           TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Care Management -->
-                        <Border Background="{StaticResource InvSoftGold}"
-                                BorderBrush="#EDE0C4"
-                                BorderThickness="1"
-                                CornerRadius="9"
-                                Padding="11"
-                                Margin="0,0,0,12"
-                                Visibility="{Binding Selected.CanSetCare, Converter={StaticResource Show}, FallbackValue=Collapsed}">
-
-                            <StackPanel>
-                                <TextBlock Text="تغيير حالة العناية"
-                                           FontSize="13"
-                                           FontWeight="Bold"
-                                           Foreground="{StaticResource InvNavy}"
-                                           Margin="0,0,0,10"/>
-
-                                <ItemsControl ItemsSource="{Binding CareStates}"
-                                              IsTabStop="False">
-
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <UniformGrid Columns="2"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Style="{StaticResource Small}"
-                                                    Content="{Binding Label}"
-                                                    Margin="0,0,5,6"
-                                                    Height="34"
-                                                    Command="{Binding DataContext.SetCareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Actions -->
-                        <StackPanel>
-
-                            <Button Style="{StaticResource Primary}"
-                                    Command="{Binding BookCommand}"
-                                    Height="42"
-                                    Margin="0,0,0,8"
-                                    Visibility="{Binding Selected.CanBook, Converter={StaticResource Show}, FallbackValue=Collapsed}">
-
-                                <StackPanel Orientation="Horizontal"
-                                            HorizontalAlignment="Center">
-                                    <c:Icon Data="{StaticResource Icon.CalendarDays}"
-                                            Width="16" Height="16"
-                                            Margin="0,0,8,0"/>
-                                    <TextBlock Text="حجز هذه القطعة"
-                                               FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Button>
-
-                            <Button Style="{StaticResource ButtonBaseStyle}"
-                                    Command="{Binding EditCommand}"
-                                    IsEnabled="{Binding CanEditProduct}"
-                                    Height="40"
-                                    Margin="0,0,0,8">
-
-                                <StackPanel Orientation="Horizontal"
-                                            HorizontalAlignment="Center">
-                                    <c:Icon Data="{StaticResource Icon.Pencil}"
-                                            Width="15" Height="15"
-                                            Margin="0,0,8,0"/>
-                                    <TextBlock Text="تعديل بيانات القطعة"/>
-                                </StackPanel>
-                            </Button>
-
-                            <Button Style="{StaticResource DangerOutline}"
-                                    Command="{Binding RemoveCommand}"
-                                    Height="40"
-                                    Margin="0,0,0,8"
-                                    Visibility="{Binding Selected.IsActive, Converter={StaticResource Show}, FallbackValue=Collapsed}">
-
-                                <StackPanel Orientation="Horizontal"
-                                            HorizontalAlignment="Center">
-                                    <c:Icon Data="{StaticResource Icon.Trash2}"
-                                            Width="15" Height="15"
-                                            Margin="0,0,8,0"/>
-                                    <TextBlock Text="حذف أو أرشفة"/>
-                                </StackPanel>
-                            </Button>
-
-                            <Button Style="{StaticResource ButtonBaseStyle}"
-                                    Command="{Binding RestoreCommand}"
-                                    Height="40"
-                                    Visibility="{Binding Selected.IsArchived, Converter={StaticResource Show}, FallbackValue=Collapsed}">
-
-                                <StackPanel Orientation="Horizontal"
-                                            HorizontalAlignment="Center">
-                                    <c:Icon Data="{StaticResource Icon.ArchiveRestore}"
-                                            Width="15" Height="15"
-                                            Margin="0,0,8,0"/>
-                                    <TextBlock Text="استعادة من الأرشيف"/>
-                                </StackPanel>
-                            </Button>
-
-                        </StackPanel>
-
-                    </StackPanel>
-                </ScrollViewer>
             </Grid>
         </Border>
 
         <!-- ================= TABLE / GALLERY ================= -->
-
-        <Grid Grid.Row="4"
-              Grid.Column="2">
+        <Grid Grid.Row="6" Grid.Column="0">
 
             <!-- Table -->
             <Border Style="{StaticResource InvCard}"
@@ -762,6 +424,7 @@
                           AutoGenerateColumns="False"
                           CanUserAddRows="False"
                           CanUserDeleteRows="False"
+                          CanUserResizeRows="False"
                           IsReadOnly="True"
                           SelectionMode="Single"
                           SelectionUnit="FullRow"
@@ -772,9 +435,8 @@
                           Background="White"
                           BorderThickness="0"
                           AlternationCount="2"
-                          AlternatingRowBackground="#F8FAFD"
+                          AlternatingRowBackground="#FAFBFD"
                           RowBackground="White"
-                          
                           ColumnHeaderStyle="{StaticResource InvTableHeader}"
                           ScrollViewer.HorizontalScrollBarVisibility="Auto"
                           ScrollViewer.VerticalScrollBarVisibility="Auto">
@@ -789,8 +451,7 @@
 
                     <DataGrid.Columns>
 
-                        <DataGridTemplateColumn Header="الصورة"
-                                                Width="75">
+                        <DataGridTemplateColumn Header="الصورة" Width="80">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Border CornerRadius="6"
@@ -805,42 +466,43 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Header="القطعة"
+                        <DataGridTemplateColumn Header="اسم القطعة / الكود"
                                                 Width="*"
-                                                MinWidth="135"
+                                                MinWidth="150"
                                                 SortMemberPath="Code">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel VerticalAlignment="Center">
+                                    <StackPanel VerticalAlignment="Center" Margin="8,0">
                                         <TextBlock Text="{Binding Name}"
-                                                   FontSize="12"
+                                                   FontSize="13"
                                                    FontWeight="Bold"
-                                                   Foreground="{StaticResource InvText}"/>
-
+                                                   Foreground="{StaticResource InvText}"
+                                                   TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Code}"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    Foreground="{StaticResource InvMuted}"
+                                                   Margin="0,2,0,0"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Header="التصنيف"
+                        <DataGridTemplateColumn Header="التصنيف / الموديل"
                                                 Width="Auto"
-                                                MinWidth="105"
+                                                MinWidth="130"
                                                 SortMemberPath="Category">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel VerticalAlignment="Center">
+                                    <StackPanel VerticalAlignment="Center" Margin="8,0">
                                         <TextBlock Text="{Binding Category}"
                                                    FontSize="12"
                                                    FontWeight="SemiBold"
                                                    Foreground="{StaticResource InvText}"/>
-
                                         <TextBlock Text="{Binding Model}"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    Foreground="{StaticResource InvMuted}"
+                                                   Margin="0,2,0,0"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -854,23 +516,24 @@
 
                         <DataGridTextColumn Header="اللون"
                                             Binding="{Binding Color, Mode=OneWay}"
-                                            Width="85"
+                                            Width="90"
                                             ElementStyle="{StaticResource CellText}"/>
 
                         <DataGridTemplateColumn Header="الحالة"
-                                                Width="105"
+                                                Width="115"
                                                 SortMemberPath="StatusText">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <c:StatusChip Text="{Binding StatusText}"
-                                                  Tone="{Binding Tone}"/>
+                                                  Tone="{Binding Tone}"
+                                                  HorizontalAlignment="Center"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Header="الإيجار"
+                        <DataGridTextColumn Header="سعر الإيجار"
                                             Binding="{Binding Rent, Mode=OneWay}"
-                                            Width="95"
+                                            Width="105"
                                             SortMemberPath="RentValue"
                                             ElementStyle="{StaticResource CellText}"/>
 
@@ -885,96 +548,486 @@
 
             <!-- Gallery -->
             <Border Style="{StaticResource InvCard}"
-                    Padding="12"
+                    Padding="14,14,2,2"
                     Visibility="{Binding Gallery, Converter={StaticResource Show}}">
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
+                <ListBox ItemsSource="{Binding Rows}"
+                         SelectedItem="{Binding Selected}"
+                         ItemContainerStyle="{StaticResource InvGalleryItem}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
 
-                    <ListBox ItemsSource="{Binding Rows}"
-                             SelectedItem="{Binding Selected}"
-                             ItemContainerStyle="{StaticResource InvGalleryItem}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             Padding="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
 
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="160">
 
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
+                                <Border Background="#F1F5F9"
+                                        CornerRadius="7"
+                                        Padding="3">
+                                    <c:ProductImage Path="{Binding ImagePath}"
+                                                    DecodeWidth="300"
+                                                    Width="154"
+                                                    Height="175"/>
+                                </Border>
 
-                                <StackPanel Width="155">
+                                <TextBlock Text="{Binding Name}"
+                                           FontSize="13"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource InvNavy}"
+                                           Margin="2,9,2,2"
+                                           TextWrapping="Wrap"
+                                           MaxHeight="38"/>
 
-                                    <Border Background="#F1F5F9"
-                                            CornerRadius="7"
-                                            Padding="3">
-                                        <c:ProductImage Path="{Binding ImagePath}"
-                                                        DecodeWidth="300"
-                                                        Width="149"
-                                                        Height="170"/>
-                                    </Border>
+                                <TextBlock Text="{Binding Code}"
+                                           FontSize="10"
+                                           Foreground="{StaticResource InvMuted}"
+                                           Margin="2,0,2,0"/>
 
-                                    <TextBlock Text="{Binding Name}"
-                                               FontSize="13"
-                                               FontWeight="Bold"
-                                               Foreground="{StaticResource InvNavy}"
-                                               Margin="0,9,0,4"
-                                               TextWrapping="Wrap"
-                                               MaxHeight="38"/>
-
+                                <Grid Margin="2,8,2,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Size, StringFormat='المقاس: {0}'}"
                                                FontSize="11"
-                                               Foreground="{StaticResource InvMuted}"/>
+                                               Foreground="{StaticResource InvText}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Rent}"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource InvGreen}"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
 
-                                    <TextBlock Text="{Binding Code}"
-                                               FontSize="10"
-                                               Foreground="{StaticResource InvMuted}"
-                                               Margin="0,3,0,0"/>
-
-                                    <c:StatusChip Text="{Binding StatusText}"
-                                                  Tone="{Binding Tone}"
-                                                  Margin="0,8,0,2"/>
-
-                                </StackPanel>
-
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </ScrollViewer>
+                                <c:StatusChip Text="{Binding StatusText}"
+                                              Tone="{Binding Tone}"
+                                              HorizontalAlignment="Right"
+                                              Margin="0,8,0,2"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </Border>
 
             <!-- Empty State -->
-            <Border Background="#F8FAFD"
+            <Border Background="{StaticResource InvField}"
                     BorderBrush="{StaticResource InvLine}"
                     BorderThickness="1"
-                    CornerRadius="10"
+                    CornerRadius="12"
                     Visibility="{Binding IsEmpty, Converter={StaticResource Show}}">
-
-                <StackPanel HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
-
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE721;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="34"
+                               Foreground="#B6C2D2"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,12"/>
                     <TextBlock Text="لا توجد قطع مطابقة"
                                FontSize="18"
                                FontWeight="Bold"
                                Foreground="{StaticResource InvNavy}"
                                HorizontalAlignment="Center"/>
-
                     <TextBlock Text="{Binding EmptyText}"
                                FontSize="12"
                                Foreground="{StaticResource InvMuted}"
                                TextAlignment="Center"
                                TextWrapping="Wrap"
+                               MaxWidth="320"
                                Margin="0,8,0,0"/>
-
                 </StackPanel>
             </Border>
-
         </Grid>
+
+        <!-- ================= PRODUCT DETAILS PANEL ================= -->
+        <Border Grid.Row="4"
+                Grid.RowSpan="3"
+                Grid.Column="2"
+                Style="{StaticResource InvCard}"
+                Padding="0">
+
+            <Grid>
+
+                <!-- No selection -->
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="20"
+                            Visibility="{Binding NoSelection, Converter={StaticResource Show}}">
+                    <Border Width="68" Height="68"
+                            CornerRadius="34"
+                            Background="{StaticResource InvSoftBlue}"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,14">
+                        <TextBlock Text="&#xE719;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="28"
+                                   Foreground="{StaticResource InvBlue}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="تفاصيل القطعة"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource InvNavy}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="اضغط على أي قطعة من الجدول أو الصور لعرض بياناتها هنا"
+                               FontSize="12"
+                               Foreground="{StaticResource InvMuted}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,0"/>
+                </StackPanel>
+
+                <!-- Selected -->
+                <Grid Visibility="{Binding HasSelection, Converter={StaticResource Show}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <ScrollViewer Grid.Row="0"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="16,16,16,8">
+
+                            <!-- Image -->
+                            <Border Background="#F3F6FA"
+                                    CornerRadius="10"
+                                    Padding="5">
+                                <c:ProductImage Path="{Binding Selected.ImagePath}"
+                                                DecodeWidth="520"
+                                                Width="Auto"
+                                                Height="210"/>
+                            </Border>
+
+                            <!-- Name / code / status -->
+                            <TextBlock Text="{Binding Selected.Name}"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource InvNavy}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,14,0,3"/>
+
+                            <TextBlock Text="{Binding Selected.Code, StringFormat='الكود: {0}'}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource InvMuted}"/>
+
+                            <c:StatusChip Text="{Binding Selected.StatusText}"
+                                          Tone="{Binding Selected.Tone}"
+                                          HorizontalAlignment="Right"
+                                          Margin="0,10,0,12"/>
+
+                            <!-- Booking info -->
+                            <Border Background="{StaticResource InvSoftBlue}"
+                                    BorderBrush="#D8E5F3"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="10,8"
+                                    Margin="0,0,0,14"
+                                    Visibility="{Binding Selected.HasBooking, Converter={StaticResource Show}}">
+                                <StackPanel>
+                                    <TextBlock Text="الحجز الحالي"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource InvMuted}"
+                                               Margin="0,0,0,4"/>
+                                    <Button Style="{StaticResource Link}"
+                                            Command="{Binding OpenBookingCommand}"
+                                            ToolTip="فتح تفاصيل الحجز"
+                                            HorizontalContentAlignment="Stretch">
+                                        <TextBlock Text="{Binding Selected.BookingText}"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource InvBlue}"/>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Key numbers -->
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Background="{StaticResource InvSoftBlue}"
+                                        BorderBrush="#D8E5F3"
+                                        BorderThickness="1"
+                                        CornerRadius="9"
+                                        Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="الكمية بالمخزون" Style="{StaticResource InvStatLabel}"/>
+                                        <TextBlock Text="{Binding Selected.Quantity}" Style="{StaticResource InvStatValue}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="2"
+                                        Background="{StaticResource InvSoftGreen}"
+                                        BorderBrush="#CFE8DB"
+                                        BorderThickness="1"
+                                        CornerRadius="9"
+                                        Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="سعر الإيجار" Style="{StaticResource InvStatLabel}"/>
+                                        <TextBlock Text="{Binding Selected.Rent}"
+                                                   Style="{StaticResource InvStatValue}"
+                                                   Foreground="{StaticResource InvGreen}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Info -->
+                            <TextBlock Text="بيانات القطعة" Style="{StaticResource InvSectionTitle}"/>
+
+                            <Border Background="{StaticResource InvField}"
+                                    BorderBrush="{StaticResource InvLine}"
+                                    BorderThickness="1"
+                                    CornerRadius="9"
+                                    Padding="12,0">
+                                <StackPanel>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="التصنيف" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Category}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="الموديل" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Model}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="المقاس" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Size}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="اللون" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Color}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="النوع" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Kind}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="سعر البيع" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Sale}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="تكلفة الشراء" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Cost}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="الجودة" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Condition}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Style="{StaticResource InvInfoRow}" BorderThickness="0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="حالة العناية" Style="{StaticResource InvInfoLabel}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Selected.Care}" Style="{StaticResource InvInfoValue}"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Notes -->
+                            <Border Background="{StaticResource InvSoftGold}"
+                                    BorderBrush="#EDE0C4"
+                                    BorderThickness="1"
+                                    CornerRadius="9"
+                                    Padding="12,10"
+                                    Margin="0,12,0,0"
+                                    Visibility="{Binding Selected.Notes, Converter={StaticResource Show}}">
+                                <StackPanel>
+                                    <TextBlock Text="ملاحظات"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource InvMuted}"
+                                               Margin="0,0,0,4"/>
+                                    <TextBlock Text="{Binding Selected.Notes}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource InvText}"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Care management -->
+                            <Border Background="{StaticResource InvField}"
+                                    BorderBrush="{StaticResource InvLine}"
+                                    BorderThickness="1"
+                                    CornerRadius="9"
+                                    Padding="12,10,12,4"
+                                    Margin="0,12,0,8"
+                                    Visibility="{Binding Selected.CanSetCare, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+                                <StackPanel>
+                                    <TextBlock Text="تغيير حالة العناية"
+                                               Style="{StaticResource InvSectionTitle}"
+                                               Margin="0,0,0,8"/>
+
+                                    <ItemsControl ItemsSource="{Binding CareStates}"
+                                                  IsTabStop="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="2"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource Small}"
+                                                        Content="{Binding Label}"
+                                                        Margin="0,0,6,6"
+                                                        Height="34"
+                                                        Command="{Binding DataContext.SetCareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Actions (ثابتة أسفل اللوحة) -->
+                    <Border Grid.Row="1"
+                            BorderBrush="{StaticResource InvLine}"
+                            BorderThickness="0,1,0,0"
+                            Background="White"
+                            CornerRadius="0,0,12,12"
+                            Padding="16,12">
+                        <StackPanel>
+
+                            <Button Style="{StaticResource Primary}"
+                                    Command="{Binding BookCommand}"
+                                    Height="42"
+                                    Margin="0,0,0,8"
+                                    Visibility="{Binding Selected.CanBook, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <c:Icon Data="{StaticResource Icon.CalendarDays}"
+                                            Width="16" Height="16"
+                                            Margin="0,0,8,0"/>
+                                    <TextBlock Text="حجز هذه القطعة" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Button Style="{StaticResource ButtonBaseStyle}"
+                                        Command="{Binding EditCommand}"
+                                        IsEnabled="{Binding CanEditProduct}"
+                                        Height="40">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <c:Icon Data="{StaticResource Icon.Pencil}"
+                                                Width="15" Height="15"
+                                                Margin="0,0,8,0"/>
+                                        <TextBlock Text="تعديل"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Grid.Column="2"
+                                        Style="{StaticResource DangerOutline}"
+                                        Command="{Binding RemoveCommand}"
+                                        Height="40"
+                                        Visibility="{Binding Selected.IsActive, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <c:Icon Data="{StaticResource Icon.Trash2}"
+                                                Width="15" Height="15"
+                                                Margin="0,0,8,0"/>
+                                        <TextBlock Text="حذف أو أرشفة"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Grid.Column="2"
+                                        Style="{StaticResource ButtonBaseStyle}"
+                                        Command="{Binding RestoreCommand}"
+                                        Height="40"
+                                        Visibility="{Binding Selected.IsArchived, Converter={StaticResource Show}, FallbackValue=Collapsed}">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <c:Icon Data="{StaticResource Icon.ArchiveRestore}"
+                                                Width="15" Height="15"
+                                                Margin="0,0,8,0"/>
+                                        <TextBlock Text="استعادة"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
 
     </Grid>
 </UserControl>
