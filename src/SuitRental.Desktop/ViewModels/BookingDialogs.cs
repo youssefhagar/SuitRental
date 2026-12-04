@@ -963,7 +963,7 @@ public sealed class BookingDetailsViewModel : DialogViewModel
     public string Remaining => Ar.Money(B.Remaining);
     public string PaymentState => Ar.State(B.PaymentState);
     public string Notes => B.Notes;
-    public bool HasNotes => B.Notes.Length > 0;
+    public string NotesDisplay => string.IsNullOrWhiteSpace(Notes) ? "لا توجد ملاحظات" : Notes;
     public bool IsCancelled => B.Status == BookingStatus.Cancelled;
     public string CancelInfo => $"سبب الإلغاء: {B.CancelReason}";
     public string Timeline => string.Join("   ·   ", new[]

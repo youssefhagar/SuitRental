@@ -34,7 +34,12 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasNotes, Converter={StaticResource Show}}"/>
+                <Border Background="{StaticResource Background}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,12,0,4">
+                    <StackPanel>
+                        <TextBlock Text="ملاحظات الحجز" Style="{StaticResource Label}" Margin="0,0,0,5"/>
+                        <TextBlock Text="{Binding NotesDisplay}" TextWrapping="Wrap" LineHeight="22"/>
+                    </StackPanel>
+                </Border>
                 <TextBlock Text="سجل المدفوعات" Style="{StaticResource H2}" Margin="0,16,0,6"/>
                 <ItemsControl ItemsSource="{Binding Payments}" IsTabStop="False">
                     <ItemsControl.ItemTemplate>
