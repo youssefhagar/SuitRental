@@ -1489,7 +1489,9 @@ await Test("review navigation does not save, back preserves draft, and final sav
     await review!.CompleteBookingCommand.ExecuteAsync(null);
     var savedRows = await w.Bookings.ListAsync();
     Equal(1, savedRows.Count);
+    Check(review.Confirmation is not null, "a successful save must surface the booking confirmation with its code");
     var saved = await w.Bookings.GetAsync(savedRows[0].Id);
+    Equal(saved.Number, review.Confirmation!.Code);
     Equal(1, saved.Items.Count);
     Equal(productId, saved.Items[0].ProductId);
     Equal(1, notifier.BookingNotifications.Count);
@@ -1534,6 +1536,7 @@ await Test("review validation and failed final save retain the draft and do not 
     Check(review is not null);
     await review!.CompleteBookingCommand.ExecuteAsync(null);
     Check(review.Error.Length > 0);
+    Check(review.Confirmation is null, "a failed save must not show a booking confirmation or code");
     Equal(0, notifier.BookingNotifications.Count);
     Check((await w.Bookings.ListAsync()).Count == 1, "conflict booking retained");
     Check(editor.Customer is null && editor.Lines.Count == 1);

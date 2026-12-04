@@ -174,7 +174,7 @@
                                         </StackPanel>
                                         <TextBlock Text="{Binding Confirmation.Code}" FlowDirection="LeftToRight" HorizontalAlignment="Center"
                                                    FontSize="42" FontWeight="Bold" Foreground="{StaticResource Gold}" Margin="0,6,0,0"/>
-                                        <Button Style="{StaticResource SuccessButton}" Command="{Binding CopyCodeCommand}" MinWidth="180" MinHeight="40"
+                                        <Button Style="{StaticResource Primary}" Command="{Binding CopyCodeCommand}" MinWidth="180" MinHeight="40"
                                                 HorizontalAlignment="Center" Margin="0,14,0,0" AutomationProperties.Name="نسخ كود الحجز">
                                             <StackPanel Orientation="Horizontal">
                                                 <c:Icon Data="{StaticResource Icon.Copy}" Width="16" Height="16"/>
