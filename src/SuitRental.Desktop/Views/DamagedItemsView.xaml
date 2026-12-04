@@ -129,14 +129,14 @@
                         </DataGrid.ColumnHeaderStyle>
 
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="تفاصيل القطعة" Binding="{Binding Product}" Width="2*"/>
-                            <DataGridTextColumn Header="تاريخ التسجيل" Binding="{Binding Date}" Width="*"/>
-                            <DataGridTextColumn Header="سبب التلف" Binding="{Binding Item.Reason}" Width="1.4*"/>
-                            <DataGridTextColumn Header="ملاحظات" Binding="{Binding Item.Notes}" Width="1.5*"/>
-                            <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="1.3*"/>
-                            <DataGridTextColumn Header="تاريخ العودة" Binding="{Binding ReturnDate}" Width="*"/>
+                            <DataGridTextColumn Header="تفاصيل القطعة" Binding="{Binding Product}" Width="2*" MinWidth="120" MaxWidth="320" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="تاريخ التسجيل" Binding="{Binding Date}" Width="*" MinWidth="100" MaxWidth="180" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="سبب التلف" Binding="{Binding Item.Reason}" Width="1.4*" MinWidth="120" MaxWidth="280" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="ملاحظات" Binding="{Binding Item.Notes}" Width="1.5*" MinWidth="120" MaxWidth="320" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="1.3*" MinWidth="90" MaxWidth="180" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="تاريخ العودة" Binding="{Binding ReturnDate}" Width="*" MinWidth="100" MaxWidth="180" ElementStyle="{StaticResource CellText}"/>
 
-                            <DataGridTemplateColumn Header="إجراء" Width="150">
+                            <DataGridTemplateColumn Header="إجراء" Width="160" MinWidth="160" MaxWidth="160" CanUserResize="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Button Style="{StaticResource SuccessButton}"

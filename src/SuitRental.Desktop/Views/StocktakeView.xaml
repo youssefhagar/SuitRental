@@ -172,7 +172,7 @@
                             </DataGrid.ColumnHeaderStyle>
 
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="القطعة" Width="1.5*" SortMemberPath="Product">
+                                <DataGridTemplateColumn Header="القطعة" Width="1.5*" MinWidth="140" MaxWidth="320" SortMemberPath="Product">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel>
@@ -186,15 +186,15 @@
                                 </DataGridTemplateColumn>
 
                                 <DataGridTextColumn Header="التصنيف" Binding="{Binding Category, Mode=OneWay}"
-                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                    Width="*" MinWidth="90" MaxWidth="170" ElementStyle="{StaticResource CellText}"/>
                                 <DataGridTextColumn Header="النوع" Binding="{Binding KindText, Mode=OneWay}"
-                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                    Width="*" MinWidth="80" MaxWidth="140" ElementStyle="{StaticResource CellText}"/>
                                 <DataGridTextColumn Header="المسجل" Binding="{Binding SystemQuantity, Mode=OneWay}"
-                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                    Width="*" MinWidth="70" MaxWidth="130" ElementStyle="{StaticResource CellText}"/>
                                 <DataGridTextColumn Header="خارج المحل" Binding="{Binding OutQuantity, Mode=OneWay}"
-                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                    Width="*" MinWidth="80" MaxWidth="150" ElementStyle="{StaticResource CellText}"/>
 
-                                <DataGridTemplateColumn Header="المتوقع بالرف" Width="Auto" SortMemberPath="Expected">
+                                <DataGridTemplateColumn Header="المتوقع بالرف" Width="*" MinWidth="100" MaxWidth="170" SortMemberPath="Expected">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Expected, Mode=OneWay}"
@@ -204,9 +204,9 @@
                                 </DataGridTemplateColumn>
 
                                 <DataGridTextColumn Header="المعدود" Binding="{Binding CountedText, Mode=OneWay}"
-                                                    Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                    Width="*" MinWidth="80" MaxWidth="140" ElementStyle="{StaticResource CellText}"/>
 
-                                <DataGridTemplateColumn Header="النتيجة" Width="Auto" SortMemberPath="StatusText">
+                                <DataGridTemplateColumn Header="النتيجة" Width="*" MinWidth="100" MaxWidth="170" SortMemberPath="StatusText">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/>
@@ -215,9 +215,9 @@
                                 </DataGridTemplateColumn>
 
                                 <DataGridTextColumn Header="الآن" Binding="{Binding AvailabilityText, Mode=OneWay}"
-                                                    Width="1.1*" ElementStyle="{StaticResource CellText}"/>
+                                                    Width="1.1*" MinWidth="100" MaxWidth="200" ElementStyle="{StaticResource CellText}"/>
                                 <DataGridTextColumn Header="ملاحظة" Binding="{Binding Note, Mode=OneWay}"
-                                                    Width="*" ElementStyle="{StaticResource CellText}"/>
+                                                    Width="*" MinWidth="100" MaxWidth="260" ElementStyle="{StaticResource CellText}"/>
                             </DataGrid.Columns>
                         </DataGrid>
 
@@ -364,13 +364,13 @@
 
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="الرقم" Binding="{Binding Number, Mode=OneWay}"
-                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                        Width="*" MinWidth="80" MaxWidth="140" ElementStyle="{StaticResource CellText}"/>
                                     <DataGridTextColumn Header="بدأ" Binding="{Binding Started, Mode=OneWay}"
-                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                        Width="*" MinWidth="90" MaxWidth="160" ElementStyle="{StaticResource CellText}"/>
                                     <DataGridTextColumn Header="بواسطة" Binding="{Binding StartedBy, Mode=OneWay}"
-                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                        Width="*" MinWidth="90" MaxWidth="180" ElementStyle="{StaticResource CellText}"/>
 
-                                    <DataGridTemplateColumn Header="الحالة" Width="Auto">
+                                    <DataGridTemplateColumn Header="الحالة" Width="*" MinWidth="100" MaxWidth="170">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/>
@@ -379,13 +379,13 @@
                                     </DataGridTemplateColumn>
 
                                     <DataGridTextColumn Header="القطع" Binding="{Binding LineCount, Mode=OneWay}"
-                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                        Width="*" MinWidth="70" MaxWidth="130" ElementStyle="{StaticResource CellText}"/>
                                     <DataGridTextColumn Header="النتيجة" Binding="{Binding Result, Mode=OneWay}"
-                                                        Width="1.4*" ElementStyle="{StaticResource CellText}"/>
+                                                        Width="1.4*" MinWidth="120" MaxWidth="260" ElementStyle="{StaticResource CellText}"/>
                                     <DataGridTextColumn Header="انتهى" Binding="{Binding Finished, Mode=OneWay}"
-                                                        Width="Auto" ElementStyle="{StaticResource CellText}"/>
+                                                        Width="*" MinWidth="90" MaxWidth="160" ElementStyle="{StaticResource CellText}"/>
                                     <DataGridTextColumn Header="ملاحظات" Binding="{Binding Notes, Mode=OneWay}"
-                                                        Width="*" ElementStyle="{StaticResource CellText}"/>
+                                                        Width="*" MinWidth="120" MaxWidth="320" ElementStyle="{StaticResource CellText}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 

@@ -119,9 +119,8 @@ public static class Ux
                 Header = table.Headers[i],
                 Binding = new Binding($"[{i}].Text"),
                 SortMemberPath = numeric ? $"[{i}].Number" : $"[{i}].Text",
-                Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
-                MinWidth = 90,
-                MaxWidth = 320,
+                Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                MinWidth = 55,
                 ElementStyle = (Style)grid.FindResource("CellText")
             });
         }

@@ -402,6 +402,64 @@ await Test("legacy distant reservation leaves physical stock available today", a
 });
 
 Console.WriteLine("Stocktake");
+await Test("stocktake exports stay enabled across cached navigation, refresh, failures, and repeated runs", async w =>
+{
+    var notifier = new RecordingNotifier();
+    var dialogs = new NoopDialogService();
+    var log = new TestErrorLog();
+    var printer = new RecordingReportPrinter();
+    var page = new StocktakeViewModel(new Ui(notifier, dialogs, new QuietUiSounds(), log),
+        w.Stocktake, w.Settings, printer, w.Clock);
+    var changes = new List<string?>();
+    page.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+    await page.LoadAsync();
+    Check(!page.IsBusy && !page.HasReportTarget);
+    Check(!page.ExportCommand.CanExecute(null) && !page.PrintCommand.CanExecute(null));
+
+    await w.Suit(quantity: 2);
+    await w.Stocktake.StartAsync("export lifecycle");
+    var initialPage = new StocktakeViewModel(new Ui(notifier, dialogs, new QuietUiSounds(), log),
+        w.Stocktake, w.Settings, printer, w.Clock);
+    await initialPage.LoadAsync();
+    Check(initialPage.HasReportTarget && initialPage.ExportCommand.CanExecute(null) && initialPage.PrintCommand.CanExecute(null),
+        "commands should be available after the first load when a report target exists");
+    Check(!initialPage.IsBusy);
+
+    // Shell navigation caches the page instance and calls LoadAsync when returning to it.
+    await page.LoadAsync();
+    Check(changes.Contains(nameof(page.HasReportTarget)), "the computed target property must notify bindings when Running changes");
+    Check(page.HasReportTarget && page.ExportCommand.CanExecute(null) && page.PrintCommand.CanExecute(null));
+    Check(!page.IsBusy, "page loading must restore its busy state");
+
+    await page.RefreshCommand.ExecuteAsync(null);
+    Check(page.HasReportTarget && page.ExportCommand.CanExecute(null) && page.PrintCommand.CanExecute(null));
+
+    var outputDirectory = Path.Combine(Path.GetTempPath(), $"SuitRentalStocktakeExport-{Guid.NewGuid():N}");
+    dialogs.SaveFilePath = Path.Combine(outputDirectory, "stocktake.xlsx");
+    await page.ExportCommand.ExecuteAsync(null);
+    Check(log.Errors.Count == 1, "a failed file write should be reported through the existing UI error path");
+    Check(!page.ExportCommand.IsRunning && page.ExportCommand.CanExecute(null), "failed export must release the command");
+
+    Directory.CreateDirectory(outputDirectory);
+    await page.ExportCommand.ExecuteAsync(null);
+    await page.ExportCommand.ExecuteAsync(null);
+    Check(File.Exists(dialogs.SaveFilePath), "Excel export should succeed repeatedly");
+    Check(!page.ExportCommand.IsRunning && page.ExportCommand.CanExecute(null));
+
+    printer.Failure = new IOException("simulated printer failure");
+    await page.PrintCommand.ExecuteAsync(null);
+    Equal(2, log.Errors.Count);
+    Check(!page.PrintCommand.IsRunning && page.PrintCommand.CanExecute(null), "failed PDF/print command must become available again");
+    printer.Failure = null;
+    await page.PrintCommand.ExecuteAsync(null);
+    await page.PrintCommand.ExecuteAsync(null);
+    Equal(3, printer.Calls);
+    Check(!page.PrintCommand.IsRunning && page.PrintCommand.CanExecute(null));
+    Check(!page.IsBusy, "export completion must not leave the cached page busy");
+
+    Directory.Delete(outputDirectory, recursive: true);
+});
 await Test("starting a count freezes recorded quantities for every active product", async w =>
 {
     var product = await w.Suit(quantity: 3);

@@ -197,7 +197,12 @@ public sealed class StocktakeViewModel : PageViewModel
     }
     public bool HasReportTarget => Running is not null || SelectedHistory is not null;
     private Stocktake? ReportTarget => _running ?? SelectedHistory?.Stocktake;
-    private void NotifyReportCommands() { ExportCommand.NotifyCanExecuteChanged(); PrintCommand.NotifyCanExecuteChanged(); }
+    private void NotifyReportCommands()
+    {
+        OnPropertyChanged(nameof(HasReportTarget));
+        ExportCommand.NotifyCanExecuteChanged();
+        PrintCommand.NotifyCanExecuteChanged();
+    }
 
     public IAsyncRelayCommand StartCommand { get; }
     public IAsyncRelayCommand SaveCountCommand { get; }
@@ -349,7 +354,9 @@ public sealed class StocktakeViewModel : PageViewModel
         Ui.Succeeded("أُلغي الجرد ولم تتغير أي كمية.");
     }
 
-    private async Task ExportAsync()
+    private Task ExportAsync() => Ui.RunAsync(ExportCoreAsync);
+
+    private async Task ExportCoreAsync()
     {
         if (ReportTarget is not { } target) return;
         var doc = await _service.BuildReportAsync(target.Id);
@@ -358,7 +365,9 @@ public sealed class StocktakeViewModel : PageViewModel
         await Ui.RunAsync(() => Task.Run(() => XlsxExporter.Save(doc, path)), "تم حفظ محضر الجرد.");
     }
 
-    private async Task PrintAsync()
+    private Task PrintAsync() => Ui.RunAsync(PrintCoreAsync);
+
+    private async Task PrintCoreAsync()
     {
         if (ReportTarget is not { } target) return;
         var doc = await _service.BuildReportAsync(target.Id);

@@ -97,14 +97,28 @@ public sealed class TestErrorLog : IErrorLog
 public sealed class NoopDialogService : IDialogService
 {
     public bool ConfirmResult { get; set; }
+    public string? SaveFilePath { get; set; }
     public Task<bool> ShowAsync(DialogViewModel dialog) => Task.FromResult(false);
     public Task<bool> ShowOutfitComponentPickerAsync(OutfitComponentPickerViewModel picker) => Task.FromResult(false);
     public Task<Product?> ShowDamagedProductPickerAsync(IEnumerable<Product> products, int? selectedProductId) => Task.FromResult<Product?>(null);
     public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool destructive = false) => Task.FromResult(ConfirmResult);
     public string? PickImage() => null;
     public bool CanDecodeImage(string path) => false;
-    public string? PickSaveFile(string suggestedName, string filter) => null;
+    public string? PickSaveFile(string suggestedName, string filter) => SaveFilePath;
     public void OpenFolder(string path) { }
+}
+
+public sealed class RecordingReportPrinter : IReportPrinter
+{
+    public int Calls { get; private set; }
+    public Exception? Failure { get; set; }
+
+    public bool Print(ReportDocument report, string shopName)
+    {
+        Calls++;
+        if (Failure is not null) throw Failure;
+        return true;
+    }
 }
 
 public sealed class World

@@ -447,6 +447,10 @@
     <!-- Tables -->
     <Style TargetType="DataGrid">
         <Setter Property="AutoGenerateColumns" Value="False"/>
+        <!-- Star columns share the viewport; resizing one redistributes width among its peers. -->
+        <Setter Property="ColumnWidth" Value="*"/>
+        <Setter Property="CanUserResizeColumns" Value="True"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
         <Setter Property="IsReadOnly" Value="True"/>
         <Setter Property="CanUserAddRows" Value="False"/>
         <Setter Property="CanUserDeleteRows" Value="False"/>

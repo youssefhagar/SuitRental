@@ -451,7 +451,7 @@
 
                     <DataGrid.Columns>
 
-                        <DataGridTemplateColumn Header="الصورة" Width="80">
+                        <DataGridTemplateColumn Header="الصورة" Width="80" CanUserResize="False">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Border CornerRadius="6"
@@ -468,7 +468,7 @@
 
                         <DataGridTemplateColumn Header="اسم القطعة / الكود"
                                                 Width="*"
-                                                MinWidth="150"
+                                                MinWidth="150" MaxWidth="360"
                                                 SortMemberPath="Code">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -489,8 +489,8 @@
                         </DataGridTemplateColumn>
 
                         <DataGridTemplateColumn Header="التصنيف / الموديل"
-                                                Width="Auto"
-                                                MinWidth="130"
+                                                Width="*"
+                                                MinWidth="130" MaxWidth="260"
                                                 SortMemberPath="Category">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -511,16 +511,16 @@
 
                         <DataGridTextColumn Header="المقاس"
                                             Binding="{Binding Size, Mode=OneWay}"
-                                            Width="75"
+                                            Width="75" CanUserResize="False"
                                             ElementStyle="{StaticResource CellText}"/>
 
                         <DataGridTextColumn Header="اللون"
                                             Binding="{Binding Color, Mode=OneWay}"
-                                            Width="90"
+                                            Width="90" CanUserResize="False"
                                             ElementStyle="{StaticResource CellText}"/>
 
                         <DataGridTemplateColumn Header="الحالة"
-                                                Width="115"
+                                                Width="115" CanUserResize="False"
                                                 SortMemberPath="StatusText">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -533,13 +533,13 @@
 
                         <DataGridTextColumn Header="سعر الإيجار"
                                             Binding="{Binding Rent, Mode=OneWay}"
-                                            Width="105"
+                                            Width="105" CanUserResize="False"
                                             SortMemberPath="RentValue"
                                             ElementStyle="{StaticResource CellText}"/>
 
                         <DataGridTextColumn Header="الكمية"
                                             Binding="{Binding Quantity, Mode=OneWay}"
-                                            Width="75"
+                                            Width="75" CanUserResize="False"
                                             ElementStyle="{StaticResource CellText}"/>
 
                     </DataGrid.Columns>

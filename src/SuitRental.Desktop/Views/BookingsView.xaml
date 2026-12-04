@@ -62,11 +62,11 @@
 
                     <DataGridTextColumn Header="الرقم"
                                         Binding="{Binding Number, Mode=OneWay}"
-                                        Width="Auto"
+                                        Width="*" MinWidth="90" MaxWidth="150"
                                         ElementStyle="{StaticResource CellText}"/>
 
                     <DataGridTemplateColumn Header="العميل"
-                                            Width="1.2*"
+                                            Width="1.2*" MinWidth="100" MaxWidth="220"
                                             SortMemberPath="Customer">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -83,7 +83,7 @@
                     </DataGridTemplateColumn>
 
                     <DataGridTemplateColumn Header="القطع"
-                                            Width="1.6*"
+                                            Width="1.6*" MinWidth="120" MaxWidth="280"
                                             SortMemberPath="Suits">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -100,7 +100,7 @@
                     </DataGridTemplateColumn>
 
                     <DataGridTemplateColumn Header="الاستلام"
-                                            Width="Auto"
+                                            Width="*" MinWidth="100" MaxWidth="180"
                                             SortMemberPath="PickupDate">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -117,7 +117,7 @@
                     </DataGridTemplateColumn>
 
                     <DataGridTemplateColumn Header="الإرجاع"
-                                            Width="Auto"
+                                            Width="*" MinWidth="100" MaxWidth="180"
                                             SortMemberPath="Booking.ReturnDate">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -134,7 +134,7 @@
                     </DataGridTemplateColumn>
 
                     <DataGridTemplateColumn Header="الحالة"
-                                            Width="Auto"
+                                            Width="*" MinWidth="90" MaxWidth="160"
                                             SortMemberPath="StatusText">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -146,17 +146,17 @@
 
                     <DataGridTextColumn Header="الإجمالي"
                                         Binding="{Binding Total, Mode=OneWay}"
-                                        Width="Auto"
+                                        Width="*" MinWidth="90" MaxWidth="150"
                                         SortMemberPath="TotalValue"
                                         ElementStyle="{StaticResource CellText}"/>
 
                     <DataGridTextColumn Header="المتبقي"
                                         Binding="{Binding Remaining, Mode=OneWay}"
-                                        Width="Auto"
+                                        Width="*" MinWidth="90" MaxWidth="150"
                                         SortMemberPath="RemainingValue"
                                         ElementStyle="{StaticResource CellText}"/>
 
-                    <DataGridTemplateColumn Width="Auto">
+                    <DataGridTemplateColumn Width="132" MinWidth="132" MaxWidth="132" CanUserResize="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource SmallNavy}"
@@ -168,7 +168,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Width="Auto">
+                    <DataGridTemplateColumn Width="82" MinWidth="82" MaxWidth="82" CanUserResize="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource Small}"
