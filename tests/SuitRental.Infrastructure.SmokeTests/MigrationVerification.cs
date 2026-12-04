@@ -68,6 +68,7 @@ internal static class MigrationVerification
     {
         var root=TempRoot(); await PrepareHistorical(root,version); await using var p=await Start(root); await using var db=await p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
         if(await Scalar(db,"SELECT count(*) FROM Customer WHERE FullName='Migration Customer'")!="1" || await Scalar(db,"SELECT Price FROM BookingItem WHERE Id=1")!="123.45" || await Scalar(db,"SELECT Amount FROM Payment WHERE Id=1")!="12.34") throw new Exception("data changed");
+        if(await Scalar(db,"SELECT StockDeducted FROM Booking WHERE Id=1")!="0" || await Scalar(db,"SELECT Quantity FROM Product WHERE Id=1")!="1") throw new Exception("historical booking was retroactively deducted");
         if(await Scalar(db,"SELECT ProductNameSnapshot FROM BookingItem WHERE Id=1")!="" || await Scalar(db,"SELECT RentalPriceSnapshot FROM BookingItem WHERE Id=1")!="0") throw new Exception("legacy snapshot defaults were not applied");
         await CheckIntegrity(db);
     }
@@ -271,17 +272,17 @@ internal static class MigrationVerification
         var outfits=provider.GetRequiredService<SuitRental.Application.ReadyMadeOutfitService>();
         var bookings=provider.GetRequiredService<SuitRental.Application.BookingService>();
         var products=new Dictionary<string,(int Id,string Name,string Code,string Category,decimal Price)>();
-        async Task<int> AddProduct(string code,string name,string category,decimal price)
+        async Task<int> AddProduct(string code,string name,string category,decimal price,int quantity=1)
         {
-            var id=await inventory.SaveAsync(new SuitRental.Domain.Product { Code=code,Name=name,Category=category,Size="M",Color="Navy",RentalPrice=price });
+            var id=await inventory.SaveAsync(new SuitRental.Domain.Product { Code=code,Name=name,Category=category,Size="M",Color="Navy",RentalPrice=price,Quantity=quantity });
             products[code]=(id,name,code,category,price); return id;
         }
         var original=await AddProduct("COM-O","Original Shirt","Shirt",100m);
         var optional=await AddProduct("COM-T","Original Tie","Tie",80m);
         var replacement=await AddProduct("COM-R","Replacement Shirt","Shirt",150m);
         var extra=await AddProduct("COM-X","Extra Vest","Vest",120m);
-        var individual=await AddProduct("COM-I","Independent Jacket","Jacket",60m);
-        var sumA=await AddProduct("SUM-A","Sum Jacket","Jacket",45m);
+        var individual=await AddProduct("COM-I","Independent Jacket","Jacket",60m,2);
+        var sumA=await AddProduct("SUM-A","Sum Jacket","Jacket",45m,2);
         var sumB=await AddProduct("SUM-B","Sum Trousers","Trousers",55m);
         var customer=await customers.SaveAsync(new SuitRental.Domain.Customer { FullName="Composition Customer",Phone="01055556666" });
         var fixedOutfitId=await outfits.SaveAsync(new SuitRental.Application.OutfitDraft

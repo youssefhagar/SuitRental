@@ -217,6 +217,6 @@ public sealed class StocktakeService
 
     /// <summary>Rental units that are with customers right now.</summary>
     private static int Out(int productId, IEnumerable<Booking> bookings) => bookings
-        .Where(b => b.Status == BookingStatus.Delivered)
+        .Where(b => b.Status == BookingStatus.Delivered && !b.StockDeducted)
         .Sum(b => b.Items.Where(i => i.ProductId == productId && i.Quantity > 0).Sum(i => i.Quantity));
 }

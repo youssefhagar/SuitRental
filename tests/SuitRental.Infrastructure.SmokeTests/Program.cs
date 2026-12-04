@@ -150,6 +150,85 @@ try
         Check(await employeeService.SignInAsync("staff","staff-password-123") is null,"locked employee cannot sign in");
     }
 
+    root += "-inventory-lifecycle";
+    await using (var app = await Start())
+    {
+        var inventory = app.GetRequiredService<InventoryService>();
+        var customers = app.GetRequiredService<CustomerService>();
+        var bookings = app.GetRequiredService<BookingService>();
+        var product = await inventory.SaveAsync(new Product { Code = "LIFE-1", Name = "Lifecycle stock", Category = "Test", RentalPrice = 100m, Quantity = 3 });
+        var customerId = await customers.SaveAsync(new Customer { FullName = "Lifecycle", Phone = "01011112222" });
+        var draft = new BookingDraft { CustomerId = customerId, PickupDate = today, ReturnDate = today.AddDays(2), Lines = [new BookingLine(product, 100m, Quantity: 2)] };
+        var first = await bookings.SaveAsync(draft);
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 1, "confirmed booking deducts exactly its quantity in SQLite");
+        var stored = await bookings.GetAsync(first);
+        await bookings.SaveAsync(new BookingDraft { Id = first, CustomerId = customerId, PickupDate = stored.PickupDate, ReturnDate = stored.ReturnDate,
+            Lines = [new BookingLine(product, 100m, Quantity: 2)] });
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 1, "reopening and saving does not deduct stock twice");
+        var second = await bookings.SaveAsync(new BookingDraft { CustomerId = customerId, PickupDate = today, ReturnDate = today.AddDays(1), Lines = [new BookingLine(product, 100m)] });
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 0, "second booking consumes only the remaining stock");
+        var insufficient = false;
+        try { await bookings.SaveAsync(new BookingDraft { CustomerId = customerId, PickupDate = today, ReturnDate = today, Lines = [new BookingLine(product, 100m)] }); }
+        catch (RuleException) { insufficient = true; }
+        Check(insufficient, "booking is rejected when physical stock is insufficient");
+        await bookings.CancelAsync(second, "cancel test");
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 1, "cancellation restores its deduction once");
+        var duplicateCancelRejected = false;
+        try { await bookings.CancelAsync(second, "duplicate cancel"); } catch (RuleException) { duplicateCancelRejected = true; }
+        Check(duplicateCancelRejected && (await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 1,
+            "repeated cancellation cannot restore stock twice");
+        await bookings.MarkReadyAsync(first); await bookings.DeliverAsync(first);
+        await bookings.ReturnAsync(first, [new ReturnChoice(product, CareState.Cleaning, 1)]);
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 2, "partial return restores only the returned unit");
+        await bookings.ReturnAsync(first, [new ReturnChoice(product, CareState.Cleaning, 1)]);
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 3 &&
+            (await bookings.GetAsync(first)).Status == BookingStatus.Returned, "remaining return restores the final unit exactly once");
+        var duplicateReturnRejected = false;
+        try { await bookings.ReturnAsync(first, [new ReturnChoice(product, CareState.Cleaning, 1)]); } catch (RuleException) { duplicateReturnRejected = true; }
+        Check(duplicateReturnRejected && (await inventory.ListAsync()).Single(x => x.Product.Id == product).Product.Quantity == 3,
+            "repeated return cannot restore stock twice");
+
+        var jacket = await inventory.SaveAsync(new Product { Code = "LIFE-J", Name = "Outfit jacket", Category = "Test", RentalPrice = 80m, Quantity = 3 });
+        var trousers = await inventory.SaveAsync(new Product { Code = "LIFE-T", Name = "Outfit trousers", Category = "Test", RentalPrice = 60m, Quantity = 4 });
+        var outfits = app.GetRequiredService<ReadyMadeOutfitService>();
+        var outfitId = await outfits.SaveAsync(new OutfitDraft { Name = "Lifecycle outfit", PricingMode = OutfitPricingMode.Fixed, FixedPrice = 140m,
+            Components = [new OutfitComponentInput(jacket, true, 0), new OutfitComponentInput(trousers, true, 1)] }, null);
+        var outfit = await outfits.GetAsync(outfitId);
+        var composition = new BookingComposition { OutfitId = outfitId, OutfitName = outfit.Name, PricingMode = outfit.PricingMode,
+            OriginalConfiguredPrice = outfit.FixedPrice!.Value, Units = 2,
+            OriginalComponents = outfit.Components.Select(c =>
+            {
+                var p = c.ProductId == jacket ? new Product { Id = jacket, Code = "LIFE-J", Name = "Outfit jacket", Category = "Test", RentalPrice = 80m }
+                    : new Product { Id = trousers, Code = "LIFE-T", Name = "Outfit trousers", Category = "Test", RentalPrice = 60m };
+                return new BookingOutfitComponent(c.Id, new BookingProductSnapshot(p.Id, p.Code, p.Name, p.RentalPrice, p.Category), true);
+            }).ToList() };
+        await bookings.SaveAsync(new BookingDraft { CustomerId = customerId, PickupDate = today.AddDays(5), ReturnDate = today.AddDays(6), OutfitCompositions = [composition] });
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == jacket).Product.Quantity == 1 &&
+            (await inventory.ListAsync()).Single(x => x.Product.Id == trousers).Product.Quantity == 2, "outfit booking deducts each component for every outfit unit");
+
+        var damaged = await inventory.SaveAsync(new Product { Code = "LIFE-D", Name = "Repair lifecycle", Category = "Test", RentalPrice = 40m, Quantity = 1 });
+        var damage = app.GetRequiredService<DamagedItemsService>();
+        await damage.RegisterAsync(damaged, "smoke damage", "");
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == damaged).Product.Quantity == 0, "damaged item remains outside usable stock");
+        var damageId = (await damage.ListAsync()).Single().Item.Id;
+        await damage.ReturnRepairedAsync(damageId);
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == damaged).Product.Quantity == 1, "repair restores the damaged unit exactly once");
+
+        var returnedDamaged = await inventory.SaveAsync(new Product { Code = "LIFE-RD", Name = "Returned damaged", Category = "Test", RentalPrice = 40m, Quantity = 1 });
+        var damagedBooking = await bookings.SaveAsync(new BookingDraft { CustomerId = customerId, PickupDate = today, ReturnDate = today.AddDays(2),
+            Lines = [new BookingLine(returnedDamaged, 40m)] });
+        await bookings.MarkReadyAsync(damagedBooking); await bookings.DeliverAsync(damagedBooking);
+        await bookings.ReturnAsync(damagedBooking, [new ReturnChoice(returnedDamaged, CareState.Maintenance)]);
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == returnedDamaged).Product.Quantity == 0 &&
+            (await damage.ListAsync()).Any(x => x.Item.ProductId == returnedDamaged && x.Item.Status == DamagedItemStatus.AwaitingRepair),
+            "damaged booking return stays out of stock and enters repair workflow");
+        var returnedDamageId = (await damage.ListAsync()).Single(x => x.Item.ProductId == returnedDamaged).Item.Id;
+        await damage.ReturnRepairedAsync(returnedDamageId);
+        Check((await inventory.ListAsync()).Single(x => x.Product.Id == returnedDamaged).Product.Quantity == 1 &&
+            (await inventory.ListAsync()).Single(x => x.Product.Id == returnedDamaged).Product.Care == CareState.None,
+            "repair restores the returned damaged unit and clears maintenance");
+    }
+
     // Sample data on a second, empty database.
     root += "-damage-atomic";
     await using (var app = await Start())
@@ -181,7 +260,7 @@ try
         var inventory = app.GetRequiredService<InventoryService>();
         var customers = app.GetRequiredService<CustomerService>();
         var bookings = app.GetRequiredService<BookingService>();
-        var productId = await inventory.SaveAsync(new Product { Code = "ATOMIC-1", Name = "Atomic test rental", Category = "Test", RentalPrice = 120m });
+        var productId = await inventory.SaveAsync(new Product { Code = "ATOMIC-1", Name = "Atomic test rental", Category = "Test", RentalPrice = 120m, Quantity = 2 });
         var draft = new BookingDraft
         {
             NewCustomer = new BookingCustomerDraft("Atomic customer", "01012344321", "Test address"),

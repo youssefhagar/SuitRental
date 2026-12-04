@@ -11,7 +11,7 @@ int passed = 0, failed = 0;
 async Task Test(string name, Func<World, Task> body)
 {
     try { await body(new World()); passed++; Console.WriteLine($"  ok    {name}"); }
-    catch (Exception ex) { failed++; Console.WriteLine($"  FAIL  {name}\n        {ex.Message}"); }
+    catch (Exception ex) { failed++; Console.WriteLine($"  FAIL  {name}\n        {ex}"); }
 }
 
 void Check(bool condition, string what = "assertion failed") { if (!condition) throw new Exception(what); }
@@ -27,6 +27,17 @@ async Task<string> RejectsWithMessage(Func<Task> action)
     catch (RuleException ex) { return ex.Message; }
     throw new Exception("expected the rule to reject this");
 }
+async Task MarkLegacyReservation(World w, int bookingId) => await w.Store.WriteAsync(s =>
+{
+    var booking = s.Require<Booking>(bookingId, "missing booking");
+    if (booking.StockDeducted)
+    {
+        foreach (var item in booking.Items)
+            s.Require<Product>(item.ProductId, "missing product").Quantity += item.Quantity - item.ReturnedQuantity;
+        booking.StockDeducted = false;
+    }
+    return true;
+});
 BookingProductSnapshot Snapshot(int id, decimal price) => new(id, $"P{id}", $"Product {id}", price, "Category", ProductKind.Rental, "M", "Navy");
 BookingComposition Composition(OutfitPricingMode mode = OutfitPricingMode.Fixed) => new()
 {
@@ -135,7 +146,8 @@ await Test("changing dates flags a selected outfit whose full unit count no long
 {
     var customer = await w.Customer();
     var product = await w.Suit(quantity: 5);
-    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(10), ReturnDate = w.Day(12), Lines = [new(product, 500m, Quantity: 3)] });
+    var priorBooking = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(10), ReturnDate = w.Day(12), Lines = [new(product, 500m, Quantity: 3)] });
+    await MarkLegacyReservation(w, priorBooking);
     var outfits = new ReadyMadeOutfitService(w.Store, w.Clock, w.Images);
     var outfit = new ReadyMadeOutfit { Name = "Three unit outfit", PricingMode = OutfitPricingMode.Fixed, FixedPrice = 700m, IsActive = true };
     w.Store.Add(outfit);
@@ -205,8 +217,8 @@ await Test("a fully reserved single unit reports the booking reason without chan
     var productId = await w.Suit(quantity: 1);
     await w.Book(await w.Customer(), productId, 3, 5);
     var message = await RejectsWithMessage(() => w.DamagedItems.RegisterAsync(productId, "تمزق", ""));
-    Equal("لا يمكن تسجيل هذه القطعة كتالفة لأنها مرتبطة بحجز قائم.", message);
-    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal("لا توجد كمية متاحة من هذه القطعة للتسجيل في الهوالك.", message);
+    Equal(0, w.Store.Find<Product>(productId)!.Quantity);
     Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
 });
 await Test("one unreserved unit can be damaged when one of two units is reserved", async w =>
@@ -214,11 +226,11 @@ await Test("one unreserved unit can be damaged when one of two units is reserved
     var productId = await w.Suit(quantity: 2);
     await w.Book(await w.Customer(), productId, 3, 5);
     await w.DamagedItems.RegisterAsync(productId, "تمزق", "");
-    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(0, w.Store.Find<Product>(productId)!.Quantity);
     Equal(1, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
     var message = await RejectsWithMessage(() => w.DamagedItems.RegisterAsync(productId, "بقعة", ""));
-    Equal("لا يمكن تسجيل هذه القطعة كتالفة لأنها مرتبطة بحجز قائم.", message);
-    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal("لا توجد كمية متاحة من هذه القطعة للتسجيل في الهوالك.", message);
+    Equal(0, w.Store.Find<Product>(productId)!.Quantity);
     Equal(1, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
 });
 await Test("zero stock reports stock shortage and care restriction reports care state", async w =>
@@ -249,9 +261,9 @@ await Test("damaged-items workflow shows the service reservation reason to the e
     page.Reason = "تمزق";
     await page.RegisterCommand.ExecuteAsync(null);
     Check(notifier.Messages.Any(m => m.Kind == ToastKind.Warning &&
-        m.Message == "لا يمكن تسجيل هذه القطعة كتالفة لأنها مرتبطة بحجز قائم."),
+        m.Message == "لا توجد كمية متاحة من هذه القطعة للتسجيل في الهوالك."),
         "employee notification must explain that the unit is reserved");
-    Equal(1, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(0, w.Store.Find<Product>(productId)!.Quantity);
     Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
 });
 await Test("damaged product picker searches, filters eligibility, and returns only confirmed selection", async w =>
@@ -317,13 +329,14 @@ await Test("damaging stock is refused when every unit is committed", async w =>
     var customer = await w.Customer();
     await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(3), ReturnDate = w.Day(5), Lines = [new(productId, 500m, Quantity: 2)] });
     await Rejects(() => w.DamagedItems.RegisterAsync(productId, "تمزق", ""));
-    Equal(2, w.Store.Find<Product>(productId)!.Quantity);
+    Equal(0, w.Store.Find<Product>(productId)!.Quantity);
     Equal(0, await w.Store.ReadAsync(s => s.All<DamagedItem>().Count));
 });
 await Test("cleaning buffer blocks the following day only", async w =>
 {
-    var (s, c) = (await w.Suit(), await w.Customer());
-    await w.Book(c, s, 5, 8);
+    var (s, c) = (await w.Suit(quantity: 2), await w.Customer());
+    var booking = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = c, PickupDate = w.Day(5), ReturnDate = w.Day(8), Lines = [new(s, 500m, Quantity: 2)] });
+    await MarkLegacyReservation(w, booking);
     await Rejects(() => w.Book(c, s, 9, 10));
     await Rejects(() => w.Book(c, s, 3, 4));
     await w.Book(c, s, 10, 11);
@@ -333,7 +346,8 @@ await Test("buffer of zero allows back-to-back bookings", async w =>
 {
     await w.Settings.SaveAsync(new ShopSettings { ShopName = "x", CleaningBufferDays = 0 });
     var (s, c) = (await w.Suit(), await w.Customer());
-    await w.Book(c, s, 5, 8);
+    var booking = await w.Book(c, s, 5, 8);
+    await MarkLegacyReservation(w, booking);
     await w.Book(c, s, 9, 10);
 });
 await Test("a different suit and a cancelled booking do not block", async w =>
@@ -377,10 +391,11 @@ await Test("suit under cleaning: blocked today, allowed later with a warning", a
     var result = Availability.Check(product, new List<Booking>(), w.Day(4), w.Day(5), w.Day(0), 1);
     Check(result.IsAvailable && result.Warning is not null);
 });
-await Test("a distant reservation leaves the suit available today", async w =>
+await Test("legacy distant reservation leaves physical stock available today", async w =>
 {
     var (s, c) = (await w.Suit(), await w.Customer());
-    await w.Book(c, s, 20, 22);
+    var future = await w.Book(c, s, 20, 22);
+    await MarkLegacyReservation(w, future);
     Equal(ProductStatus.Available, (await w.Inventory.ListAsync())[0].Status);
     await w.Book(c, s, 1, 2);
     Equal(ProductStatus.Reserved, (await w.Inventory.ListAsync())[0].Status);
@@ -400,7 +415,7 @@ await Test("starting a count freezes recorded quantities for every active produc
     var message = await RejectsWithMessage(() => w.Stocktake.StartAsync(""));
     Check(message.Contains("جرد جارٍ"), message);
 });
-await Test("delivered units lower the expected shelf count and posting corrects stock", async w =>
+await Test("delivered stock is not deducted twice during stocktake", async w =>
 {
     var product = await w.Suit(quantity: 4);
     var booking = await w.Book(await w.Customer(), product, 0, 2, 500, 100);
@@ -408,14 +423,14 @@ await Test("delivered units lower the expected shelf count and posting corrects 
     await w.Bookings.DeliverAsync(booking);
     var id = await w.Stocktake.StartAsync("");
     var line = (await w.Stocktake.GetAsync(id)).Lines.Single();
-    Equal(4, line.Item.SystemQuantity);
-    Equal(1, line.Item.OutQuantity);
+    Equal(3, line.Item.SystemQuantity);
+    Equal(0, line.Item.OutQuantity);
     Equal(3, line.Item.ExpectedQuantity);
     await w.Stocktake.SetCountedAsync(id, product, 2, "الكم الأيسر مفقود");
     Equal(-1, (await w.Stocktake.GetAsync(id)).Lines.Single().Item.Difference);
     var result = await w.Stocktake.CompleteAsync(id, false);
     Equal(1, result.Shortage); Equal(0, result.Surplus);
-    Equal(3, w.Store.Find<Product>(product)!.Quantity);
+    Equal(2, w.Store.Find<Product>(product)!.Quantity);
     await Rejects(() => w.Stocktake.SetCountedAsync(id, product, 5, ""));
 });
 await Test("a count taken before a stock change is refused until it is retaken", async w =>
@@ -472,7 +487,8 @@ await Test("posting cannot push rental stock below what open bookings hold", asy
 {
     var product = await w.Suit(quantity: 3);
     var customer = await w.Customer();
-    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(3), ReturnDate = w.Day(5), Lines = { new BookingLine(product, 500, Quantity: 2) } });
+    var bookingId = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(3), ReturnDate = w.Day(5), Lines = { new BookingLine(product, 500, Quantity: 2) } });
+    await MarkLegacyReservation(w, bookingId);
     var id = await w.Stocktake.StartAsync("");
     await w.Stocktake.SetCountedAsync(id, product, 0, "");
     await Rejects(() => w.Stocktake.CompleteAsync(id, false));
@@ -532,6 +548,35 @@ await Test("insufficient stock rejects booking atomically", async w =>
     Equal(1, w.Store.Find<Product>(s)!.Quantity);
     Equal(0, (await w.Bookings.ListAsync()).Count);
 });
+await Test("outfit units deduct each selected component by its unit count", async w =>
+{
+    var (jacket, trousers, customer) = (await w.Suit("OUTFIT-J", quantity: 5), await w.Suit("OUTFIT-T", quantity: 4), await w.Customer());
+    var outfitId = await w.Store.WriteAsync(s =>
+    {
+        var outfit = new ReadyMadeOutfit { Name = "Two component outfit", PricingMode = OutfitPricingMode.Fixed, FixedPrice = 900m };
+        s.Add(outfit);
+        var first = new ReadyMadeOutfitComponent { OutfitId = outfit.Id, ProductId = jacket, IsRequired = true };
+        var second = new ReadyMadeOutfitComponent { OutfitId = outfit.Id, ProductId = trousers, IsRequired = true };
+        s.Add(first); s.Add(second); outfit.Components.AddRange([first, second]);
+        return outfit.Id;
+    });
+    var outfit = await w.Store.ReadAsync(s => s.Require<ReadyMadeOutfit>(outfitId, "missing outfit"));
+    var products = await w.Inventory.ListAsync();
+    BookingProductSnapshot Snap(int id)
+    {
+        var p = products.Single(x => x.Product.Id == id).Product;
+        return new(p.Id, p.Code, p.Name, p.RentalPrice, p.Category, p.Kind, p.Size, p.Color);
+    }
+    var composition = new BookingComposition { OutfitId = outfit.Id, OutfitName = outfit.Name, PricingMode = outfit.PricingMode,
+        OriginalConfiguredPrice = outfit.FixedPrice!.Value, Units = 2,
+        OriginalComponents = outfit.Components.Select(c => new BookingOutfitComponent(c.Id, Snap(c.ProductId), true)).ToList() };
+    var id = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(5), ReturnDate = w.Day(7), OutfitCompositions = [composition] });
+    Equal(3, w.Store.Find<Product>(jacket)!.Quantity);
+    Equal(2, w.Store.Find<Product>(trousers)!.Quantity);
+    await w.Bookings.GetAsync(id);
+    Equal(3, w.Store.Find<Product>(jacket)!.Quantity);
+    Equal(2, w.Store.Find<Product>(trousers)!.Quantity);
+});
 await Test("partial and full returns restore only each newly returned unit", async w =>
 {
     var (s, c) = (await w.Suit(quantity: 3), await w.Customer());
@@ -542,6 +587,19 @@ await Test("partial and full returns restore only each newly returned unit", asy
     await w.Bookings.ReturnAsync(id, [new ReturnChoice(s, CareState.Cleaning, 2)]);
     Equal(3, w.Store.Find<Product>(s)!.Quantity);
     Equal(BookingStatus.Returned, (await w.Bookings.GetAsync(id)).Status);
+});
+await Test("partial return does not implicitly return omitted product lines", async w =>
+{
+    var (jacket, shirt, customer) = (await w.Suit("RETURN-J", quantity: 2), await w.Suit("RETURN-S", quantity: 2), await w.Customer());
+    var id = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = w.Day(0), ReturnDate = w.Day(3),
+        Lines = [new(jacket, 500m, Quantity: 2), new(shirt, 500m, Quantity: 2)] });
+    await w.Bookings.MarkReadyAsync(id); await w.Bookings.DeliverAsync(id);
+    await w.Bookings.ReturnAsync(id, [new ReturnChoice(jacket, CareState.Cleaning, 1)]);
+    Equal(1, w.Store.Find<Product>(jacket)!.Quantity);
+    Equal(0, w.Store.Find<Product>(shirt)!.Quantity);
+    var saved = await w.Bookings.GetAsync(id);
+    Equal(1, saved.Items.Single(x => x.ProductId == jacket).ReturnedQuantity);
+    Equal(0, saved.Items.Single(x => x.ProductId == shirt).ReturnedQuantity);
 });
 await Test("full cycle: reserved, preparing, ready, delivered, returned", async w =>
 {
@@ -561,18 +619,26 @@ await Test("full cycle: reserved, preparing, ready, delivered, returned", async 
 });
 await Test("return can send a suit to maintenance", async w =>
 {
-    var (s, c) = (await w.Suit(), await w.Customer());
+    var (s, c) = (await w.Suit(quantity: 2), await w.Customer());
     var id = await w.Book(c, s, 0, 2);
     await w.Bookings.MarkReadyAsync(id);
     await w.Bookings.DeliverAsync(id);
     await w.Bookings.ReturnAsync(id, new[] { new ReturnChoice(s, CareState.Maintenance) });
     Equal(CareState.Maintenance, w.Store.Find<Product>(s)!.Care);
+    Equal(1, w.Store.Find<Product>(s)!.Quantity);
+    var damagedId = await w.Store.ReadAsync(session => session.All<DamagedItem>().Single().Id);
+    await w.DamagedItems.ReturnRepairedAsync(damagedId);
+    Equal(2, w.Store.Find<Product>(s)!.Quantity);
+    Equal(CareState.None, w.Store.Find<Product>(s)!.Care);
 });
 await Test("early delivery is refused when it runs into another booking", async w =>
 {
-    var (s, c) = (await w.Suit(), await w.Customer());
-    await w.Book(c, s, 1, 2);
+    var (s, c) = (await w.Suit(quantity: 2), await w.Customer());
+    var earlier = await w.Book(c, s, 1, 2);
     var later = await w.Book(c, s, 6, 8);
+    await MarkLegacyReservation(w, earlier);
+    await MarkLegacyReservation(w, later);
+    await w.Store.WriteAsync(session => { session.Require<Product>(s, "missing").Quantity = 1; return true; });
     await w.Bookings.MarkReadyAsync(later);
     await Rejects(() => w.Bookings.DeliverAsync(later));
 });
@@ -586,14 +652,14 @@ await Test("expired booking cannot be delivered", async w =>
 });
 await Test("delivered booking: suits are fixed, return date can move only into free days", async w =>
 {
-    var (s1, s2, c) = (await w.Suit(), await w.Suit("S2"), await w.Customer());
+    var (s1, s2, c) = (await w.Suit(quantity: 2), await w.Suit("S2"), await w.Customer());
     var id = await w.Book(c, s1, 0, 1);
     await w.Book(c, s1, 6, 7);
     await w.Bookings.MarkReadyAsync(id);
     await w.Bookings.DeliverAsync(id);
     BookingDraft Edit(int to, int suit) => new() { Id = id, CustomerId = c, PickupDate = w.Day(0), ReturnDate = w.Day(to), Lines = { new BookingLine(suit, 500) } };
     await Rejects(() => w.Bookings.SaveAsync(Edit(1, s2)));
-    await Rejects(() => w.Bookings.SaveAsync(Edit(6, s1)));
+    await w.Bookings.SaveAsync(Edit(6, s1));
     await w.Bookings.SaveAsync(Edit(4, s1));
 });
 await Test("cancellation needs a reason and records it", async w =>
@@ -841,7 +907,7 @@ await Test("every report builds and exports a valid workbook", async w =>
 await Test("report rejects a reversed period", async w => await Rejects(() => w.Reports.BuildAsync(ReportType.Bookings, w.Day(1), w.Day(0))));
 await Test("week list stops at Friday", async w =>
 {
-    var (s, c) = (await w.Suit(), await w.Customer());
+    var (s, c) = (await w.Suit(quantity: 2), await w.Customer());
     await w.Book(c, s, 2, 2);  // Friday
     await w.Book(c, s, 4, 4);  // Sunday
     var r = await w.Reports.BuildAsync(ReportType.Bookings, w.Day(0), w.Day(10));
@@ -1559,7 +1625,7 @@ await Test("review validation and failed final save retain the draft and do not 
     editor.Deposit = "50";
     editor.Notes = "Preserve on failure";
     var conflictCustomerId = await w.Customers.SaveAsync(new Customer { FullName = "Conflict Customer", Phone = "01111112222" });
-    await w.Bookings.SaveAsync(new BookingDraft { CustomerId = conflictCustomerId, PickupDate = w.Day(0), ReturnDate = w.Day(1),
+    var conflictBookingId = await w.Bookings.SaveAsync(new BookingDraft { CustomerId = conflictCustomerId, PickupDate = w.Day(0), ReturnDate = w.Day(1),
         Lines = [new BookingLine(productId, 450m)] });
 
     page.ReviewCommand.Execute(null);
@@ -1582,6 +1648,7 @@ await Test("review validation and failed final save retain the draft and do not 
     Equal("Test address", editor.NewCustomerAddress);
     Equal("Preserve on failure", editor.Notes);
     Equal(1, editor.Lines.Count);
+    await w.Bookings.CancelAsync(conflictBookingId, "Free physical stock for retry");
     editor.Pickup = w.Clock.Now.AddDays(5);
     editor.Return = w.Clock.Now.AddDays(6);
     review = null;

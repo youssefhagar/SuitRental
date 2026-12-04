@@ -631,6 +631,7 @@ public sealed class BookingService
             foreach (var item in b.Items)
             {
                 var choice = supplied.GetValueOrDefault(item.ProductId);
+                if (choices.Count > 0 && choice is null) continue;
                 var quantity = choice?.Quantity ?? (item.Quantity - item.ReturnedQuantity);
                 if (quantity < 1 || quantity > item.Quantity - item.ReturnedQuantity)
                     throw new RuleException("Returned quantity is outside the outstanding quantity.");
@@ -638,6 +639,12 @@ public sealed class BookingService
                 if (item.Product is { } p)
                 {
                     if (b.StockDeducted && choice?.Care != CareState.Maintenance) p.Quantity += quantity;
+                    if (b.StockDeducted && choice?.Care == CareState.Maintenance)
+                    {
+                        for (var unit = 0; unit < quantity; unit++)
+                            s.Add(new DamagedItem { ProductId = p.Id, Product = p, DamagedAt = _clock.Now,
+                                Reason = "Damage reported on booking return", Status = DamagedItemStatus.AwaitingRepair });
+                    }
                     p.Care = choice?.Care ?? CareState.Cleaning;
                 }
             }

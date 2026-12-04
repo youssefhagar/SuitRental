@@ -52,6 +52,8 @@ public sealed class DamagedItemsService
         item.Status = DamagedItemStatus.RepairedAndReturned;
         item.ReturnedAt = _clock.Now;
         p.Quantity++;
+        if (p.Care == CareState.Maintenance && !s.All<DamagedItem>().Any(x => x.Id != item.Id && x.ProductId == p.Id && x.Status == DamagedItemStatus.AwaitingRepair))
+            p.Care = CareState.None;
         s.Log(_clock, ActivityKind.Inventory, $"إعادة قطعة مُصلحة للمخزون: «{p.Name}» ({p.Code})");
         return true;
     }); }

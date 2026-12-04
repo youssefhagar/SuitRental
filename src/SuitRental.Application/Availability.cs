@@ -68,7 +68,12 @@ public static class Availability
         var peak = 0;
         foreach (var day in boundaries.Where(d => d >= pickup && d <= requestedEnd))
             peak = Math.Max(peak, intervals.Where(x => x.Start <= day && x.End >= day).Sum(x => x.Units));
-        var usable = product.IsArchived || product.Kind != ProductKind.Rental ? 0 : Math.Max(0, product.Quantity);
+        var ownDeducted = ignoreBookingId is int ignoredId
+            ? bookings.Where(b => b.Id == ignoredId && b.StockDeducted && b.IsOpen)
+                .SelectMany(b => b.Items.Where(i => i.ProductId == product.Id)
+                    .Select(i => Math.Max(0, i.Quantity - i.ReturnedQuantity))).Sum()
+            : 0;
+        var usable = product.IsArchived || product.Kind != ProductKind.Rental ? 0 : Math.Max(0, product.Quantity + ownDeducted);
         return new(Math.Max(0, usable - peak), peak, "");
     }
 
