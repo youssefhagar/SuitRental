@@ -13,6 +13,8 @@ public sealed class MemoryStore : IDataStore, IDataSession
     private List<Entity> Set(Type t) => _sets.TryGetValue(t, out var l) ? l : _sets[t] = new();
 
     public List<T> All<T>() where T : Entity => Set(typeof(T)).Cast<T>().ToList();
+    public IQueryable<T> Query<T>() where T : Entity => All<T>().AsQueryable();
+    public IQueryable<T> QueryWithoutIncludes<T>() where T : Entity => All<T>().AsQueryable();
     public T? Find<T>(int id) where T : Entity => All<T>().FirstOrDefault(e => e.Id == id);
 
     public void Add<T>(T entity) where T : Entity
@@ -24,6 +26,15 @@ public sealed class MemoryStore : IDataStore, IDataSession
     public void Remove<T>(T entity) where T : Entity => Set(typeof(T)).Remove(entity);
 
     public Task<TResult> ReadAsync<TResult>(Func<IDataSession, TResult> query) => Run(query);
+    public Task<int> CountAsync<TResult>(Func<IDataSession, IQueryable<TResult>> query) => Task.FromResult(query(this).Count());
+    public Task<PagedResult<TResult>> ReadPageAsync<TResult>(Func<IDataSession, IQueryable<TResult>> query, int page, int pageSize = 25)
+    {
+        if (pageSize < 1) throw new ArgumentOutOfRangeException(nameof(pageSize));
+        var results = query(this).ToList();
+        var totalPages = results.Count == 0 ? 0 : (int)Math.Ceiling(results.Count / (double)pageSize);
+        var validPage = totalPages == 0 ? 1 : Math.Clamp(page, 1, totalPages);
+        return Task.FromResult(new PagedResult<TResult>(results.Skip((validPage - 1) * pageSize).Take(pageSize).ToArray(), validPage, pageSize, results.Count));
+    }
     public async Task<TResult> WriteAsync<TResult>(Func<IDataSession, TResult> change)
     {
         var originalKeys = _sets.Keys.ToHashSet();

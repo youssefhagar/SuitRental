@@ -14,8 +14,14 @@ public sealed class OutfitPickerProduct : ObservableObject
         Product = product;
         _isSelected = isSelected;
     }
-    public Product Product { get; }
+    public Product Product { get; private set; }
     public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
+    public void UpdateProduct(Product product)
+    {
+        Product = product;
+        OnPropertyChanged(nameof(Product)); OnPropertyChanged(nameof(Attributes));
+        OnPropertyChanged(nameof(IsRental)); OnPropertyChanged(nameof(PriceAmount)); OnPropertyChanged(nameof(PriceCaption));
+    }
     public string Attributes => string.Join(" · ", new[] { Product.Size, Product.Color }.Where(value => !string.IsNullOrWhiteSpace(value)));
     public bool IsRental => Product.Kind == ProductKind.Rental;
     public string PriceAmount => Ar.Money(IsRental ? Product.RentalPrice : Product.SalePrice);
@@ -28,25 +34,35 @@ public sealed class OutfitComponentPickerViewModel : DialogViewModel
     private const string AllCategories = "الكل";
     private string _search = "";
     private string _category = AllCategories;
+    private readonly Func<string, string?, int, int, Task<PagedResult<Product>>>? _loadPage;
+    private readonly Dictionary<int, OutfitPickerProduct> _selection = new();
+    private int _request;
 
-    public OutfitComponentPickerViewModel(Ui ui, IEnumerable<Product> products, IEnumerable<int> selectedProductIds)
+    public OutfitComponentPickerViewModel(Ui ui, IEnumerable<Product> products, IEnumerable<int> selectedProductIds,
+        Func<string, string?, int, int, Task<PagedResult<Product>>>? loadPage = null,
+        IReadOnlyList<string>? categories = null)
         : base(ui)
     {
+        _loadPage = loadPage;
         var selected = selectedProductIds.ToHashSet();
         Products = new ObservableCollection<OutfitPickerProduct>(products
             .GroupBy(p => p.Id).Select(group => group.First())
             .Select(product => new OutfitPickerProduct(product, selected.Contains(product.Id))));
         foreach (var item in Products)
+        {
+            _selection[item.Product.Id] = item;
             item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(OutfitPickerProduct.IsSelected)) RefreshSelection(); };
+        }
 
-        Categories = new[] { AllCategories }.Concat(Products.Select(p => p.Product.Category)
+        Categories = new[] { AllCategories }.Concat((categories ?? Products.Select(p => p.Product.Category).ToArray())
             .Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.CurrentCultureIgnoreCase)
             .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase)).ToList();
         FilteredProducts = new ObservableCollection<OutfitPickerProduct>();
         SelectedProducts = new ObservableCollection<OutfitPickerProduct>();
         SelectVisibleCommand = new RelayCommand(SelectVisible);
         RemoveSelectedCommand = Commands.For<OutfitPickerProduct>(RemoveSelected);
-        FilterProducts();
+        Pagination.PageChanged += (_, _) => _ = LoadPageAsync();
+        if (_loadPage is null) FilterProducts();
         RefreshSelection();
     }
 
@@ -60,15 +76,17 @@ public sealed class OutfitComponentPickerViewModel : DialogViewModel
     public ObservableCollection<OutfitPickerProduct> FilteredProducts { get; }
     public ObservableCollection<OutfitPickerProduct> SelectedProducts { get; }
     public IReadOnlyList<string> Categories { get; }
+    public PaginationViewModel Pagination { get; } = new();
+    public bool IsLoading { get; private set; }
     public string Search
     {
         get => _search;
-        set { if (SetProperty(ref _search, value ?? "")) FilterProducts(); }
+        set { if (SetProperty(ref _search, value ?? "")) CriteriaChanged(); }
     }
     public string Category
     {
         get => _category;
-        set { if (SetProperty(ref _category, value ?? AllCategories)) FilterProducts(); }
+        set { if (SetProperty(ref _category, value ?? AllCategories)) CriteriaChanged(); }
     }
     public int SelectedCount => SelectedProducts.Count;
     public int VisibleCount => FilteredProducts.Count;
@@ -94,6 +112,58 @@ public sealed class OutfitComponentPickerViewModel : DialogViewModel
         OnPropertyChanged(nameof(FilterSummary));
     }
 
+    public async Task InitializeAsync()
+    {
+        if (_loadPage is not null) await LoadPageAsync();
+    }
+
+    private void CriteriaChanged()
+    {
+        if (_loadPage is null) { FilterProducts(); return; }
+        var firstPage = Pagination.CurrentPage == 1;
+        Pagination.ResetToFirstPage();
+        if (firstPage) _ = LoadPageAsync();
+    }
+
+    private async Task LoadPageAsync()
+    {
+        if (_loadPage is null) return;
+        var request = ++_request;
+        IsLoading = true;
+        OnPropertyChanged(nameof(IsLoading));
+        try
+        {
+            var category = Category == AllCategories ? null : Category;
+            var result = await _loadPage(Search, category, Pagination.CurrentPage, Pagination.PageSize);
+            if (request != _request) return;
+            Pagination.SetTotalItems(result.TotalItems);
+            var pageProducts = result.Items.Select(product =>
+            {
+                if (!_selection.TryGetValue(product.Id, out var choice))
+                {
+                    choice = new OutfitPickerProduct(product, false);
+                    choice.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(OutfitPickerProduct.IsSelected)) RefreshSelection(); };
+                    _selection[product.Id] = choice;
+                }
+                else choice.UpdateProduct(product);
+                return choice;
+            }).ToList();
+            Products.Reset(pageProducts);
+            FilteredProducts.Reset(pageProducts);
+            OnPropertyChanged(nameof(VisibleCount)); OnPropertyChanged(nameof(HasVisibleProducts));
+            OnPropertyChanged(nameof(FilterSummary)); OnPropertyChanged(nameof(IsAllVisibleSelected));
+            OnPropertyChanged(nameof(SelectVisibleText));
+        }
+        catch (Exception ex)
+        {
+            Ui.Log.Write(ex);
+        }
+        finally
+        {
+            if (request == _request) { IsLoading = false; OnPropertyChanged(nameof(IsLoading)); }
+        }
+    }
+
     private void SelectVisible()
     {
         var select = !IsAllVisibleSelected;
@@ -107,7 +177,7 @@ public sealed class OutfitComponentPickerViewModel : DialogViewModel
 
     private void RefreshSelection()
     {
-        SelectedProducts.Reset(Products.Where(product => product.IsSelected));
+        SelectedProducts.Reset(_selection.Values.Where(product => product.IsSelected));
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(IsAllVisibleSelected));
         OnPropertyChanged(nameof(SelectVisibleText));

@@ -19,6 +19,31 @@ public sealed class DamagedItemsService
             .Select(x => new DamagedItemRow(x, products.GetValueOrDefault(x.ProductId)?.Quantity ?? 0)).ToList();
     }); }
 
+    public Task<PagedResult<DamagedItemRow>> ListPageAsync(string? search, DamagedItemStatus? status, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewInventory");
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return _store.ReadPageAsync(s =>
+        {
+            var query = s.Query<DamagedItem>();
+            if (status is { } state) query = query.Where(x => x.Status == state);
+            foreach (var term in terms)
+                query = query.Where(x => Input.Searchable(x.Reason).Contains(term) || Input.Searchable(x.Notes).Contains(term) ||
+                    (x.Product != null && (Input.Searchable(x.Product.Name).Contains(term) || Input.Searchable(x.Product.Code).Contains(term))));
+            return query.OrderByDescending(x => x.DamagedAt).ThenByDescending(x => x.Id)
+                .Select(x => new DamagedItemRow(x, x.Product == null ? 0 : x.Product.Quantity));
+        }, page, pageSize);
+    }
+
+    public async Task<(int Total, int Awaiting, int Returned)> CountsAsync()
+    {
+        Authorization.Demand("ViewInventory");
+        var total = await _store.CountAsync(s => s.Query<DamagedItem>());
+        var awaiting = await _store.CountAsync(s => s.Query<DamagedItem>().Where(x => x.Status == DamagedItemStatus.AwaitingRepair));
+        var returned = await _store.CountAsync(s => s.Query<DamagedItem>().Where(x => x.Status == DamagedItemStatus.RepairedAndReturned));
+        return (total, awaiting, returned);
+    }
+
     public Task RegisterAsync(int productId, string reason, string notes) { Authorization.Demand("ManageItemStatus"); return _store.WriteAsync(s =>
     {
         var p = s.Require<Product>(productId, "اختر منتجًا صحيحًا من المخزون.");

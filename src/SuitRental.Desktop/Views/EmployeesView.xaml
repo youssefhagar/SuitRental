@@ -3,6 +3,7 @@
   <Border Style="{StaticResource Panel}" Padding="12"><DockPanel>
    <Button Style="{StaticResource NavyButton}" Content="موظف جديد" Command="{Binding NewCommand}" DockPanel.Dock="Top" Margin="0,0,0,8"/>
    <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged}" c:Ux.Hint="ابحث بالاسم أو اسم المستخدم" DockPanel.Dock="Top" Margin="0,0,0,8"/>
+   <c:PaginationControl DockPanel.Dock="Bottom" State="{Binding Pagination}"/>
    <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Style="{StaticResource RowList}"><ListBox.ItemTemplate><DataTemplate><DockPanel>
     <TextBlock Text="{Binding StatusLabel}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" DockPanel.Dock="Left" Margin="8,0"/>
     <StackPanel><TextBlock Text="{Binding FullName}" Style="{StaticResource Strong}"/><TextBlock Text="{Binding Username}" Style="{StaticResource Muted}"/><TextBlock Text="{Binding RoleLabel}" Style="{StaticResource Muted}"/></StackPanel>

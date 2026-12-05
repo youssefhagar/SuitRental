@@ -120,8 +120,10 @@
                      DisplayMemberPath="Title"
                      Margin="0,0,0,4"/>
 
+            <c:PaginationControl DockPanel.Dock="Bottom" State="{Binding Pagination}"/>
             <Grid MinHeight="160">
                 <DataGrid c:Ux.Report="{Binding SelectedTable}"
+                          ItemsSource="{Binding VisibleTableRows}"
           RowHeight="38"
           AlternationCount="2"
           AlternatingRowBackground="#F1F5F9"

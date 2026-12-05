@@ -29,7 +29,8 @@
                    Margin="2,8,0,0"/>
 
         <Grid>
-            <DataGrid ItemsSource="{Binding Rows}"
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <DataGrid Grid.Row="0" ItemsSource="{Binding Rows}"
           RowHeight="38"
           AlternationCount="2"
           AlternatingRowBackground="#F1F5F9"
@@ -108,6 +109,7 @@
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
+            <c:PaginationControl Grid.Row="1" State="{Binding Pagination}"/>
 
             <TextBlock Style="{StaticResource Empty}"
                        Text="لا توجد فواتير بيع."

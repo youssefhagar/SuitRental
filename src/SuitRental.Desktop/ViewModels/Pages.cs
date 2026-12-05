@@ -5,24 +5,22 @@ using SuitRental.Domain;
 
 namespace SuitRental.Desktop.ViewModels;
 
-public enum BookingFilter { Active, Today, Upcoming, Late, Out, Returned, Cancelled, All }
-
 public sealed class BookingsViewModel : PageViewModel
 {
     private readonly BookingService _service;
     private readonly BookingWorkflow _workflow;
-    private List<BookingRow> _all = new();
     private string _search = "", _summary = "";
-    private Option<BookingFilter> _filter;
+    private Option<BookingListFilter> _filter;
 
     public BookingsViewModel(Ui ui, BookingService service, BookingWorkflow workflow) : base(ui)
     {
         _service = service; _workflow = workflow;
-        Filters = new Option<BookingFilter>[]
+        Pagination.PageChanged += (_, _) => _ = LoadAsync();
+        Filters = new Option<BookingListFilter>[]
         {
-            new(BookingFilter.Active, "النشطة"), new(BookingFilter.Today, "اليوم"), new(BookingFilter.Upcoming, "القادمة"),
-            new(BookingFilter.Late, "المتأخرة"), new(BookingFilter.Out, "خارج المحل"), new(BookingFilter.Returned, "المنتهية"),
-            new(BookingFilter.Cancelled, "الملغاة"), new(BookingFilter.All, "الكل")
+            new(BookingListFilter.Active, "Ø§Ù„Ù†Ø´Ø·Ø©"), new(BookingListFilter.Today, "Ø§Ù„ÙŠÙˆÙ…"), new(BookingListFilter.Upcoming, "Ø§Ù„Ù‚Ø§Ø¯Ù…Ø©"),
+            new(BookingListFilter.Late, "Ø§Ù„Ù…ØªØ£Ø®Ø±Ø©"), new(BookingListFilter.Out, "Ø®Ø§Ø±Ø¬ Ø§Ù„Ù…Ø­Ù„"), new(BookingListFilter.Returned, "Ø§Ù„Ù…Ù†ØªÙ‡ÙŠØ©"),
+            new(BookingListFilter.Cancelled, "Ø§Ù„Ù…Ù„ØºØ§Ø©"), new(BookingListFilter.All, "Ø§Ù„ÙƒÙ„")
         };
         _filter = Filters[0];
         NewCommand = Action(() => _workflow.NewAsync(), () => Authorization.Allows("CreateBooking"));
@@ -30,14 +28,15 @@ public sealed class BookingsViewModel : PageViewModel
         NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id), r => r.CanRunNextAction);
     }
 
-    public override string Title => "الحجوزات";
-    public override string Subtitle => "إنشاء الحجوزات ومتابعة مواعيدها ومدفوعاتها";
-    public Option<BookingFilter>[] Filters { get; }
-    public Option<BookingFilter> Filter { get => _filter; set { if (value is not null && SetProperty(ref _filter, value)) Apply(); } }
-    public string Search { get => _search; set { if (SetProperty(ref _search, value)) Apply(); } }
+    public override string Title => "Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª";
+    public override string Subtitle => "Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª ÙˆÙ…ØªØ§Ø¨Ø¹Ø© Ù…ÙˆØ§Ø¹ÙŠØ¯Ù‡Ø§ ÙˆÙ…Ø¯ÙÙˆØ¹Ø§ØªÙ‡Ø§";
+    public Option<BookingListFilter>[] Filters { get; }
+    public Option<BookingListFilter> Filter { get => _filter; set { if (value is not null && SetProperty(ref _filter, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
+    public string Search { get => _search; set { if (SetProperty(ref _search, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
+    public PaginationViewModel Pagination { get; } = new();
     public ObservableCollection<BookingRow> Rows { get; } = new();
     public bool IsEmpty => Rows.Count == 0;
-    public string EmptyText => _all.Count == 0 ? "لا توجد حجوزات بعد. ابدأ بزر «حجز جديد»." : "لا توجد حجوزات مطابقة لهذا البحث أو التصنيف.";
+    public string EmptyText => Pagination.TotalItems == 0 ? "لا توجد حجوزات بعد." : "لا توجد نتائج مطابقة.";
     public string Summary { get => _summary; private set => SetProperty(ref _summary, value); }
 
     public IAsyncRelayCommand NewCommand { get; }
@@ -46,30 +45,11 @@ public sealed class BookingsViewModel : PageViewModel
 
     protected override async Task FetchAsync()
     {
-        _all = (await _service.ListAsync()).Select(_workflow.Row).ToList();
-        Apply();
-    }
-
-    private void Apply()
-    {
-        var today = _workflow.Today;
-        IEnumerable<BookingRow> rows = Filter.Value switch
-        {
-            BookingFilter.Active => _all.Where(r => r.Booking.IsOpen),
-            BookingFilter.Today => _all.Where(r => r.Booking.IsOpen && (r.Booking.PickupDate == today || r.Booking.ReturnDate == today)),
-            BookingFilter.Upcoming => _all.Where(r => r.Booking.IsOpen && r.Booking.Status != BookingStatus.Delivered && r.Booking.PickupDate >= today),
-            BookingFilter.Late => _all.Where(r => r.IsLate),
-            BookingFilter.Out => _all.Where(r => r.Booking.Status == BookingStatus.Delivered),
-            BookingFilter.Returned => _all.Where(r => r.Booking.Status == BookingStatus.Returned),
-            BookingFilter.Cancelled => _all.Where(r => r.Booking.Status == BookingStatus.Cancelled),
-            _ => _all
-        };
-        rows = rows.Where(r => Input.Matches(Search, r.Number, r.Customer, r.Phone, r.Suits, r.Codes));
-        // Open work reads soonest first; history reads newest first.
-        rows = Filter.Value is BookingFilter.Returned or BookingFilter.Cancelled or BookingFilter.All
-            ? rows.OrderByDescending(r => r.PickupDate) : rows.OrderBy(r => r.PickupDate);
-        Rows.Reset(rows);
-        Summary = $"{Rows.Count} حجز  ·  القيمة {Ar.Money(Rows.Where(r => r.Booking.Status != BookingStatus.Cancelled).Sum(r => r.TotalValue))}  ·  المتبقي {Ar.Money(Rows.Sum(r => r.RemainingValue))}";
+        var page = await _service.ListPageAsync(Filter.Value, Search, _workflow.Today, Pagination.CurrentPage, Pagination.PageSize);
+        Pagination.SetTotalItems(page.TotalItems);
+        var pageRows = page.Items.Select(_workflow.Row).ToList();
+        Rows.Reset(pageRows);
+        Summary = $"{Pagination.TotalItems} Ø­Ø¬Ø² Â· Ø§Ù„Ù…Ø¹Ø±ÙˆØ¶ {pageRows.Count} Ø­Ø¬Ø²";
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
     }
@@ -80,7 +60,7 @@ public sealed record CustomerListRow(CustomerRow Data)
     public int Id => Data.Customer.Id;
     public string Name => Data.Customer.FullName;
     public string Phone => Data.Customer.Phone;
-    public string Count => $"{Data.BookingCount} حجز";
+    public string Count => $"{Data.BookingCount} Ø­Ø¬Ø²";
     public string Outstanding => Data.Outstanding > 0 ? Ar.Money(Data.Outstanding) : "";
     public bool CanViewFinancials => Authorization.Allows("ViewOutstandingBalances");
 }
@@ -98,10 +78,18 @@ public sealed class CustomersViewModel : PageViewModel
     private string _search = "";
     private int? _pendingId;
     private int _request;
+    private bool _loadingProfilePages;
+    private List<BookingRow> _profileBookings = [];
+    private List<HistoryLine> _profilePurchases = [];
+    private List<HistoryLine> _profileMeasurements = [];
 
     public CustomersViewModel(Ui ui, CustomerService service, BookingWorkflow workflow) : base(ui)
     {
         _service = service; _workflow = workflow;
+        Pagination.PageChanged += (_, _) => _ = LoadAsync();
+        BookingHistoryPagination.PageChanged += (_, _) => _ = LoadProfileCollectionsAsync();
+        SalesHistoryPagination.PageChanged += (_, _) => _ = LoadProfileCollectionsAsync();
+        MeasurementHistoryPagination.PageChanged += (_, _) => _ = LoadProfileCollectionsAsync();
         NewCommand = Action(() => EditAsync(null), () => Authorization.Allows("AddCustomer"));
         EditCommand = Action(() => EditAsync(_profile?.Customer), () => Authorization.Allows("EditCustomer"));
         DeleteCommand = Action(DeleteAsync, () => Authorization.Allows("DeleteCustomer"));
@@ -109,12 +97,16 @@ public sealed class CustomersViewModel : PageViewModel
         OpenCommand = Action<BookingRow>(r => _workflow.DetailsAsync(r.Id));
     }
 
-    public override string Title => "العملاء والمقاسات";
-    public override string Subtitle => "ملف لكل عميل: مقاساته وحجوزاته ومستحقاته";
-    public string Search { get => _search; set { if (SetProperty(ref _search, value)) Apply(); } }
+    public override string Title => "Ø§Ù„Ø¹Ù…Ù„Ø§Ø¡ ÙˆØ§Ù„Ù…Ù‚Ø§Ø³Ø§Øª";
+    public override string Subtitle => "Ù…Ù„Ù Ù„ÙƒÙ„ Ø¹Ù…ÙŠÙ„: Ù…Ù‚Ø§Ø³Ø§ØªÙ‡ ÙˆØ­Ø¬ÙˆØ²Ø§ØªÙ‡ ÙˆÙ…Ø³ØªØ­Ù‚Ø§ØªÙ‡";
+    public string Search { get => _search; set { if (SetProperty(ref _search, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
+    public PaginationViewModel Pagination { get; } = new();
+    public PaginationViewModel BookingHistoryPagination { get; } = new();
+    public PaginationViewModel SalesHistoryPagination { get; } = new();
+    public PaginationViewModel MeasurementHistoryPagination { get; } = new();
     public ObservableCollection<CustomerListRow> Rows { get; } = new();
     public bool IsEmpty => Rows.Count == 0;
-    public string EmptyText => _all.Count == 0 ? "لا يوجد عملاء بعد." : "لا يوجد عميل بهذا الاسم أو الرقم.";
+    public string EmptyText => _all.Count == 0 ? "Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ø¹Ù…Ù„Ø§Ø¡ Ø¨Ø¹Ø¯." : "Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ø¹Ù…ÙŠÙ„ Ø¨Ù‡Ø°Ø§ Ø§Ù„Ø§Ø³Ù… Ø£Ùˆ Ø§Ù„Ø±Ù‚Ù….";
 
     public CustomerListRow? Selected
     {
@@ -138,21 +130,18 @@ public sealed class CustomersViewModel : PageViewModel
     public string Outstanding => Ar.Money(_profile?.Outstanding ?? 0);
     public bool Owes => _profile?.Outstanding > 0;
     public string Collected => Ar.Money(_profile?.Collected ?? 0);
-    public string BookingCount => (_profile?.Bookings.Count(b => b.Status != BookingStatus.Cancelled) ?? 0).ToString();
+    public string BookingCount => (_profile?.BookingCount ?? 0).ToString();
     public List<MeasureValue> MeasureValues => Measurements.Fields(_profile?.Customer.LatestMeasurement)
-        .Select(f => new MeasureValue(f.Label, f.Value is { } v ? Ar.Number(v) : "—")).ToList();
+        .Select(f => new MeasureValue(f.Label, f.Value is { } v ? Ar.Number(v) : "â€”")).ToList();
     public string MeasureCaption => _profile?.Customer.LatestMeasurement is { } m
-        ? $"آخر قياس {Ar.Date(m.TakenAt)} (بالسنتيمتر){(m.Notes.Length > 0 ? " — " + m.Notes : "")}"
-        : "لم تُسجل مقاسات بعد. أضفها من «تعديل البيانات».";
-    public List<HistoryLine> OlderMeasurements => _profile?.Customer.Measurements
-        .OrderByDescending(m => m.TakenAt).ThenByDescending(m => m.Id).Skip(1)
-        .Select(m => new HistoryLine(Ar.Date(m.TakenAt), Measurements.Summary(m))).ToList() ?? new();
-    public bool HasOlderMeasurements => OlderMeasurements.Count > 0;
-    public List<BookingRow> Bookings => _profile?.Bookings.Select(_workflow.Row).ToList() ?? new();
-    public bool NoBookings => HasProfile && _profile!.Bookings.Count == 0;
-    public List<HistoryLine> Purchases => _profile?.Sales.Select(s => new HistoryLine(Ar.Date(s.SoldAt),
-        $"{s.Number}  ·  {string.Join("، ", s.Items.Select(i => i.Product?.Name))}  ·  {Ar.Money(s.Total)}{(s.IsVoided ? " (ملغاة)" : "")}")).ToList() ?? new();
-    public bool HasPurchases => Purchases.Count > 0;
+        ? $"Ø¢Ø®Ø± Ù‚ÙŠØ§Ø³ {Ar.Date(m.TakenAt)} (Ø¨Ø§Ù„Ø³Ù†ØªÙŠÙ…ØªØ±){(m.Notes.Length > 0 ? " â€” " + m.Notes : "")}"
+        : "Ù„Ù… ØªÙØ³Ø¬Ù„ Ù…Ù‚Ø§Ø³Ø§Øª Ø¨Ø¹Ø¯. Ø£Ø¶ÙÙ‡Ø§ Ù…Ù† Â«ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø¨ÙŠØ§Ù†Ø§ØªÂ».";
+    public List<HistoryLine> OlderMeasurements => _profileMeasurements;
+    public bool HasOlderMeasurements => MeasurementHistoryPagination.TotalItems > 0;
+    public List<BookingRow> Bookings => _profileBookings;
+    public bool NoBookings => HasProfile && (_profile?.BookingCount ?? 0) == 0;
+    public List<HistoryLine> Purchases => _profilePurchases;
+    public bool HasPurchases => SalesHistoryPagination.TotalItems > 0;
 
     public IAsyncRelayCommand NewCommand { get; }
     public IAsyncRelayCommand EditCommand { get; }
@@ -165,26 +154,20 @@ public sealed class CustomersViewModel : PageViewModel
 
     protected override async Task FetchAsync()
     {
-        _all = (await _service.ListAsync()).Select(r => new CustomerListRow(r)).ToList();
         var requested = _pendingId;
         _pendingId = null;
         if (requested > 0) { _search = ""; OnPropertyChanged(nameof(Search)); }
-        Apply(requested > 0 ? requested : _selected?.Id);
+        var keepId = requested > 0 ? requested : _selected?.Id;
+        var page = await _service.ListPageAsync(Search, Pagination.CurrentPage, Pagination.PageSize);
+        Pagination.SetTotalItems(page.TotalItems);
+        _all = page.Items.Select(r => new CustomerListRow(r)).ToList();
+        Rows.Reset(_all);
+        var selected = Rows.FirstOrDefault(r => r.Id == keepId) ?? Rows.FirstOrDefault();
+        _selected = selected;
+        OnPropertyChanged(nameof(Selected));
+        OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(EmptyText));
         await LoadProfileAsync();
         if (requested == 0) { await EditAsync(null); await FetchAsync(); }
-    }
-
-    private void Apply(int? keepId = null)
-    {
-        keepId ??= _selected?.Id;
-        Rows.Reset(_all.Where(r => Input.Matches(Search, r.Name, r.Phone)));
-        var next = Rows.FirstOrDefault(r => r.Id == keepId) ?? Rows.FirstOrDefault();
-        var changed = next?.Id != _selected?.Id;
-        _selected = next;
-        OnPropertyChanged(nameof(Selected));
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(EmptyText));
-        if (changed && !IsBusy) _ = Ui.RunAsync(LoadProfileAsync);
     }
 
     private async Task LoadProfileAsync()
@@ -194,7 +177,47 @@ public sealed class CustomersViewModel : PageViewModel
         // A slower, older request must not replace the profile the user picked afterwards.
         if (request != _request) return;
         _profile = profile;
+        if (profile is null)
+        {
+            _profileBookings = []; _profilePurchases = []; _profileMeasurements = [];
+            BookingHistoryPagination.SetTotalItems(0); SalesHistoryPagination.SetTotalItems(0); MeasurementHistoryPagination.SetTotalItems(0);
+        }
+        _loadingProfilePages = true;
+        BookingHistoryPagination.ResetToFirstPage();
+        SalesHistoryPagination.ResetToFirstPage();
+        MeasurementHistoryPagination.ResetToFirstPage();
+        _loadingProfilePages = false;
         OnPropertyChanged(string.Empty);
+        await LoadProfileCollectionsAsync();
+    }
+
+    private async Task LoadProfileCollectionsAsync()
+    {
+        if (_loadingProfilePages || _profile is null) return;
+        var customerId = _profile.Customer.Id;
+        var bookingsTask = Authorization.Allows("ViewBookings") && Authorization.Allows("ViewFinancialInformation")
+            ? _service.BookingHistoryPageAsync(customerId, BookingHistoryPagination.CurrentPage, BookingHistoryPagination.PageSize)
+            : Task.FromResult(new PagedResult<Booking>([], 1, BookingHistoryPagination.PageSize, 0));
+        var salesTask = Authorization.Allows("ViewSalesHistory") && Authorization.Allows("ViewFinancialInformation")
+            ? _service.SalesHistoryPageAsync(customerId, SalesHistoryPagination.CurrentPage, SalesHistoryPagination.PageSize)
+            : Task.FromResult(new PagedResult<Sale>([], 1, SalesHistoryPagination.PageSize, 0));
+        var measuresTask = Authorization.Allows("ViewMeasurements")
+            ? _service.MeasurementHistoryPageAsync(customerId, MeasurementHistoryPagination.CurrentPage, MeasurementHistoryPagination.PageSize)
+            : Task.FromResult(new PagedResult<Measurement>([], 1, MeasurementHistoryPagination.PageSize, 0));
+        await Task.WhenAll(bookingsTask, salesTask, measuresTask);
+        var bookings = await bookingsTask;
+        var sales = await salesTask;
+        var measures = await measuresTask;
+        BookingHistoryPagination.SetTotalItems(bookings.TotalItems);
+        SalesHistoryPagination.SetTotalItems(sales.TotalItems);
+        MeasurementHistoryPagination.SetTotalItems(measures.TotalItems);
+        _profileBookings = bookings.Items.Select(_workflow.Row).ToList();
+        _profilePurchases = sales.Items.Select(s => new HistoryLine(Ar.Date(s.SoldAt),
+            $"{s.Number}  Â·  {string.Join("ØŒ ", s.Items.Select(i => i.Product?.Name))}  Â·  {Ar.Money(s.Total)}{(s.IsVoided ? " (Ù…Ù„ØºØ§Ø©)" : "")}")).ToList();
+        _profileMeasurements = measures.Items.Select(m => new HistoryLine(Ar.Date(m.TakenAt), Measurements.Summary(m))).ToList();
+        OnPropertyChanged(nameof(Bookings)); OnPropertyChanged(nameof(NoBookings));
+        OnPropertyChanged(nameof(Purchases)); OnPropertyChanged(nameof(HasPurchases));
+        OnPropertyChanged(nameof(OlderMeasurements)); OnPropertyChanged(nameof(HasOlderMeasurements));
     }
 
     private async Task EditAsync(Customer? customer)
@@ -202,17 +225,17 @@ public sealed class CustomersViewModel : PageViewModel
         var editor = new CustomerEditorViewModel(Ui, _service, customer);
         if (!await Ui.Dialogs.ShowAsync(editor)) return;
         _pendingId = editor.SavedId;
-        Ui.Succeeded("تم حفظ بيانات العميل.");
+        Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø¹Ù…ÙŠÙ„.");
     }
 
     private async Task DeleteAsync()
     {
         if (_profile is null) return;
         var c = _profile.Customer;
-        if (!await Ui.Dialogs.ConfirmAsync("حذف العميل", $"سيتم حذف «{c.FullName}» ومقاساته نهائيًا.", "حذف", true)) return;
+        if (!await Ui.Dialogs.ConfirmAsync("Ø­Ø°Ù Ø§Ù„Ø¹Ù…ÙŠÙ„", $"Ø³ÙŠØªÙ… Ø­Ø°Ù Â«{c.FullName}Â» ÙˆÙ…Ù‚Ø§Ø³Ø§ØªÙ‡ Ù†Ù‡Ø§Ø¦ÙŠÙ‹Ø§.", "Ø­Ø°Ù", true)) return;
         await _service.DeleteAsync(c.Id);
         _selected = null;
-        Ui.Succeeded("تم حذف العميل.");
+        Ui.Succeeded("ØªÙ… Ø­Ø°Ù Ø§Ù„Ø¹Ù…ÙŠÙ„.");
     }
 }
 
@@ -223,7 +246,7 @@ public sealed class ProductListRow
         Product = data.Product; Status = data.Status;
         ImagePath = images.Resolve(Product.ImageFile);
         BookingText = data.Booking is { } b
-            ? $"{b.Number} · {b.Customer?.FullName} · {Ar.Date(b.PickupDate)} ← {Ar.Date(b.ReturnDate)} ({Ar.Status(b, today)})" : "";
+            ? $"{b.Number} Â· {b.Customer?.FullName} Â· {Ar.Date(b.PickupDate)} â† {Ar.Date(b.ReturnDate)} ({Ar.Status(b, today)})" : "";
         BookingId = data.Booking?.Id;
     }
 
@@ -239,14 +262,14 @@ public sealed class ProductListRow
     public string Model => Product.Model;
     public string Size => Product.Size;
     public string Color => Product.Color;
-    public string StatusText => Product.Kind == ProductKind.Retail && Status == ProductStatus.Available ? "متوفر" : Ar.Status(Status);
+    public string StatusText => Product.Kind == ProductKind.Retail && Status == ProductStatus.Available ? "Ù…ØªÙˆÙØ±" : Ar.Status(Status);
     public Tone Tone => Tones.Of(Status);
-    public string Rent => Product.Kind == ProductKind.Rental ? Ar.Money(Product.RentalPrice) : "—";
+    public string Rent => Product.Kind == ProductKind.Rental ? Ar.Money(Product.RentalPrice) : "â€”";
     public decimal RentValue => Product.RentalPrice;
-    public string Sale => Product.SalePrice > 0 ? Ar.Money(Product.SalePrice) : "—";
+    public string Sale => Product.SalePrice > 0 ? Ar.Money(Product.SalePrice) : "â€”";
     public decimal SaleValue => Product.SalePrice;
     public int Quantity => Product.Quantity;
-    public string Cost => Product.PurchaseCost > 0 ? Ar.Money(Product.PurchaseCost) : "—";
+    public string Cost => Product.PurchaseCost > 0 ? Ar.Money(Product.PurchaseCost) : "â€”";
     public string Condition => Ar.Condition(Product.Condition);
     public string Care => Ar.Care(Product.Care);
     public string Kind => Ar.Kind(Product.Kind);
@@ -259,38 +282,34 @@ public sealed class ProductListRow
     public bool CanSetCare => Authorization.Allows("ManageItemStatus") && Status is not (ProductStatus.Rented or ProductStatus.Late);
 }
 
-public enum AvailabilityFilter { Any, AvailableNow, InUse, NeedsCare, SoldOut, ForDates }
-
 public sealed class InventoryViewModel : PageViewModel
 {
-    private const string All = "الكل";
+    private const string All = "Ø§Ù„ÙƒÙ„";
     private readonly InventoryService _service;
-    private readonly BookingService _bookings;
     private readonly SettingsService _settings;
     private readonly BookingWorkflow _workflow;
     private readonly IImageStore _images;
-    private List<ProductListRow> _all = new();
-    private List<Booking> _allBookings = new();
     private int _buffer;
     private string _search = "", _category = All, _size = All;
     private Option<ProductStatus?> _status;
-    private Option<AvailabilityFilter> _availability;
+    private Option<InventoryAvailabilityFilter> _availability;
     private DateTime? _from, _to;
     private bool _gallery, _showArchived, _filling;
     private ProductListRow? _selected;
     private int? _pendingId;
 
-    public InventoryViewModel(Ui ui, InventoryService service, BookingService bookings, SettingsService settings,
+    public InventoryViewModel(Ui ui, InventoryService service, SettingsService settings,
         BookingWorkflow workflow, IImageStore images) : base(ui)
     {
-        _service = service; _bookings = bookings; _settings = settings; _workflow = workflow; _images = images;
+        _service = service; _settings = settings; _workflow = workflow; _images = images;
+        Pagination.PageChanged += (_, _) => _ = LoadAsync();
         Statuses = new[] { new Option<ProductStatus?>(null, All) }
             .Concat(Enum.GetValues<ProductStatus>().Where(s => s != ProductStatus.Archived)
                 .Select(s => new Option<ProductStatus?>(s, Ar.Status(s)))).ToArray();
-        Availabilities = new Option<AvailabilityFilter>[]
+        Availabilities = new Option<InventoryAvailabilityFilter>[]
         {
-            new(AvailabilityFilter.Any, All), new(AvailabilityFilter.AvailableNow, "متاحة الآن"), new(AvailabilityFilter.InUse, "محجوزة أو مؤجرة"),
-            new(AvailabilityFilter.NeedsCare, "تحتاج عناية"), new(AvailabilityFilter.SoldOut, "نفدت / مباعة"), new(AvailabilityFilter.ForDates, "متاحة في تاريخ محدد")
+            new(InventoryAvailabilityFilter.Any, All), new(InventoryAvailabilityFilter.AvailableNow, "Ù…ØªØ§ØØ© Ø§Ù„Ø¢Ù†"), new(InventoryAvailabilityFilter.InUse, "Ù…Ø­Ø¬ÙˆØ²Ø© Ø£Ùˆ Ù…Ø¤Ø¬Ø±Ø©"),
+            new(InventoryAvailabilityFilter.NeedsCare, "ØªØ­ØªØ§Ø¬ Ø¹Ù†Ø§ÙŠØ©"), new(InventoryAvailabilityFilter.SoldOut, "Ù†ÙØ¯ØØª / Ù…Ø¨Ø§Ø¹ØØ©"), new(InventoryAvailabilityFilter.ForDates, "Ù…ØªØ§ØØ© ÙÙŠ ØªØ§ØØ±ÙŠØØ® Ù…Ø­ØØ¯ØØ¯")
         };
         _status = Statuses[0];
         _availability = Availabilities[0];
@@ -303,43 +322,44 @@ public sealed class InventoryViewModel : PageViewModel
         {
             if (Selected is null) return;
             await _service.RestoreAsync(Selected.Product.Id);
-            Ui.Succeeded("تمت استعادة القطعة.");
+            Ui.Succeeded("ØªÙ…Øª Ø§Ø³ØªØ¹Ø§Ø¯Ø© Ø§Ù„Ù‚Ø·Ø¹Ø©.");
         }, () => Authorization.Allows("DeleteClothing"));
         SetCareCommand = Action<Option<CareState>>(async care =>
         {
             if (Selected is null) return;
             await _service.SetCareAsync(Selected.Product.Id, care.Value);
-            Ui.Succeeded("تم تحديث حالة القطعة.");
+            Ui.Succeeded("ØªÙ… ØªØ­Ø¯ÙŠØ« Ø­Ø§Ù„Ø© Ø§Ù„Ù‚Ø·Ø¹Ø©.");
         }, _ => Authorization.Allows("ManageItemStatus"));
         BookCommand = Action(() => _workflow.NewAsync(null, Selected?.Product.Id));
         OpenBookingCommand = Action(() => Selected?.BookingId is int id ? _workflow.DetailsAsync(id) : Task.CompletedTask);
         ClearCommand = new RelayCommand(ClearFilters);
     }
 
-    public override string Title => "المخزون";
-    public override string Subtitle => "البدل ومنتجات البيع وحالة كل قطعة";
+    public override string Title => "Ø§Ù„Ù…Ø®Ø²ÙˆÙ†";
+    public override string Subtitle => "Ø§Ù„Ø¨Ø¯Ù„ ÙˆÙ…Ù†ØªØ¬Ø§Øª Ø§Ù„Ø¨ÙŠØ¹ ÙˆØ­Ø§Ù„Ø© ÙƒÙ„ Ù‚Ø·Ø¹Ø©";
 
     public ObservableCollection<ProductListRow> Rows { get; } = new();
     public ObservableCollection<string> Categories { get; } = new();
     public ObservableCollection<string> Sizes { get; } = new();
     public Option<ProductStatus?>[] Statuses { get; }
-    public Option<AvailabilityFilter>[] Availabilities { get; }
+    public Option<InventoryAvailabilityFilter>[] Availabilities { get; }
     public Option<CareState>[] CareStates => Options.CareStates;
 
-    public string Search { get => _search; set { if (SetProperty(ref _search, value)) Apply(); } }
+    public string Search { get => _search; set { if (!_filling && SetProperty(ref _search, value)) ApplyFilter(); } }
+    public PaginationViewModel Pagination { get; } = new();
     // While the lists are being refilled the combo boxes write null back; that is ignored.
-    public string Category { get => _category; set { if (!_filling && value is not null && SetProperty(ref _category, value)) Apply(); } }
-    public string Size { get => _size; set { if (!_filling && value is not null && SetProperty(ref _size, value)) Apply(); } }
-    public Option<ProductStatus?> Status { get => _status; set { if (value is not null && SetProperty(ref _status, value)) Apply(); } }
-    public Option<AvailabilityFilter> AvailabilityChoice
+    public string Category { get => _category; set { if (!_filling && value is not null && SetProperty(ref _category, value)) ApplyFilter(); } }
+    public string Size { get => _size; set { if (!_filling && value is not null && SetProperty(ref _size, value)) ApplyFilter(); } }
+    public Option<ProductStatus?> Status { get => _status; set { if (!_filling && value is not null && SetProperty(ref _status, value)) ApplyFilter(); } }
+    public Option<InventoryAvailabilityFilter> AvailabilityChoice
     {
         get => _availability;
-        set { if (value is not null && SetProperty(ref _availability, value)) { OnPropertyChanged(nameof(ByDates)); Apply(); } }
+        set { if (!_filling && value is not null && SetProperty(ref _availability, value)) { OnPropertyChanged(nameof(ByDates)); ApplyFilter(); } }
     }
-    public bool ByDates => AvailabilityChoice.Value == AvailabilityFilter.ForDates;
-    public DateTime? From { get => _from; set { if (SetProperty(ref _from, value)) Apply(); } }
-    public DateTime? To { get => _to; set { if (SetProperty(ref _to, value)) Apply(); } }
-    public bool ShowArchived { get => _showArchived; set { if (SetProperty(ref _showArchived, value)) Apply(); } }
+    public bool ByDates => AvailabilityChoice.Value == InventoryAvailabilityFilter.ForDates;
+    public DateTime? From { get => _from; set { if (!_filling && SetProperty(ref _from, value)) ApplyFilter(); } }
+    public DateTime? To { get => _to; set { if (!_filling && SetProperty(ref _to, value)) ApplyFilter(); } }
+    public bool ShowArchived { get => _showArchived; set { if (!_filling && SetProperty(ref _showArchived, value)) ApplyFilter(); } }
     public bool Gallery { get => _gallery; set { SetProperty(ref _gallery, value); OnPropertyChanged(nameof(Table)); } }
     public bool Table { get => !Gallery; set => Gallery = !value; }
 
@@ -355,8 +375,8 @@ public sealed class InventoryViewModel : PageViewModel
     public bool CanManageStatus => Authorization.Allows("ManageItemStatus");
     public bool NoSelection => Selected is null;
     public bool IsEmpty => Rows.Count == 0;
-    public string EmptyText => _all.Count == 0 ? "المخزون فارغ. أضف أول بدلة بصورتها وسعرها." : "لا توجد قطع تطابق البحث والفلاتر.";
-    public string CountText => $"{Rows.Count} من {_all.Count(r => ShowArchived || r.IsActive)}";
+    public string EmptyText => Pagination.TotalItems == 0 ? "Ù„Ø§ ØªÙˆØ¬Ø¯ Ù†ØªØ§Ø¦Ø¬ Ù…Ø·Ø§Ø¨Ù‚Ø©." : "";
+    public string CountText => $"{Pagination.TotalItems} Ù‚Ø·Ø¹Ø©";
 
     public IAsyncRelayCommand AddCommand { get; }
     public IAsyncRelayCommand EditCommand { get; }
@@ -372,78 +392,79 @@ public sealed class InventoryViewModel : PageViewModel
 
     protected override async Task FetchAsync()
     {
-        var today = _workflow.Today;
-        _all = (await _service.ListAsync()).Select(r => new ProductListRow(r, _images, today)).ToList();
-        _allBookings = await _bookings.ListAsync();
-        _buffer = (await _settings.GetAsync()).CleaningBufferDays;
-
-        _filling = true;
-        Refill(Categories, _all.Select(r => r.Category));
-        Refill(Sizes, _all.Select(r => r.Size));
-        _filling = false;
-        if (!Categories.Contains(_category)) _category = All;
-        if (!Sizes.Contains(_size)) _size = All;
-        OnPropertyChanged(nameof(Category));
-        OnPropertyChanged(nameof(Size));
-
         var requested = _pendingId;
         _pendingId = null;
-        if (requested > 0) ClearFilters();
-        Apply(requested > 0 ? requested : null);
+        if (requested > 0) ResetFilters();
+        var selectedId = requested > 0 ? requested : Selected?.Product.Id;
+
+        var options = await _service.FilterOptionsAsync();
+        _filling = true;
+        Refill(Categories, options.Categories);
+        Refill(Sizes, options.Sizes);
+        if (!Categories.Contains(_category)) _category = All;
+        if (!Sizes.Contains(_size)) _size = All;
+        _filling = false;
+        OnPropertyChanged(nameof(Category)); OnPropertyChanged(nameof(Size));
+
+        _buffer = (await _settings.GetAsync()).CleaningBufferDays;
+        DateOnly? from = From is { } f ? DateOnly.FromDateTime(f) : null;
+        DateOnly? to = To is { } t ? DateOnly.FromDateTime(t) : null;
+        var page = await _service.ListPageAsync(Search, Category == All ? null : Category, Size == All ? null : Size,
+            Status.Value, ShowArchived, AvailabilityChoice.Value, from, to, _buffer, _workflow.Today,
+            Pagination.CurrentPage, Pagination.PageSize);
+        Pagination.SetTotalItems(page.TotalItems);
+        Rows.Reset(page.Items.Select(item =>
+        {
+            Booking? booking = item.BookingId is int id ? new Booking
+            {
+                Id = id, Status = item.BookingStatus ?? BookingStatus.Reserved,
+                PickupDate = item.BookingPickup ?? default, ReturnDate = item.BookingReturn ?? default,
+                Customer = item.BookingCustomer is null ? null : new Customer { FullName = item.BookingCustomer }
+            } : null;
+            return new ProductListRow(new ProductRow(item.Product, item.Status, booking), _images, _workflow.Today);
+        }));
+        Selected = Rows.FirstOrDefault(r => r.Product.Id == selectedId) ?? Rows.FirstOrDefault();
+        OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(EmptyText)); OnPropertyChanged(nameof(CountText));
         if (requested == 0) { await EditAsync(null); await FetchAsync(); }
     }
 
     private static void Refill(ObservableCollection<string> list, IEnumerable<string> values) =>
         list.Reset(new[] { All }.Concat(values.Where(v => v.Length > 0).Distinct().OrderBy(v => v)));
 
-    private void ClearFilters()
+    private void ResetFilters()
     {
+        _filling = true;
         Search = ""; Category = All; Size = All; Status = Statuses[0]; AvailabilityChoice = Availabilities[0];
+        _filling = false;
+        OnPropertyChanged(nameof(ByDates));
     }
 
-    private void Apply(int? selectId = null)
+    private void ClearFilters() { ResetFilters(); ApplyFilter(); }
+
+    private void ApplyFilter()
     {
-        selectId ??= Selected?.Product.Id;
-        var today = _workflow.Today;
-        Rows.Reset(_all.Where(r =>
-            (ShowArchived || r.IsActive) &&
-            (Category == All || r.Category == Category) &&
-            (Size == All || r.Size == Size) &&
-            (Status.Value is null || r.Status == Status.Value) &&
-            Input.Matches(Search, r.Name, r.Code, r.Model, r.Color, r.Category, r.Size) &&
-            AvailabilityChoice.Value switch
-            {
-                AvailabilityFilter.AvailableNow => r.Status == ProductStatus.Available,
-                AvailabilityFilter.InUse => r.Status is ProductStatus.Reserved or ProductStatus.Preparing or ProductStatus.Ready or ProductStatus.Rented or ProductStatus.Late,
-                AvailabilityFilter.NeedsCare => r.Product.Care != CareState.None,
-                AvailabilityFilter.SoldOut => r.Status == ProductStatus.OutOfStock,
-                AvailabilityFilter.ForDates => From is { } f && To is { } t &&
-                    Availability.Check(r.Product, _allBookings, DateOnly.FromDateTime(f), DateOnly.FromDateTime(t), today, _buffer).IsAvailable,
-                _ => true
-            }));
-        Selected = Rows.FirstOrDefault(r => r.Product.Id == selectId) ?? Rows.FirstOrDefault();
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(EmptyText));
-        OnPropertyChanged(nameof(CountText));
+        if (_filling) return;
+        var oldPage = Pagination.CurrentPage;
+        Pagination.ResetToFirstPage();
+        if (oldPage == 1) _ = LoadAsync();
     }
-
     private async Task EditAsync(Product? product)
     {
         var code = product is null ? await _service.SuggestCodeAsync(ProductKind.Rental) : "";
-        var editor = new ProductEditorViewModel(Ui, _service, _images, product, _all.Select(r => r.Category), code);
+        var editor = new ProductEditorViewModel(Ui, _service, _images, product, Categories.Where(c => c != All), code);
         if (!await Ui.Dialogs.ShowAsync(editor)) return;
         _pendingId = editor.SavedId;
-        Ui.Succeeded("تم حفظ القطعة.");
+        Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø§Ù„Ù‚Ø·Ø¹Ø©.");
     }
 
     private async Task RemoveAsync()
     {
         if (Selected is null) return;
         var p = Selected.Product;
-        if (!await Ui.Dialogs.ConfirmAsync("حذف القطعة",
-                $"حذف «{p.Name}» ({p.Code})؟\nإذا كان لها سجل حجوزات أو مبيعات فستُنقل إلى الأرشيف بدلًا من حذفها.", "حذف", true)) return;
+        if (!await Ui.Dialogs.ConfirmAsync("Ø­Ø°Ù Ø§Ù„Ù‚Ø·Ø¹Ø©",
+                $"Ø­Ø°Ù Â«{p.Name}Â» ({p.Code})ØŸ\nØ¥Ø°Ø§ ÙƒØ§Ù† Ù„Ù‡Ø§ Ø³Ø¬Ù„ Ø­Ø¬ÙˆØ²Ø§Øª Ø£Ùˆ Ù…Ø¨ÙŠØ¹Ø§Øª ÙØ³ØªÙÙ†Ù‚Ù„ Ø¥Ù„Ù‰ Ø§Ù„Ø£Ø±Ø´ÙŠÙ Ø¨Ø¯Ù„Ù‹Ø§ Ù…Ù† Ø­Ø°ÙÙ‡Ø§.", "Ø­Ø°Ù", true)) return;
         var outcome = await _service.RemoveAsync(p.Id);
-        Ui.Succeeded(outcome == RemoveOutcome.Deleted ? "تم حذف القطعة." : "تمت أرشفة القطعة للحفاظ على سجلها.");
+        Ui.Succeeded(outcome == RemoveOutcome.Deleted ? "ØªÙ… Ø­Ø°Ù Ø§Ù„Ù‚Ø·Ø¹Ø©." : "ØªÙ…Øª Ø£Ø±Ø´ÙØ© Ø§Ù„Ù‚Ø·Ø¹Ø© Ù„Ù„Ø­ÙØ§Ø¸ Ø¹Ù„Ù‰ Ø³Ø¬Ù„Ù‡Ø§.");
     }
 }
 
@@ -457,23 +478,24 @@ public sealed class CareRow
     public Product Product { get; }
     public string? ImagePath { get; }
     public string Name => Product.Name;
-    public string Details => $"{Product.Code}  ·  مقاس {Product.Size}";
+    public string Details => $"{Product.Code}  Â·  Ù…Ù‚Ø§Ø³ {Product.Size}";
     public string Care => Ar.Care(Product.Care);
 }
 
 public sealed class BoardColumn
 {
-    public BoardColumn(string title, string hint, string emptyText, Tone tone, List<BookingRow> rows)
-    {
-        Title = title; Hint = hint; EmptyText = emptyText; Tone = tone; Rows = rows;
-    }
+    public BoardColumn(string title, string hint, string emptyText, Tone tone)
+    { Title = title; Hint = hint; EmptyText = emptyText; Tone = tone; }
     public string Title { get; }
     public string Hint { get; }
     public string EmptyText { get; }
     public Tone Tone { get; }
-    public List<BookingRow> Rows { get; }
-    public int Count => Rows.Count;
-    public bool IsEmpty => Rows.Count == 0;
+    public PaginationViewModel Pagination { get; } = new();
+    public ObservableCollection<BookingRow> Rows { get; } = new();
+    public int Count => Pagination.TotalItems;
+    public bool IsEmpty => Pagination.TotalItems == 0;
+    public void SetPage(PagedResult<Booking> page, Func<Booking, BookingRow> map)
+    { Pagination.SetTotalItems(page.TotalItems); Rows.Reset(page.Items.Select(map)); }
 }
 
 public sealed class PreparationViewModel : PageViewModel
@@ -487,20 +509,27 @@ public sealed class PreparationViewModel : PageViewModel
     public PreparationViewModel(Ui ui, BookingService bookings, InventoryService inventory, BookingWorkflow workflow, IImageStore images) : base(ui)
     {
         _bookings = bookings; _inventory = inventory; _workflow = workflow; _images = images;
+        Columns.Add(new BoardColumn("محجوزة", "استلامها خلال 7 أيام", "لا توجد حجوزات قريبة تنتظر التجهيز.", Tone.Info));
+        Columns.Add(new BoardColumn("تحت التجهيز", "كي وتعديل وتغليف", "لا يوجد شيء تحت التجهيز.", Tone.Warning));
+        Columns.Add(new BoardColumn("جاهزة للاستلام", "اتصل بالعميل", "لا توجد طلبات جاهزة.", Tone.Success));
+        Columns.Add(new BoardColumn("مع العملاء", "حسب موعد الإرجاع", "كل البدل داخل المحل.", Tone.Brand));
+        foreach (var column in Columns) column.Pagination.PageChanged += (_, _) => _ = LoadAsync();
+        CarePagination.PageChanged += (_, _) => _ = LoadAsync();
         OpenCommand = Action<BookingRow>(r => _workflow.DetailsAsync(r.Id));
         NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id), r => r.CanRunNextAction);
         CareDoneCommand = Action<CareRow>(async r =>
         {
             await _inventory.SetCareAsync(r.Product.Id, CareState.None);
-            Ui.Succeeded($"«{r.Name}» جاهزة على الرف.");
+            Ui.Succeeded($"Â«{r.Name}Â» Ø¬Ø§Ù‡Ø²Ø© Ø¹Ù„Ù‰ Ø§Ù„Ø±Ù.");
         });
     }
 
-    public override string Title => "تجهيز وتسليم البدل";
+    public override string Title => "ØªØ¬Ù‡ÙŠØ² ÙˆØªØ³Ù„ÙŠÙ… Ø§Ù„Ø¨Ø¯Ù„";
     public override string Subtitle => Attention;
     public string Attention { get => _attention; private set { SetProperty(ref _attention, value); OnPropertyChanged(nameof(Subtitle)); } }
     public ObservableCollection<BoardColumn> Columns { get; } = new();
     public ObservableCollection<CareRow> CareQueue { get; } = new();
+    public PaginationViewModel CarePagination { get; } = new();
     public bool NoCare => CareQueue.Count == 0;
 
     public IAsyncRelayCommand<object> OpenCommand { get; }
@@ -510,28 +539,22 @@ public sealed class PreparationViewModel : PageViewModel
     protected override async Task FetchAsync()
     {
         var today = _workflow.Today;
-        var open = (await _bookings.ListAsync()).Where(b => b.IsOpen).ToList();
-        List<BookingRow> Pick(Func<Booking, bool> where, bool byReturn = false) =>
-            open.Where(where).OrderBy(b => byReturn ? b.ReturnDate : b.PickupDate).Select(_workflow.Row).ToList();
-
-        Columns.Reset(new[]
-        {
-            new BoardColumn("محجوزة", "استلامها خلال 7 أيام", "لا توجد حجوزات قريبة تنتظر التجهيز.", Tone.Info,
-                Pick(b => b.Status == BookingStatus.Reserved && b.PickupDate <= today.AddDays(7))),
-            new BoardColumn("تحت التجهيز", "كي وتعديل وتغليف", "لا يوجد شيء تحت التجهيز.", Tone.Warning, Pick(b => b.Status == BookingStatus.Preparing)),
-            new BoardColumn("جاهزة للاستلام", "بانتظار العميل", "لا توجد طلبات جاهزة.", Tone.Success, Pick(b => b.Status == BookingStatus.Ready)),
-            new BoardColumn("مع العملاء", "حسب موعد الإرجاع", "كل البدل داخل المحل.", Tone.Brand, Pick(b => b.Status == BookingStatus.Delivered, true))
-        });
-        CareQueue.Reset((await _inventory.ListAsync())
-            .Where(r => r.Product is { IsArchived: false, Quantity: > 0 } && r.Product.Care != CareState.None && r.Status is not (ProductStatus.Rented or ProductStatus.Late))
-            .Select(r => new CareRow(r, _images)));
-
-        var due = open.Count(b => b.Status != BookingStatus.Delivered && b.PickupDate == today);
-        var back = open.Count(b => b.Status == BookingStatus.Delivered && b.ReturnDate == today);
-        var late = open.Count(b => b.IsLate(today));
-        Attention = $"اليوم: {due} للتسليم  ·  {back} للاسترجاع  ·  {late} متأخرة";
-        OnPropertyChanged(nameof(NoCare));
-    }
+        var reserved = await _bookings.ListStatusPageAsync(BookingStatus.Reserved, today.AddDays(7), false, Columns[0].Pagination.CurrentPage, Columns[0].Pagination.PageSize);
+        var preparing = await _bookings.ListStatusPageAsync(BookingStatus.Preparing, null, false, Columns[1].Pagination.CurrentPage, Columns[1].Pagination.PageSize);
+        var ready = await _bookings.ListStatusPageAsync(BookingStatus.Ready, null, false, Columns[2].Pagination.CurrentPage, Columns[2].Pagination.PageSize);
+        var delivered = await _bookings.ListStatusPageAsync(BookingStatus.Delivered, null, true, Columns[3].Pagination.CurrentPage, Columns[3].Pagination.PageSize);
+        Columns[0].SetPage(reserved, _workflow.Row); Columns[1].SetPage(preparing, _workflow.Row);
+        Columns[2].SetPage(ready, _workflow.Row); Columns[3].SetPage(delivered, _workflow.Row);
+        var carePage = await _inventory.CarePageAsync(CarePagination.CurrentPage, CarePagination.PageSize);
+        CarePagination.SetTotalItems(carePage.TotalItems);
+        CareQueue.Reset(carePage.Items.Select(p => new CareRow(new ProductRow(p,
+            p.Care == CareState.Cleaning ? ProductStatus.Cleaning : p.Care == CareState.Maintenance ? ProductStatus.Maintenance : ProductStatus.Alteration,
+            null), _images)));
+        var due = await _bookings.DueTodayCountAsync(today);
+        var back = await _bookings.ReturnsTodayCountAsync(today);
+        var late = await _bookings.LateCountAsync(today);
+        Attention = $"اليوم: {due} للتسليم · {back} للاسترجاع · {late} متأخرة";
+        OnPropertyChanged(nameof(NoCare));    }
 }
 
 public sealed record SaleRow(Sale Sale)
@@ -539,12 +562,12 @@ public sealed record SaleRow(Sale Sale)
     public string Number => Sale.Number;
     public DateTime SoldAt => Sale.SoldAt;
     public string Date => Ar.DateTimeText(Sale.SoldAt);
-    public string Customer => Sale.CustomerName.Length > 0 ? Sale.CustomerName : "عميل نقدي";
-    public string Items => string.Join("، ", Sale.Items.Select(i => $"{i.Product?.Name} × {i.Quantity}"));
+    public string Customer => Sale.CustomerName.Length > 0 ? Sale.CustomerName : "Ø¹Ù…ÙŠÙ„ Ù†Ù‚Ø¯ÙŠ";
+    public string Items => string.Join("ØŒ ", Sale.Items.Select(i => $"{i.Product?.Name} Ã— {i.Quantity}"));
     public string Method => Ar.Method(Sale.Method);
     public string Total => Ar.Money(Sale.Total);
     public decimal TotalValue => Sale.Total;
-    public string State => Sale.IsVoided ? "ملغاة" : "مدفوعة";
+    public string State => Sale.IsVoided ? "Ù…Ù„ØºØ§Ø©" : "Ù…Ø¯ÙÙˆØ¹Ø©";
     public Tone Tone => Sale.IsVoided ? Tone.Neutral : Tone.Success;
     public bool CanVoid => !Sale.IsVoided;
 }
@@ -554,26 +577,28 @@ public sealed class SalesViewModel : PageViewModel
     private readonly SalesService _service;
     private readonly IImageStore _images;
     private readonly IClock _clock;
-    private List<SaleRow> _all = new();
     private string _search = "", _summary = "";
     private bool _openNew;
 
     public SalesViewModel(Ui ui, SalesService service, IImageStore images, IClock clock) : base(ui)
     {
         _service = service; _images = images; _clock = clock;
+        Pagination.PageChanged += (_, _) => _ = LoadAsync();
         NewCommand = Action(NewAsync, () => Authorization.Allows("CreateSalesInvoice"));
         VoidCommand = Action<SaleRow>(async r =>
         {
-            if (!await Ui.Dialogs.ConfirmAsync("إلغاء الفاتورة",
-                    $"إلغاء {r.Number} بقيمة {r.Total}؟\nستعود الكمية إلى المخزون ويُخصم المبلغ من مبيعات يومها.", "إلغاء الفاتورة", true)) return;
+            if (!await Ui.Dialogs.ConfirmAsync("Ø¥Ù„ØºØ§Ø¡ Ø§Ù„ÙØ§ØªÙˆØ±Ø©",
+                    $"Ø¥Ù„ØºØ§Ø¡ {r.Number} Ø¨Ù‚ÙŠÙ…Ø© {r.Total}ØŸ\nØ³ØªØ¹ÙˆØ¯ Ø§Ù„ÙƒÙ…ÙŠØ© Ø¥Ù„Ù‰ Ø§Ù„Ù…Ø®Ø²ÙˆÙ† ÙˆÙŠÙØ®ØµÙ… Ø§Ù„Ù…Ø¨Ù„Øº Ù…Ù† Ù…Ø¨ÙŠØ¹Ø§Øª ÙŠÙˆÙ…Ù‡Ø§.", "Ø¥Ù„ØºØ§Ø¡ Ø§Ù„ÙØ§ØªÙˆØ±Ø©", true)) return;
             await _service.VoidAsync(r.Sale.Id);
-            Ui.Succeeded("تم إلغاء الفاتورة.");
+            Ui.Succeeded("ØªÙ… Ø¥Ù„ØºØ§Ø¡ Ø§Ù„ÙØ§ØªÙˆØ±Ø©.");
+            await LoadAsync();
         }, _ => Authorization.Allows("VoidSale"));
     }
 
-    public override string Title => "المبيعات";
-    public override string Subtitle => "بيع مباشر مدفوع بالكامل";
-    public string Search { get => _search; set { if (SetProperty(ref _search, value)) Apply(); } }
+    public override string Title => "Ø§Ù„Ù…Ø¨ÙŠØ¹Ø§Øª";
+    public override string Subtitle => "Ø¨ÙŠØ¹ Ù…Ø¨Ø§Ø´Ø± Ù…Ø¯ÙÙˆØ¹ Ø¨Ø§Ù„ÙƒØ§Ù…Ù„";
+    public string Search { get => _search; set { if (SetProperty(ref _search, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
+    public PaginationViewModel Pagination { get; } = new();
     public ObservableCollection<SaleRow> Rows { get; } = new();
     public bool IsEmpty => Rows.Count == 0;
     public string Summary { get => _summary; private set => SetProperty(ref _summary, value); }
@@ -586,26 +611,19 @@ public sealed class SalesViewModel : PageViewModel
 
     protected override async Task FetchAsync()
     {
-        _all = (await _service.ListAsync()).Select(s => new SaleRow(s)).ToList();
-        Apply();
-        var today = _clock.Today;
-        var live = _all.Where(r => !r.Sale.IsVoided).ToList();
-        Summary = $"مبيعات اليوم {Ar.Money(live.Where(r => DateOnly.FromDateTime(r.SoldAt) == today).Sum(r => r.TotalValue))}  ·  " +
-                  $"هذا الشهر {Ar.Money(live.Where(r => r.SoldAt.Year == today.Year && r.SoldAt.Month == today.Month).Sum(r => r.TotalValue))}";
+        var page = await _service.ListPageAsync(Search, Pagination.CurrentPage, Pagination.PageSize);
+        Pagination.SetTotalItems(page.TotalItems);
+        Rows.Reset(page.Items.Select(s => new SaleRow(s)));
+        OnPropertyChanged(nameof(IsEmpty));
+        var totals = await _service.PeriodTotalsAsync(_clock.Today);
+        Summary = $"مبيعات اليوم {Ar.Money(totals.Today)} · هذا الشهر {Ar.Money(totals.Month)}";
         if (_openNew) { _openNew = false; await NewAsync(); await FetchAsync(); }
     }
-
-    private void Apply()
-    {
-        Rows.Reset(_all.Where(r => Input.Matches(Search, r.Number, r.Customer, r.Items)));
-        OnPropertyChanged(nameof(IsEmpty));
-    }
-
     private async Task NewAsync()
     {
         var products = (await _service.SellableAsync()).Select(p => new SellChoice(p, _images.Resolve(p.ImageFile)));
         var editor = new SaleEditorViewModel(Ui, _service, products);
-        if (await Ui.Dialogs.ShowAsync(editor)) Ui.Succeeded("تم تسجيل البيع.");
+        if (await Ui.Dialogs.ShowAsync(editor)) Ui.Succeeded("ØªÙ… ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø¨ÙŠØ¹.");
     }
 }
 
@@ -622,10 +640,11 @@ public sealed class ReportsViewModel : PageViewModel
     public ReportsViewModel(Ui ui, ReportService service, SettingsService settings, IReportPrinter printer, IClock clock) : base(ui)
     {
         _service = service; _settings = settings; _printer = printer; _clock = clock;
+        Pagination.PageChanged += (_, _) => UpdateVisibleTableRows();
         Reports = new Option<ReportType>[]
         {
-            new(ReportType.Bookings, "الحجوزات"), new(ReportType.Revenue, "الإيرادات والتحصيل"), new(ReportType.Demand, "البدل الأكثر طلبًا"),
-            new(ReportType.Customers, "العملاء وسجلهم"), new(ReportType.Inventory, "حالة البدل والمخزون")
+            new(ReportType.Bookings, "Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª"), new(ReportType.Revenue, "Ø§Ù„Ø¥ÙŠØ±Ø§Ø¯Ø§Øª ÙˆØ§Ù„ØªØ­ØµÙŠÙ„"), new(ReportType.Demand, "Ø§Ù„Ø¨Ø¯Ù„ Ø§Ù„Ø£ÙƒØ«Ø± Ø·Ù„Ø¨Ù‹Ø§"),
+            new(ReportType.Customers, "Ø§Ù„Ø¹Ù…Ù„Ø§Ø¡ ÙˆØ³Ø¬Ù„Ù‡Ù…"), new(ReportType.Inventory, "Ø­Ø§Ù„Ø© Ø§Ù„Ø¨Ø¯Ù„ ÙˆØ§Ù„Ù…Ø®Ø²ÙˆÙ†")
         };
         _report = Reports[0];
         var today = _clock.Today;
@@ -641,8 +660,8 @@ public sealed class ReportsViewModel : PageViewModel
     }
 
     private DateTime Now => _clock.Now.Date;
-    public override string Title => "التقارير";
-    public override string Subtitle => "كل الأرقام محسوبة من بيانات المحل المسجلة";
+    public override string Title => "Ø§Ù„ØªÙ‚Ø§Ø±ÙŠØ±";
+    public override string Subtitle => "ÙƒÙ„ Ø§Ù„Ø£Ø±Ù‚Ø§Ù… Ù…Ø­Ø³ÙˆØ¨Ø© Ù…Ù† Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø­Ù„ Ø§Ù„Ù…Ø³Ø¬Ù„Ø©";
     public Option<ReportType>[] Reports { get; }
     public Option<ReportType> Report { get => _report; set { if (value is not null && SetProperty(ref _report, value)) { OnPropertyChanged(nameof(UsesDates)); _ = LoadAsync(); } } }
     public bool UsesDates => Report.Value != ReportType.Inventory;
@@ -663,9 +682,24 @@ public sealed class ReportsViewModel : PageViewModel
     public ReportTable? SelectedTable
     {
         get => _table;
-        set { SetProperty(ref _table, value); OnPropertyChanged(nameof(TableIsEmpty)); }
+        set
+        {
+            if (!SetProperty(ref _table, value)) return;
+            Pagination.ResetToFirstPage();
+            Pagination.SetTotalItems(value?.Rows.Count ?? 0);
+            UpdateVisibleTableRows();
+            OnPropertyChanged(nameof(TableIsEmpty));
+        }
     }
     public bool TableIsEmpty => SelectedTable is { Rows.Count: 0 };
+    public PaginationViewModel Pagination { get; } = new();
+    public ObservableCollection<Cell[]> VisibleTableRows { get; } = new();
+
+    private void UpdateVisibleTableRows()
+    {
+        VisibleTableRows.Reset(SelectedTable?.Rows.Skip((Pagination.CurrentPage - 1) * Pagination.PageSize)
+            .Take(Pagination.PageSize) ?? Enumerable.Empty<Cell[]>());
+    }
 
     public IAsyncRelayCommand ThisMonthCommand { get; }
     public IAsyncRelayCommand LastMonthCommand { get; }
@@ -695,16 +729,16 @@ public sealed class ReportsViewModel : PageViewModel
     private async Task ExportAsync()
     {
         if (Document is not { } doc) return;
-        var path = Ui.Dialogs.PickSaveFile($"{doc.Title} {_clock.Today:yyyy-MM-dd}.xlsx", "ملف Excel (*.xlsx)|*.xlsx");
+        var path = Ui.Dialogs.PickSaveFile($"{doc.Title} {_clock.Today:yyyy-MM-dd}.xlsx", "Ù…Ù„Ù Excel (*.xlsx)|*.xlsx");
         if (path is null) return;
-        await Ui.RunAsync(() => Task.Run(() => XlsxExporter.Save(doc, path)), "تم حفظ ملف Excel.");
+        await Ui.RunAsync(() => Task.Run(() => XlsxExporter.Save(doc, path)), "ØªÙ… Ø­ÙØ¸ Ù…Ù„Ù Excel.");
     }
 
     private Task PrintAsync() => Ui.RunAsync(async () =>
     {
         if (Document is not { } doc) return;
         var shop = (await _settings.GetAsync()).ShopName;
-        if (_printer.Print(doc, shop)) Ui.Succeeded("أُرسل التقرير إلى الطباعة.");
+        if (_printer.Print(doc, shop)) Ui.Succeeded("Ø£ÙØ±Ø³Ù„ Ø§Ù„ØªÙ‚Ø±ÙŠØ± Ø¥Ù„Ù‰ Ø§Ù„Ø·Ø¨Ø§Ø¹Ø©.");
     });
 }
 
@@ -732,19 +766,21 @@ public sealed class EmployeesViewModel : PageViewModel
     public EmployeesViewModel(Ui ui, EmployeeService service) : base(ui)
     {
         _service=service; NewCommand=new RelayCommand(NewEmployee); SaveCommand=new AsyncRelayCommand(SaveAsync);
+        Pagination.PageChanged += (_, _) => _ = LoadAsync();
         ToggleCommand=new AsyncRelayCommand<Employee>(ToggleAsync);
         SelectAllCommand=new RelayCommand<object>(o=> { if(o is PermissionGroup group) SelectAll(group.Section,true); });
     }
-    public override string Title => "الموظفون والصلاحيات";
-    public override string Subtitle => "إدارة حسابات الموظفين وصلاحيات كل عملية";
+    public override string Title => "Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ† ÙˆØ§Ù„ØµÙ„Ø§Ø­ÙŠØ§Øª";
+    public override string Subtitle => "Ø¥Ø¯Ø§Ø±Ø© Ø­Ø³Ø§Ø¨Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† ÙˆØµÙ„Ø§Ø­ÙŠØ§Øª ÙƒÙ„ Ø¹Ù…Ù„ÙŠØ©";
     public ObservableCollection<Employee> Rows { get; }=[];
+    public PaginationViewModel Pagination { get; } = new();
     public ObservableCollection<PermissionChoice> Permissions { get; }=[];
     public ObservableCollection<PermissionGroup> PermissionGroups { get; }=[];
     public IRelayCommand NewCommand { get; }
     public IAsyncRelayCommand SaveCommand { get; }
     public IAsyncRelayCommand<Employee> ToggleCommand { get; }
     public IRelayCommand<object> SelectAllCommand { get; }
-    public string Search { get=>_search; set { if(SetProperty(ref _search,value)) Filter(); } }
+    public string Search { get=>_search; set { if(SetProperty(ref _search,value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
     public Employee? Selected { get=>_selected; set { if(SetProperty(ref _selected,value)) LoadSelected(); } }
     public string FullName { get=>_name; set=>SetProperty(ref _name,value); }
     public string Username { get=>_username; set=>SetProperty(ref _username,value); }
@@ -753,17 +789,14 @@ public sealed class EmployeesViewModel : PageViewModel
     public bool IsOwner => Authorization.IsOwner;
     public bool CanManageEmployees => Authorization.Allows("ManageEmployees");
     public bool IsEditingOwner => Selected?.IsOwner == true;
-    public string EmptyText => Rows.Count==0 ? "لا توجد حسابات موظفين." : "لا توجد نتائج مطابقة.";
+    public string EmptyText => Rows.Count==0 ? "Ù„Ø§ ØªÙˆØ¬Ø¯ Ø­Ø³Ø§Ø¨Ø§Øª Ù…ÙˆØ¸ÙÙŠÙ†." : "Ù„Ø§ ØªÙˆØ¬Ø¯ Ù†ØªØ§Ø¦Ø¬ Ù…Ø·Ø§Ø¨Ù‚Ø©.";
     protected override async Task FetchAsync()
     {
-        _all=await _service.ListAsync(); Filter(); OnPropertyChanged(nameof(EmptyText));
-        if(Selected is not null) Selected=_all.FirstOrDefault(x=>x.Id==Selected.Id);
-    }
-    private void Filter()
-    {
-        var q=Input.Searchable(Search);
-        Rows.Reset(_all.Where(e=>Input.Matches(q,e.FullName,e.Username)));
-        OnPropertyChanged(nameof(EmptyText));
+        var requestedId=Selected?.Id;
+        var page=await _service.ListPageAsync(Search, Pagination.CurrentPage, Pagination.PageSize);
+        Pagination.SetTotalItems(page.TotalItems);
+        _all=page.Items.ToList(); Rows.Reset(_all); OnPropertyChanged(nameof(EmptyText));
+        Selected=_all.FirstOrDefault(x=>x.Id==requestedId) ?? _all.FirstOrDefault();
     }
     private void NewEmployee()
     {
@@ -793,17 +826,17 @@ public sealed class EmployeesViewModel : PageViewModel
     {
         await Ui.RunAsync(async()=>
         {
-            if(Selected?.IsOwner==true) throw new RuleException("لا يمكن تعديل حساب المالك هنا.");
+            if(Selected?.IsOwner==true) throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ¹Ø¯ÙŠÙ„ Ø­Ø³Ø§Ø¨ Ø§Ù„Ù…Ø§Ù„Ùƒ Ù‡Ù†Ø§.");
             await _service.SaveAsync(Selected?.Id??0,FullName,Username,Password,IsActive,Permissions.Where(p=>p.Selected).Select(p=>p.Key));
-            Password=""; Ui.Succeeded("تم حفظ بيانات الموظف وصلاحياته."); await FetchAsync();
+            Password=""; Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…ÙˆØ¸Ù ÙˆØµÙ„Ø§Ø­ÙŠØ§ØªÙ‡."); await FetchAsync();
         });
     }
     private async Task ToggleAsync(Employee? employee)
     {
         if(employee is null) return;
         var active=!employee.IsActive;
-        if(!active && !await Ui.Dialogs.ConfirmAsync("إيقاف حساب الموظف",$"سيُمنع {employee.FullName} من تسجيل الدخول. هل تريد المتابعة؟","إيقاف الحساب",true)) return;
-        await Ui.RunAsync(()=>_service.SetActiveAsync(employee.Id,active),active?"تم تفعيل الحساب.":"تم إيقاف الحساب.");
+        if(!active && !await Ui.Dialogs.ConfirmAsync("Ø¥ÙŠÙ‚Ø§Ù Ø­Ø³Ø§Ø¨ Ø§Ù„Ù…ÙˆØ¸Ù",$"Ø³ÙŠÙÙ…Ù†Ø¹ {employee.FullName} Ù…Ù† ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø¯Ø®ÙˆÙ„. Ù‡Ù„ ØªØ±ÙŠØ¯ Ø§Ù„Ù…ØªØ§Ø¨Ø¹Ø©ØŸ","Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø­Ø³Ø§Ø¨",true)) return;
+        await Ui.RunAsync(()=>_service.SetActiveAsync(employee.Id,active),active?"ØªÙ… ØªÙØ¹ÙŠÙ„ Ø§Ù„Ø­Ø³Ø§Ø¨.":"ØªÙ… Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø­Ø³Ø§Ø¨.");
         await FetchAsync();
     }
 }
@@ -830,19 +863,19 @@ public sealed class SettingsViewModel : PageViewModel
         AddSamplesCommand = Action(async () =>
         {
             await _samples.AddAsync();
-            Ui.Succeeded("أضيفت بيانات تجريبية. تظهر أكوادها بالبادئة DEMO.");
+            Ui.Succeeded("Ø£Ø¶ÙŠÙØª Ø¨ÙŠØ§Ù†Ø§Øª ØªØ¬Ø±ÙŠØ¨ÙŠØ©. ØªØ¸Ù‡Ø± Ø£ÙƒÙˆØ§Ø¯Ù‡Ø§ Ø¨Ø§Ù„Ø¨Ø§Ø¯Ø¦Ø© DEMO.");
         });
         RemoveSamplesCommand = Action(async () =>
         {
-            if (!await Ui.Dialogs.ConfirmAsync("حذف البيانات التجريبية",
-                    "ستُحذف السجلات التجريبية فقط. أي قطعة أو عميل تجريبي استخدمته في حجز حقيقي سيبقى.", "حذف التجريبي", true)) return;
+            if (!await Ui.Dialogs.ConfirmAsync("Ø­Ø°Ù Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠØ©",
+                    "Ø³ØªÙØ­Ø°Ù Ø§Ù„Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠØ© ÙÙ‚Ø·. Ø£ÙŠ Ù‚Ø·Ø¹Ø© Ø£Ùˆ Ø¹Ù…ÙŠÙ„ ØªØ¬Ø±ÙŠØ¨ÙŠ Ø§Ø³ØªØ®Ø¯Ù…ØªÙ‡ ÙÙŠ Ø­Ø¬Ø² Ø­Ù‚ÙŠÙ‚ÙŠ Ø³ÙŠØ¨Ù‚Ù‰.", "Ø­Ø°Ù Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠ", true)) return;
             await _samples.RemoveAsync();
-            Ui.Succeeded("حُذفت البيانات التجريبية.");
+            Ui.Succeeded("Ø­ÙØ°ÙØª Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠØ©.");
         });
     }
 
-    public override string Title => "الإعدادات";
-    public override string Subtitle => "بيانات المحل والأصوات والبيانات المحفوظة";
+    public override string Title => "Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª";
+    public override string Subtitle => "Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø­Ù„ ÙˆØ§Ù„Ø£ØµÙˆØ§Øª ÙˆØ§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø­ÙÙˆØ¸Ø©";
     public string ShopName { get => _shopName; set => SetProperty(ref _shopName, value); }
     public string ShopPhone { get => _shopPhone; set => SetProperty(ref _shopPhone, value); }
     public string BufferDays { get => _buffer; set => SetProperty(ref _buffer, value); }
@@ -874,10 +907,10 @@ public sealed class SettingsViewModel : PageViewModel
         await _service.SaveAsync(new ShopSettings
         {
             ShopName = ShopName, ShopPhone = ShopPhone, SoundEnabled = SoundEnabled, SoundVolume = Volume,
-            CleaningBufferDays = Input.WholeNumber(BufferDays, "أيام التنظيف")
+            CleaningBufferDays = Input.WholeNumber(BufferDays, "Ø£ÙŠØ§Ù… Ø§Ù„ØªÙ†Ø¸ÙŠÙ")
         });
         Ui.Sounds.Configure(SoundEnabled, Volume);
         _shell.ShopName = ShopName.Trim();
-        Ui.Succeeded("تم حفظ الإعدادات.");
+        Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª.");
     }
 }

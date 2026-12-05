@@ -63,9 +63,9 @@ public sealed class BookingEditorViewModel : DialogViewModel
 
     private Booking? _original;
     private List<Booking> _allBookings = new();
-    private List<CustomerRow> _allCustomers = new();
     private readonly List<SuitChoice> _allSuits = new();
     private int _buffer = 1;
+    private int _customerRequest;
 
     private DateTime? _pickup, _return;
     private Customer? _customer;
@@ -89,6 +89,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
         SettingsService settings, ReadyMadeOutfitService outfits, IImageStore images, IClock clock) : base(ui)
     {
         _bookings = bookings; _customers = customers; _inventory = inventory; _settings = settings; _outfits = outfits; _images = images; _clock = clock;
+        CustomerPagination.PageChanged += (_, _) => _ = LoadCustomerResultsAsync();
         OutfitCompositions.CollectionChanged += (_, _) =>
         {
             Recalculate();
@@ -127,6 +128,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public bool SuitsEditable => _original?.Status != BookingStatus.Delivered;
 
     public ObservableCollection<CustomerRow> CustomerResults { get; } = new();
+    public PaginationViewModel CustomerPagination { get; } = new();
     public ObservableCollection<SuitChoice> Suits { get; } = new();
     public ObservableCollection<LineEdit> Lines { get; } = new();
     public ObservableCollection<BookingOutfitEditorState> OutfitCompositions { get; } = new();
@@ -225,7 +227,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
     public string CustomerPhone => Customer?.Phone ?? "";
     public string MeasurementSummary => Measurements.Summary(Customer?.LatestMeasurement);
 
-    public string CustomerSearch { get => _customerSearch; set { if (SetProperty(ref _customerSearch, value)) FilterCustomers(); } }
+    public string CustomerSearch { get => _customerSearch; set { if (SetProperty(ref _customerSearch, value)) ApplyCustomerSearch(); } }
     public string SuitSearch { get => _suitSearch; set { if (SetProperty(ref _suitSearch, value)) FilterSuits(); } }
     public bool AvailableOnly { get => _availableOnly; set { if (SetProperty(ref _availableOnly, value)) FilterSuits(); } }
     public bool NoSuits => Suits.Count == 0;
@@ -263,7 +265,7 @@ public sealed class BookingEditorViewModel : DialogViewModel
         CompositionHistoryError = null;
         IsCompositionAware = original?.OutfitSnapshots.Count > 0;
         _allBookings = await _bookings.ListAsync();
-        _allCustomers = Authorization.Allows("ViewCustomers") ? await _customers.ListAsync() : new List<CustomerRow>();
+        await LoadCustomerResultsAsync();
         _buffer = (await _settings.GetAsync()).CleaningBufferDays;
         var inventoryRows = Authorization.Allows("ViewInventory") ? await _inventory.ListAsync() : new List<ProductRow>();
 
@@ -319,7 +321,8 @@ public sealed class BookingEditorViewModel : DialogViewModel
 
         if (original is not null)
         {
-            Customer = _allCustomers.FirstOrDefault(c => c.Customer.Id == original.CustomerId)?.Customer ?? original.Customer;
+            Customer = original.Customer ?? (Authorization.Allows("ViewCustomers")
+                ? await _customers.GetPickerCustomerAsync(original.CustomerId) : null);
             foreach (var item in original.Items)
             {
                 if (item.OutfitIdSnapshot is int outfitId && original.OutfitSnapshots.Any(x => x.OutfitIdSnapshot == outfitId))
@@ -336,10 +339,9 @@ public sealed class BookingEditorViewModel : DialogViewModel
         }
         else if (customerId is not null)
         {
-            Customer = _allCustomers.FirstOrDefault(c => c.Customer.Id == customerId)?.Customer;
+            Customer = Authorization.Allows("ViewCustomers") ? await _customers.GetPickerCustomerAsync(customerId.Value) : null;
         }
 
-        FilterCustomers();
         RefreshAvailability();
         if (productId is not null && _allSuits.FirstOrDefault(s => s.Product.Id == productId) is { IsAvailable: true } chosen)
             Toggle(chosen);
@@ -347,8 +349,25 @@ public sealed class BookingEditorViewModel : DialogViewModel
         FilterProducts();
     }
 
-    private void FilterCustomers() => CustomerResults.Reset(_allCustomers
-        .Where(c => Input.Matches(CustomerSearch, c.Customer.FullName, c.Customer.Phone)).Take(30));
+    private void ApplyCustomerSearch()
+    {
+        var onFirstPage = CustomerPagination.CurrentPage == 1;
+        CustomerPagination.ResetToFirstPage();
+        if (onFirstPage) _ = LoadCustomerResultsAsync();
+    }
+
+    private async Task LoadCustomerResultsAsync()
+    {
+        if (!Authorization.Allows("ViewCustomers"))
+        {
+            CustomerResults.Clear(); CustomerPagination.SetTotalItems(0); return;
+        }
+        var request = ++_customerRequest;
+        var page = await _customers.ListPageAsync(CustomerSearch, CustomerPagination.CurrentPage, CustomerPagination.PageSize);
+        if (request != _customerRequest) return;
+        CustomerPagination.SetTotalItems(page.TotalItems);
+        CustomerResults.Reset(page.Items);
+    }
 
     private void FilterSuits()
     {

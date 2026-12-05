@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SuitRental.Application;
 using SuitRental.Domain;
 
 namespace SuitRental.Infrastructure;
@@ -9,6 +10,9 @@ public sealed class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.HasDbFunction(typeof(Input).GetMethod(nameof(Input.Searchable), new[] { typeof(string) })!)
+            .HasName("SuitRentalSearchable");
+
         b.Entity<Product>(e =>
         {
             e.Property(x => x.Code).UseCollation("NOCASE");

@@ -4,7 +4,7 @@ namespace SuitRental.Application;
 
 public sealed record CustomerRow(Customer Customer, int BookingCount, decimal Outstanding, DateOnly? LastBooking);
 
-public sealed record CustomerProfile(Customer Customer, List<Booking> Bookings, List<Sale> Sales, decimal Outstanding, decimal Collected);
+public sealed record CustomerProfile(Customer Customer, int BookingCount, int SalesCount, decimal Outstanding, decimal Collected);
 
 public sealed class CustomerService
 {
@@ -26,18 +26,103 @@ public sealed class CustomerService
         }).ToList();
     }); }
 
+    public async Task<PagedResult<CustomerRow>> ListPageAsync(string? search, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewCustomers");
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var viewMeasurements = Authorization.Allows("ViewMeasurements");
+        var viewBalances = Authorization.Allows("ViewOutstandingBalances");
+        var result = await _store.ReadPageAsync(s =>
+        {
+            var customers = s.Query<Customer>();
+            var bookings = s.Query<Booking>();
+            foreach (var term in terms)
+                customers = customers.Where(c => Input.Searchable(c.FullName).Contains(term) || Input.Searchable(c.Phone).Contains(term));
+            return customers.OrderBy(c => c.FullName).ThenBy(c => c.Id).Select(c => new CustomerRow(
+                c,
+                bookings.Count(b => b.CustomerId == c.Id && b.Status != BookingStatus.Cancelled),
+                viewBalances ? bookings.Where(b => b.CustomerId == c.Id).Select(b => b.Status == BookingStatus.Cancelled ? 0m :
+                    ((b.Items.Where(i => i.OutfitIdSnapshot == null || !b.OutfitSnapshots.Any(o => o.OutfitIdSnapshot == i.OutfitIdSnapshot))
+                        .Select(i => i.Price * i.Quantity).Sum() + b.OutfitSnapshots.Select(o => o.FinalPrice).Sum()
+                        - b.Discount + b.ExtraCharges)
+                     - b.Payments.Select(p => p.Kind == PaymentKind.Refund ? -p.Amount : p.Amount).Sum()) > 0m
+                        ? (b.Items.Where(i => i.OutfitIdSnapshot == null || !b.OutfitSnapshots.Any(o => o.OutfitIdSnapshot == i.OutfitIdSnapshot))
+                            .Select(i => i.Price * i.Quantity).Sum() + b.OutfitSnapshots.Select(o => o.FinalPrice).Sum()
+                            - b.Discount + b.ExtraCharges)
+                          - b.Payments.Select(p => p.Kind == PaymentKind.Refund ? -p.Amount : p.Amount).Sum()
+                        : 0m).Sum() : 0m,
+                bookings.Where(b => b.CustomerId == c.Id && b.Status != BookingStatus.Cancelled)
+                    .Select(b => (DateOnly?)b.PickupDate).Max()));
+        }, page, pageSize);
+        return viewMeasurements ? result : result with { Items = result.Items.Select(r => r with { Customer = WithoutMeasurements(r.Customer) }).ToArray() };
+    }
+
+    public Task<Customer?> GetPickerCustomerAsync(int id)
+    {
+        Authorization.Demand("ViewCustomers");
+        var viewMeasurements = Authorization.Allows("ViewMeasurements");
+        return _store.ReadAsync(s =>
+        {
+            var customer = s.QueryWithoutIncludes<Customer>().FirstOrDefault(c => c.Id == id);
+            if (customer is null || !viewMeasurements) return customer is null ? null : WithoutMeasurements(customer);
+            var latest = s.Query<Measurement>().Where(m => m.CustomerId == id)
+                .OrderByDescending(m => m.TakenAt).ThenByDescending(m => m.Id).FirstOrDefault();
+            if (latest is not null) customer.Measurements.Add(latest);
+            return customer;
+        });
+    }
+
     public Task<CustomerProfile> GetProfileAsync(int id) { Authorization.Demand("ViewCustomers"); return _store.ReadAsync(s =>
     {
-        var c = s.Require<Customer>(id, Missing);
-        var bookings = s.All<Booking>().Where(b => b.CustomerId == id).OrderByDescending(b => b.PickupDate).ThenByDescending(b => b.Id).ToList();
-        var sales = s.All<Sale>().Where(x => x.CustomerId == id).OrderByDescending(x => x.SoldAt).ToList();
+        var c = s.QueryWithoutIncludes<Customer>().FirstOrDefault(x => x.Id == id) ?? throw new RuleException(Missing);
+        if (Authorization.Allows("ViewMeasurements"))
+        {
+            var latest = s.Query<Measurement>().Where(m => m.CustomerId == id).OrderByDescending(m => m.TakenAt).ThenByDescending(m => m.Id).FirstOrDefault();
+            if (latest is not null) c.Measurements.Add(latest);
+        }
+        var bookings = s.Query<Booking>().Where(b => b.CustomerId == id);
+        var sales = s.Query<Sale>().Where(x => x.CustomerId == id);
+        var bookingCount = Authorization.Allows("ViewBookings") && Authorization.Allows("ViewFinancialInformation")
+            ? bookings.Count() : 0;
+        var salesCount = Authorization.Allows("ViewSalesHistory") && Authorization.Allows("ViewFinancialInformation")
+            ? sales.Count() : 0;
+        var outstanding = Authorization.Allows("ViewOutstandingBalances")
+            ? bookings.Select(b => b.Status == BookingStatus.Cancelled ? 0m :
+                ((b.Items.Where(i => i.OutfitIdSnapshot == null || !b.OutfitSnapshots.Any(o => o.OutfitIdSnapshot == i.OutfitIdSnapshot))
+                    .Select(i => i.Price * i.Quantity).Sum() + b.OutfitSnapshots.Select(o => o.FinalPrice).Sum()
+                    - b.Discount + b.ExtraCharges)
+                 - b.Payments.Select(p => p.Kind == PaymentKind.Refund ? -p.Amount : p.Amount).Sum()) > 0m
+                    ? (b.Items.Where(i => i.OutfitIdSnapshot == null || !b.OutfitSnapshots.Any(o => o.OutfitIdSnapshot == i.OutfitIdSnapshot))
+                        .Select(i => i.Price * i.Quantity).Sum() + b.OutfitSnapshots.Select(o => o.FinalPrice).Sum()
+                        - b.Discount + b.ExtraCharges)
+                      - b.Payments.Select(p => p.Kind == PaymentKind.Refund ? -p.Amount : p.Amount).Sum()
+                    : 0m).Sum() : 0m;
+        var collected = Authorization.Allows("ViewFinancialInformation")
+            ? bookings.Select(b => b.Payments.Select(p => p.Kind == PaymentKind.Refund ? -p.Amount : p.Amount).Sum()).Sum() : 0m;
         var visibleCustomer = Authorization.Allows("ViewMeasurements") ? c : WithoutMeasurements(c);
-        return new CustomerProfile(visibleCustomer,
-            Authorization.Allows("ViewBookings") && Authorization.Allows("ViewFinancialInformation") ? bookings : [],
-            Authorization.Allows("ViewSalesHistory") && Authorization.Allows("ViewFinancialInformation") ? sales : [],
-            Authorization.Allows("ViewOutstandingBalances") ? bookings.Sum(b => b.Remaining) : 0,
-            Authorization.Allows("ViewFinancialInformation") ? bookings.Sum(b => b.Collected) : 0);
+        return new CustomerProfile(visibleCustomer, bookingCount, salesCount, outstanding, collected);
     }); }
+
+    public Task<PagedResult<Booking>> BookingHistoryPageAsync(int customerId, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewCustomers"); Authorization.Demand("ViewBookings"); Authorization.Demand("ViewFinancialInformation");
+        return _store.ReadPageAsync(s => s.Query<Booking>().Where(b => b.CustomerId == customerId)
+            .OrderByDescending(b => b.PickupDate).ThenByDescending(b => b.Id), page, pageSize);
+    }
+
+    public Task<PagedResult<Sale>> SalesHistoryPageAsync(int customerId, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewCustomers"); Authorization.Demand("ViewSalesHistory"); Authorization.Demand("ViewFinancialInformation");
+        return _store.ReadPageAsync(s => s.Query<Sale>().Where(x => x.CustomerId == customerId)
+            .OrderByDescending(x => x.SoldAt).ThenByDescending(x => x.Id), page, pageSize);
+    }
+
+    public Task<PagedResult<Measurement>> MeasurementHistoryPageAsync(int customerId, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewCustomers"); Authorization.Demand("ViewMeasurements");
+        return _store.ReadPageAsync(s => s.Query<Measurement>().Where(m => m.CustomerId == customerId)
+            .OrderByDescending(m => m.TakenAt).ThenByDescending(m => m.Id).Skip(1), page, pageSize);
+    }
 
     /// <param name="measurement">Saved as a new record only when it differs from the latest one.</param>
     public async Task<int> SaveAsync(Customer input, Measurement? measurement = null)

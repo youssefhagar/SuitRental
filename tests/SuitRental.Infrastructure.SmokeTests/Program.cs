@@ -69,28 +69,109 @@ try
         var inventory = app.GetRequiredService<InventoryService>();
         var customers = app.GetRequiredService<CustomerService>();
         var bookings = app.GetRequiredService<BookingService>();
+        var salesService = app.GetRequiredService<SalesService>();
+        var zeroSales = await salesService.PeriodTotalsAsync(today);
+        Check(zeroSales.Today == 0m && zeroSales.Month == 0m, "sales period aggregate query handles empty data");
 
-        suit = await inventory.SaveAsync(new Product { Code = "T-1", Name = "بدلة اختبار", Category = "كلاسيك", RentalPrice = 500.25m }, picture);
+        suit = await inventory.SaveAsync(new Product { Code = "T-1", Name = "Ø¨Ø¯Ù„Ø© Ø§Ø®ØªØ¨Ø§Ø±", Category = "ÙƒÙ„Ø§Ø³ÙŠÙƒ", RentalPrice = 500.25m }, picture);
         Check(suit > 0, "product saved with an id");
-        customer = await customers.SaveAsync(new Customer { FullName = "عميل اختبار", Phone = "01099999999" }, new Measurement { Chest = 101.5m });
+        var outfits = app.GetRequiredService<ReadyMadeOutfitService>();
+        await outfits.SaveAsync(new OutfitDraft { Name = "Pagination outfit", PricingMode = OutfitPricingMode.SumOfComponents,
+            Components = [new OutfitComponentInput(suit, true, 0)] }, null);
+        var outfitPage = await outfits.ListPageAsync("Pagination", true, 1, 25);
+        Check(outfitPage.TotalItems == 1 && outfitPage.Items.Single().Price == 500.25m,
+            "ready-made outfit search, price projection, and paging execute in SQLite");
+        await app.GetRequiredService<IDataStore>().WriteAsync(s =>
+        {
+            for (var i = 0; i < 26; i++) s.Add(new Product
+            {
+                Code = $"PICKER-ITEM-{i:00}", Name = $"Picker item {i:00}", Category = "Picker",
+                RentalPrice = 1, Quantity = 1, Kind = ProductKind.Rental
+            });
+            return true;
+        });
+        var pickerFirst = await outfits.SearchProductsPageAsync("PICKER-ITEM", "Picker", 1);
+        var pickerLast = await outfits.SearchProductsPageAsync("PICKER-ITEM", "Picker", 2);
+        Check(pickerFirst.TotalItems == 26 && pickerFirst.Items.Count == 25 && pickerLast.Items.Count == 1,
+            "ready-made outfit component picker filters and pages eligible products in SQLite");
+        var pageInventory = new[]
+        {
+            await inventory.SaveAsync(new Product { Code = "PAGE-B", Name = "Page Beta", Category = "Test", RentalPrice = 1 }),
+            await inventory.SaveAsync(new Product { Code = "PAGE-A", Name = "Page Alpha", Category = "Test", RentalPrice = 1 })
+        };
+        var page = await app.GetRequiredService<IDataStore>().ReadPageAsync(s => s.Query<Product>()
+            .Where(p => p.Code.StartsWith("PAGE-"))
+            .OrderBy(p => p.Name).ThenBy(p => p.Id), 1, 1);
+        var lastPage = await app.GetRequiredService<IDataStore>().ReadPageAsync(s => s.Query<Product>()
+            .Where(p => p.Code.StartsWith("PAGE-"))
+            .OrderBy(p => p.Name).ThenBy(p => p.Id), 2, 1);
+        Check(page.TotalItems == 2 && page.Items.Single().Code == "PAGE-A" && lastPage.Items.Single().Code == "PAGE-B",
+            "SQLite query filters, counts, sorts, skips, and fetches pages asynchronously");
+        var emptyPage = await app.GetRequiredService<IDataStore>().ReadPageAsync(s => s.Query<Product>().Where(p => p.Code == "missing"), 1, 25);
+        Check(emptyPage.TotalItems == 0 && emptyPage.Items.Count == 0, "SQLite pagination returns an empty page without loading rows");
+        foreach (var id in pageInventory) await inventory.RemoveAsync(id);
+        var inventoryPage = await inventory.ListPageAsync("T-1", null, null, null, false,
+            InventoryAvailabilityFilter.Any, today, today.AddDays(1), 1, today, 1, 25);
+        Check(inventoryPage.TotalItems == 1 && inventoryPage.Items.Single().Product.Id == suit,
+            "inventory search and SQL page projection preserve product status");
+        var availableOnDates = await inventory.ListPageAsync("T-1", null, null, null, false,
+            InventoryAvailabilityFilter.ForDates, today, today.AddDays(1), 1, today, 1, 25);
+        Check(availableOnDates.TotalItems == 1 && availableOnDates.Items.Single().Product.Id == suit,
+            "inventory date availability is filtered before pagination in SQLite");
+        customer = await customers.SaveAsync(new Customer { FullName = "Ø¹Ù…ÙŠÙ„ Ø§Ø®ØªØ¨Ø§Ø±", Phone = "01099999999" }, new Measurement { Chest = 101.5m });
+        var customersPage = await customers.ListPageAsync("01099999999", 1, 25);
+        Check(customersPage.TotalItems == 1 && customersPage.Items.Single().Customer.Id == customer, "customer SQL filter, aggregate projection, and paging work");
+        await customers.SaveAsync(new Customer { FullName = "أحمد اختبار", Phone = "01099999998" });
+        var normalizedArabicSearch = await customers.ListPageAsync("احمد", 1, 25);
+        Check(normalizedArabicSearch.TotalItems == 1 && normalizedArabicSearch.Items.Single().Customer.FullName.Contains("أحمد"),
+            "database search preserves Arabic letter folding");
+        await app.GetRequiredService<IDataStore>().WriteAsync(s =>
+        {
+            var sale = new Sale { CustomerId = customer, SoldAt = DateTime.Now, CustomerName = "Paged customer", Notes = "SQL page test" };
+            sale.Items.Add(new SaleItem { ProductId = suit, Quantity = 1, UnitPrice = 10m });
+            s.Add(sale);
+            return true;
+        });
+        var salesPage = await salesService.ListPageAsync("Paged", 1, 25);
+        Check(salesPage.TotalItems == 1 && salesPage.Items.Single().CustomerName == "Paged customer",
+            "sales search and paging execute in SQLite");
+        var customerSales = await customers.SalesHistoryPageAsync(customer, 1, 25);
+        Check(customerSales.TotalItems == 1 && customerSales.Items.Single().CustomerName == "Paged customer",
+            "customer purchase history is retrieved as a database page");
+        var salesTotals = await salesService.PeriodTotalsAsync(today);
+        Check(salesTotals.Today == 10m && salesTotals.Month == 10m, "sales period totals include all current-month rows");
         booking = await bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = today, ReturnDate = today.AddDays(2),
             Lines = { new BookingLine(suit, 500.25m) }, Deposit = 100 });
         await bookings.AddPaymentAsync(booking, 50, PaymentKind.Payment, PaymentMethod.Cash);
+        var bookingPage = await bookings.ListPageAsync(BookingListFilter.Active, "01099999999", today, 1, 25);
+        Check(bookingPage.TotalItems == 1 && bookingPage.Items.Single().Id == booking,
+            "booking search, status filtering, and paging execute in SQLite");
+        var customerBookings = await customers.BookingHistoryPageAsync(customer, 1, 25);
+        Check(customerBookings.TotalItems == 1 && customerBookings.Items.Single().Id == booking,
+            "customer booking history is retrieved as a database page");
+        await customers.SaveAsync(new Customer { Id = customer, FullName = "Ø¹Ù…ÙŠÙ„ Ø§Ø®ØªØ¨Ø§Ø±", Phone = "01099999999" },
+            new Measurement { Chest = 102.5m });
+        var oldMeasurements = await customers.MeasurementHistoryPageAsync(customer, 1, 25);
+        Check(oldMeasurements.TotalItems == 1 && oldMeasurements.Items.Single().Chest == 101.5m,
+            "customer older measurements are queried and paged without including the latest measurement");
+        customersPage = await customers.ListPageAsync("01099999999", 1, 25);
+        Check(customersPage.Items.Single().BookingCount == 1 && customersPage.Items.Single().Outstanding == 350.25m,
+            "customer page correlated booking and payment aggregates match business totals");
     }
 
     await using (var app = await Start())
     {
         var bookings = app.GetRequiredService<BookingService>();
         var b = await bookings.GetAsync(booking);
-        Check(b.Customer?.FullName == "عميل اختبار" && b.Items.Single().Product?.Code == "T-1" &&
-              b.Items.Single().ProductNameSnapshot == "بدلة اختبار" && b.Items.Single().ProductCodeSnapshot == "T-1" &&
+        Check(b.Customer?.FullName == "Ø¹Ù…ÙŠÙ„ Ø§Ø®ØªØ¨Ø§Ø±" && b.Items.Single().Product?.Code == "T-1" &&
+              b.Items.Single().ProductNameSnapshot == "Ø¨Ø¯Ù„Ø© Ø§Ø®ØªØ¨Ø§Ø±" && b.Items.Single().ProductCodeSnapshot == "T-1" &&
               b.Items.Single().RentalPriceSnapshot == 500.25m && !b.Items.Single().IsAdditionalProductSnapshot,
             "booking relations and individual product snapshots survive a restart");
         Check(b.Total == 500.25m && b.Collected == 150m && b.Remaining == 350.25m, "decimal amounts survive a restart");
-        var product = (await app.GetRequiredService<InventoryService>().ListAsync()).Single().Product;
+        var product = (await app.GetRequiredService<InventoryService>().ListAsync()).Single(x => x.Product.Id == suit).Product;
         Check(app.GetRequiredService<IImageStore>().Resolve(product.ImageFile) is not null, "product image survives a restart");
         var profile = await app.GetRequiredService<CustomerService>().GetProfileAsync(customer);
-        Check(profile.Customer.LatestMeasurement?.Chest == 101.5m, "measurements survive a restart");
+        Check(profile.Customer.LatestMeasurement?.Chest == 102.5m, "latest measurement survives a restart without loading measurement history");
 
         var rejected = false;
         try { await bookings.SaveAsync(new BookingDraft { CustomerId = customer, PickupDate = today.AddDays(1), ReturnDate = today.AddDays(3), Lines = { new BookingLine(suit, 500.25m) } }); }
@@ -209,6 +290,9 @@ try
         var damaged = await inventory.SaveAsync(new Product { Code = "LIFE-D", Name = "Repair lifecycle", Category = "Test", RentalPrice = 40m, Quantity = 1 });
         var damage = app.GetRequiredService<DamagedItemsService>();
         await damage.RegisterAsync(damaged, "smoke damage", "");
+        var damagePage = await damage.ListPageAsync("smoke", DamagedItemStatus.AwaitingRepair, 1, 25);
+        Check(damagePage.TotalItems == 1 && damagePage.Items.Single().Item.ProductId == damaged,
+            "damaged item filtering and paging execute in SQLite");
         Check((await inventory.ListAsync()).Single(x => x.Product.Id == damaged).Product.Quantity == 0, "damaged item remains outside usable stock");
         var damageId = (await damage.ListAsync()).Single().Item.Id;
         await damage.ReturnRepairedAsync(damageId);
@@ -280,7 +364,7 @@ try
         await bookings.SaveAsync(new BookingDraft { CustomerId = saved.CustomerId, PickupDate = today.AddDays(30), ReturnDate = today.AddDays(31), Lines = [new BookingLine(productId, 120m)] });
         Check((await customers.ListAsync()).Count == 1, "booking reuses an existing customer without duplication");
         var duplicateRejected = false;
-        try { await bookings.SaveAsync(new BookingDraft { NewCustomer = new BookingCustomerDraft("Duplicate", "٠١٠١٢٣٤٤٣٢١", ""), PickupDate = today.AddDays(20), ReturnDate = today.AddDays(21), Lines = [new BookingLine(productId, 120m)] }); }
+        try { await bookings.SaveAsync(new BookingDraft { NewCustomer = new BookingCustomerDraft("Duplicate", "Ù Ù¡Ù Ù¡Ù¢Ù£Ù¤Ù¤Ù£Ù¢Ù¡", ""), PickupDate = today.AddDays(20), ReturnDate = today.AddDays(21), Lines = [new BookingLine(productId, 120m)] }); }
         catch (RuleException) { duplicateRejected = true; }
         Check(duplicateRejected && (await customers.ListAsync()).Count == 1, "normalized duplicate phone cannot create another customer");
     }
@@ -302,9 +386,9 @@ try
     {
         var inventory = app.GetRequiredService<InventoryService>();
         var stocktake = app.GetRequiredService<StocktakeService>();
-        var productId = await inventory.SaveAsync(new Product { Code = "STK-1", Name = "جرد حقيقي", Category = "Test", RentalPrice = 60m, Quantity = 3 });
-        var id = await stocktake.StartAsync("جرد حقيقي");
-        await stocktake.SetCountedAsync(id, productId, 2, "نقص");
+        var productId = await inventory.SaveAsync(new Product { Code = "STK-1", Name = "Ø¬Ø±Ø¯ Ø­Ù‚ÙŠÙ‚ÙŠ", Category = "Test", RentalPrice = 60m, Quantity = 3 });
+        var id = await stocktake.StartAsync("Ø¬Ø±Ø¯ Ø­Ù‚ÙŠÙ‚ÙŠ");
+        await stocktake.SetCountedAsync(id, productId, 2, "Ù†Ù‚Øµ");
         var result = await stocktake.CompleteAsync(id, false);
         Check(result.Shortage == 1 && result.Surplus == 0, "shortage posted once");
         Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 2, "posted quantity is stored");
@@ -315,7 +399,7 @@ try
         catch (RuleException) { refused = true; }
         Check(refused, "a product inside an open count cannot be removed");
         await stocktake.SetCountedAsync(second, productId, 1, "");
-        await stocktake.CancelAsync(second, "خطأ في العد");
+        await stocktake.CancelAsync(second, "Ø®Ø·Ø£ ÙÙŠ Ø§Ù„Ø¹Ø¯");
         Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 2, "cancelled count leaves stock untouched");
     }
     await using (var app = await Start())
@@ -323,6 +407,24 @@ try
         var stocktake = app.GetRequiredService<StocktakeService>();
         var list = await stocktake.ListAsync();
         Check(list.Count == 2 && list.All(t => t.Status != StocktakeStatus.InProgress), "stocktake history survives a restart with no open count");
+        await app.GetRequiredService<IDataStore>().WriteAsync(s =>
+        {
+            for (var i = 0; i < 27; i++) s.Add(new Stocktake
+            {
+                StartedAt = DateTime.Now.AddMinutes(-i), StartedByName = "Paging test",
+                Notes = $"history filter {i:00}", Status = StocktakeStatus.Cancelled
+            });
+            return true;
+        });
+        var history = await stocktake.ListHistoryPageAsync("history filter", 1);
+        var historyLast = await stocktake.ListHistoryPageAsync("history filter", 2);
+        var searchedHistory = await stocktake.ListHistoryPageAsync("history filter 07", 1);
+        Check(history.TotalItems == 27 && history.Items.Count == 25 && history.CurrentPage == 1,
+            "stocktake history filters and returns the first server page with matching count");
+        Check(historyLast.TotalItems == 27 && historyLast.Items.Count == 2 && historyLast.CurrentPage == 2,
+            "stocktake history returns the final partial page after filtering");
+        Check(searchedHistory.TotalItems == 1 && searchedHistory.Items.Single().Notes.EndsWith("07"),
+            "stocktake history search executes before pagination in SQLite");
         var report = await stocktake.BuildReportAsync(list.First(t => t.Status == StocktakeStatus.Completed).Id);
         Check(report.Tables.Count == 2 && report.Tables.All(t => t.Rows.All(row => row.Length == t.Headers.Count)), "stocktake report builds after a restart");
     }

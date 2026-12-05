@@ -354,8 +354,9 @@
                     </Grid>
 
                     <Grid Grid.Row="1">
+                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
-                        <DataGrid ItemsSource="{Binding Rows}"
+                        <DataGrid Grid.Row="0" ItemsSource="{Binding Rows}"
                                   SelectedItem="{Binding SelectedRow}"
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True"
@@ -438,7 +439,7 @@
                         </DataGrid>
 
                         <!-- Empty state -->
-                        <Border Background="White" IsHitTestVisible="False">
+                        <Border Grid.Row="0" Background="White" IsHitTestVisible="False">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -475,6 +476,7 @@
                                            Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
+                        <c:PaginationControl Grid.Row="1" State="{Binding Pagination}"/>
 
                     </Grid>
                 </Grid>

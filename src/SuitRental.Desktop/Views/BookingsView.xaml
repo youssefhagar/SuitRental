@@ -26,8 +26,9 @@
                    Margin="2,8,0,0"/>
 
         <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
-            <DataGrid ItemsSource="{Binding Rows}"
+            <DataGrid Grid.Row="0" ItemsSource="{Binding Rows}"
           AlternationCount="2"
           AlternatingRowBackground="#F1F5F9"
           Background="White"
@@ -182,9 +183,10 @@
                 </DataGrid.Columns>
             </DataGrid>
 
-            <TextBlock Style="{StaticResource Empty}"
+            <TextBlock Grid.Row="0" Style="{StaticResource Empty}"
                        Text="{Binding EmptyText}"
                        Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"/>
+            <c:PaginationControl Grid.Row="1" State="{Binding Pagination}"/>
 
         </Grid>
     </DockPanel>

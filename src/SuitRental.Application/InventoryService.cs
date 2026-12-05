@@ -5,6 +5,7 @@ namespace SuitRental.Application;
 public sealed record ProductRow(Product Product, ProductStatus Status, Booking? Booking);
 
 public enum RemoveOutcome { Deleted, Archived }
+public enum InventoryAvailabilityFilter { Any, AvailableNow, InUse, NeedsCare, SoldOut, ForDates }
 
 public sealed class InventoryService
 {
@@ -31,6 +32,88 @@ public sealed class InventoryService
             })
             .ToList();
     }); }
+
+    public sealed record ProductPageItem(Product Product, ProductStatus Status, int? BookingId, string? BookingCustomer,
+        DateOnly? BookingPickup, DateOnly? BookingReturn, BookingStatus? BookingStatus, bool AvailableForDates);
+
+    public async Task<PagedResult<ProductPageItem>> ListPageAsync(string? search, string? category, string? size,
+        ProductStatus? status, bool showArchived, InventoryAvailabilityFilter availability,
+        DateOnly? fromDate, DateOnly? toDate, int bufferDays, DateOnly today, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewInventory");
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var result = await _store.ReadPageAsync(s =>
+        {
+            var products = s.Query<Product>();
+            var bookings = s.Query<Booking>();
+            if (!showArchived) products = products.Where(p => !p.IsArchived);
+            if (!string.IsNullOrWhiteSpace(category) && category != "الكل") products = products.Where(p => p.Category == category);
+            if (!string.IsNullOrWhiteSpace(size) && size != "الكل") products = products.Where(p => p.Size == size);
+            foreach (var term in terms)
+                products = products.Where(p => Input.Searchable(p.Name).Contains(term) || Input.Searchable(p.Code).Contains(term) ||
+                    Input.Searchable(p.Model).Contains(term) || Input.Searchable(p.Color).Contains(term) ||
+                    Input.Searchable(p.Category).Contains(term) || Input.Searchable(p.Size).Contains(term));
+
+            var projected = from p in products.OrderBy(x => x.Category).ThenBy(x => x.Code).ThenBy(x => x.Id)
+                let currentStatus = bookings.Where(b => b.Status != BookingStatus.Returned && b.Status != BookingStatus.Cancelled && b.Items.Any(i => i.ProductId == p.Id))
+                    .OrderByDescending(b => b.Status == BookingStatus.Delivered).ThenBy(b => b.PickupDate).ThenBy(b => b.Id).Select(b => (BookingStatus?)b.Status).FirstOrDefault()
+                let currentId = bookings.Where(b => b.Status != BookingStatus.Returned && b.Status != BookingStatus.Cancelled && b.Items.Any(i => i.ProductId == p.Id))
+                    .OrderByDescending(b => b.Status == BookingStatus.Delivered).ThenBy(b => b.PickupDate).ThenBy(b => b.Id).Select(b => (int?)b.Id).FirstOrDefault()
+                let currentCustomer = bookings.Where(b => b.Status != BookingStatus.Returned && b.Status != BookingStatus.Cancelled && b.Items.Any(i => i.ProductId == p.Id))
+                    .OrderByDescending(b => b.Status == BookingStatus.Delivered).ThenBy(b => b.PickupDate).ThenBy(b => b.Id).Select(b => b.Customer == null ? null : b.Customer.FullName).FirstOrDefault()
+                let currentPickup = bookings.Where(b => b.Status != BookingStatus.Returned && b.Status != BookingStatus.Cancelled && b.Items.Any(i => i.ProductId == p.Id))
+                    .OrderByDescending(b => b.Status == BookingStatus.Delivered).ThenBy(b => b.PickupDate).ThenBy(b => b.Id).Select(b => (DateOnly?)b.PickupDate).FirstOrDefault()
+                let currentReturn = bookings.Where(b => b.Status != BookingStatus.Returned && b.Status != BookingStatus.Cancelled && b.Items.Any(i => i.ProductId == p.Id))
+                    .OrderByDescending(b => b.Status == BookingStatus.Delivered).ThenBy(b => b.PickupDate).ThenBy(b => b.Id).Select(b => (DateOnly?)b.ReturnDate).FirstOrDefault()
+                let productStatus = p.IsArchived ? ProductStatus.Archived : p.Kind == ProductKind.Retail ? ProductStatus.Available :
+                    currentStatus == BookingStatus.Delivered ?
+                        (currentReturn < today ? ProductStatus.Late : ProductStatus.Rented) :
+                    p.Care == CareState.Cleaning ? ProductStatus.Cleaning :
+                    p.Care == CareState.Maintenance ? ProductStatus.Maintenance :
+                    p.Care == CareState.Alteration ? ProductStatus.Alteration :
+                    currentStatus == BookingStatus.Preparing ? ProductStatus.Preparing :
+                    currentStatus == BookingStatus.Ready ? ProductStatus.Ready :
+                    currentStatus == BookingStatus.Reserved && currentPickup <= today.AddDays(Availability.ReservedWindowDays) ? ProductStatus.Reserved :
+                    p.Quantity < 1 ? ProductStatus.OutOfStock : ProductStatus.Available
+                let availableForDates = fromDate != null && toDate != null && p.Kind == ProductKind.Rental && !p.IsArchived &&
+                    (p.Care == CareState.None || fromDate > today) && p.Quantity >
+                    (fromDate == null || toDate == null ? 0 : bookings.Where(b => b.Status != BookingStatus.Returned && b.Status != BookingStatus.Cancelled && !b.StockDeducted &&
+                        b.Items.Any(i => i.ProductId == p.Id)).Select(b => b.PickupDate).Where(d => d >= fromDate && d <= toDate).Concat(new[] { fromDate.Value })
+                        .Select(day => (int?)bookings.Where(b => b.Status != BookingStatus.Returned && b.Status != BookingStatus.Cancelled && !b.StockDeducted &&
+                            b.PickupDate <= day && (b.Status == BookingStatus.Delivered && b.ReturnDate < today ? today : b.ReturnDate).AddDays(bufferDays) >= day)
+                            .SelectMany(b => b.Items.Where(i => i.ProductId == p.Id).Select(i => i.Quantity)).Sum()).Max() ?? 0)
+                where status == null || productStatus == status
+                where availability == InventoryAvailabilityFilter.Any ||
+                    availability == InventoryAvailabilityFilter.AvailableNow && productStatus == ProductStatus.Available ||
+                    availability == InventoryAvailabilityFilter.InUse && (productStatus == ProductStatus.Reserved || productStatus == ProductStatus.Preparing || productStatus == ProductStatus.Ready || productStatus == ProductStatus.Rented || productStatus == ProductStatus.Late) ||
+                    availability == InventoryAvailabilityFilter.NeedsCare && p.Care != CareState.None ||
+                    availability == InventoryAvailabilityFilter.SoldOut && productStatus == ProductStatus.OutOfStock ||
+                    availability == InventoryAvailabilityFilter.ForDates && availableForDates
+                select new ProductPageItem(p, productStatus, currentId, currentCustomer, currentPickup, currentReturn, currentStatus, availableForDates);
+            return projected;
+        }, page, pageSize);
+        return result;
+    }
+
+    public async Task<(IReadOnlyList<string> Categories, IReadOnlyList<string> Sizes)> FilterOptionsAsync()
+    {
+        Authorization.Demand("ViewInventory");
+        var categories = await _store.ReadPageAsync(s => s.Query<Product>().Select(p => p.Category).Distinct().OrderBy(x => x), 1, 1000);
+        var sizes = await _store.ReadPageAsync(s => s.Query<Product>().Select(p => p.Size).Distinct().OrderBy(x => x), 1, 1000);
+        return (categories.Items.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray(), sizes.Items.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray());
+    }
+
+    public Task<PagedResult<Product>> CarePageAsync(int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewInventory");
+        return _store.ReadPageAsync(s =>
+        {
+            var products = s.Query<Product>().Where(p => !p.IsArchived && p.Quantity > 0 && p.Care != CareState.None);
+            var bookings = s.Query<Booking>();
+            return products.Where(p => !bookings.Any(b => b.Status == BookingStatus.Delivered && b.Items.Any(i => i.ProductId == p.Id)))
+                .OrderBy(p => p.Category).ThenBy(p => p.Name).ThenBy(p => p.Id);
+        }, page, pageSize);
+    }
 
     public Task<string> SuggestCodeAsync(ProductKind kind) { Authorization.Demand("ViewInventory"); return _store.ReadAsync(s =>
     {

@@ -134,6 +134,8 @@
 
             <DockPanel LastChildFill="True">
 
+                <c:PaginationControl DockPanel.Dock="Bottom" State="{Binding Pagination}"/>
+
                 <StackPanel DockPanel.Dock="Top">
 
                     <TextBlock Text="العملاء"
@@ -533,6 +535,7 @@
                                         Padding="12"
                                         Margin="0,8,0,0">
 
+                                    <StackPanel>
                                     <ItemsControl ItemsSource="{Binding OlderMeasurements}"
                                                   IsTabStop="False">
 
@@ -544,9 +547,11 @@
                                                            Margin="0,5"
                                                            TextWrapping="Wrap"/>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Border>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <c:PaginationControl State="{Binding MeasurementHistoryPagination}"/>
+                                    </StackPanel>
+                            </Border>
                             </Expander>
 
                         </StackPanel>
@@ -627,6 +632,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <c:PaginationControl State="{Binding BookingHistoryPagination}"/>
 
                             <Border Background="#F8FAFD"
                                     CornerRadius="8"
@@ -683,6 +689,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <c:PaginationControl State="{Binding SalesHistoryPagination}"/>
 
                         </StackPanel>
                     </Border>

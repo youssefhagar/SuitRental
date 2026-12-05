@@ -39,7 +39,8 @@
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="390"/></Grid.ColumnDefinitions>
             <Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding HasRows,Converter={StaticResource Show}}">
+                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding HasRows,Converter={StaticResource Show}}">
                     <ItemsControl ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate><DataTemplate>
                             <Border Background="{StaticResource Surface}" CornerRadius="12" Margin="0,0,0,12" Padding="0">
@@ -109,6 +110,7 @@
                         </DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                <c:PaginationControl Grid.Row="1" State="{Binding Pagination}"/>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty,Converter={StaticResource Show}}">
                     <TextBlock Text="لا توجد أطقم جاهزة بعد." Style="{StaticResource H2}" HorizontalAlignment="Center"/>
                     <TextBlock Text="أنشئ طقماً من قطع المخزون لتسريع العمل." Style="{StaticResource Muted}" Margin="0,0,0,12"/>

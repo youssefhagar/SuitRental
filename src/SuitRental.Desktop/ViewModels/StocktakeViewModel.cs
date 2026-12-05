@@ -58,10 +58,10 @@ public sealed class StocktakeLineRow
 
 public sealed class StocktakeHistoryRow
 {
-    public StocktakeHistoryRow(Stocktake stocktake)
+    public StocktakeHistoryRow(StocktakeHistoryData stocktake)
     {
-        Stocktake = stocktake;
-        Number = stocktake.Number;
+        StocktakeId = stocktake.Id;
+        Number = $"J-{stocktake.Id:00000}";
         Started = Ar.DateTimeText(stocktake.StartedAt);
         StartedBy = stocktake.StartedByName.Length > 0 ? stocktake.StartedByName : "—";
         StatusText = Ar.Status(stocktake.Status);
@@ -71,18 +71,18 @@ public sealed class StocktakeHistoryRow
             StocktakeStatus.InProgress => Tone.Warning,
             _ => Tone.Neutral
         };
-        LineCount = stocktake.Items.Count;
+        LineCount = stocktake.LineCount;
         Finished = stocktake.CompletedAt is { } completed ? Ar.DateTimeText(completed)
             : stocktake.CancelledAt is { } cancelled ? Ar.DateTimeText(cancelled) : "—";
         Result = stocktake.Status == StocktakeStatus.Completed
-            ? (stocktake.Items.Count(i => i.Difference is > 0 or < 0) == 0
+            ? (stocktake.DifferenceCount == 0
                 ? "مطابق تمامًا"
-                : $"نقص {Ar.Number(stocktake.Items.Count(i => i.Difference < 0))} · زيادة {Ar.Number(stocktake.Items.Count(i => i.Difference > 0))}")
+                : $"نقص {Ar.Number(stocktake.ShortageCount)} · زيادة {Ar.Number(stocktake.SurplusCount)}")
             : stocktake.CancelReason.Length > 0 ? stocktake.CancelReason : "—";
         Notes = stocktake.Notes;
     }
 
-    public Stocktake Stocktake { get; }
+    public int StocktakeId { get; }
     public string Number { get; }
     public string Started { get; }
     public string StartedBy { get; }
@@ -101,7 +101,6 @@ public sealed class StocktakeViewModel : PageViewModel
     private readonly IReportPrinter _printer;
     private readonly IClock _clock;
     private readonly List<StocktakeLineRow> _allLines = new();
-    private readonly List<StocktakeHistoryRow> _allHistory = new();
     private Stocktake? _running;
     private int? _selectedProductId;
     private StocktakeLineRow? _selectedLine;
@@ -116,6 +115,7 @@ public sealed class StocktakeViewModel : PageViewModel
     public StocktakeViewModel(Ui ui, StocktakeService service, SettingsService settings, IReportPrinter printer, IClock clock) : base(ui)
     {
         _service = service; _settings = settings; _printer = printer; _clock = clock;
+        HistoryPagination.PageChanged += (_, _) => _ = LoadAsync();
         Filters = [new(StocktakeLineFilter.All, "الكل"), new(StocktakeLineFilter.Uncounted, "لم يُعدّ"),
             new(StocktakeLineFilter.Shortage, "نقص"), new(StocktakeLineFilter.Surplus, "زيادة"), new(StocktakeLineFilter.Matching, "مطابق")];
         _filter = Filters[0];
@@ -136,7 +136,7 @@ public sealed class StocktakeViewModel : PageViewModel
     public Option<StocktakeLineFilter>[] Filters { get; }
     public Option<StocktakeLineFilter> Filter { get => _filter; set { if (value is not null && SetProperty(ref _filter, value)) Apply(); } }
     public string Search { get => _search; set { if (SetProperty(ref _search, value)) Apply(); } }
-    public string HistorySearch { get => _historySearch; set { if (SetProperty(ref _historySearch, value)) Apply(); } }
+    public string HistorySearch { get => _historySearch; set { if (SetProperty(ref _historySearch, value)) ApplyHistoryFilter(); } }
     public string StartNotes { get => _startNotes; set => SetProperty(ref _startNotes, value); }
 
     public Stocktake? Running => _running;
@@ -164,6 +164,7 @@ public sealed class StocktakeViewModel : PageViewModel
 
     public ObservableCollection<StocktakeLineRow> Lines { get; } = new();
     public ObservableCollection<StocktakeHistoryRow> HistoryRows { get; } = new();
+    public PaginationViewModel HistoryPagination { get; } = new();
     public bool LinesEmpty => Lines.Count == 0;
     public bool HistoryEmpty => HistoryRows.Count == 0;
 
@@ -196,7 +197,7 @@ public sealed class StocktakeViewModel : PageViewModel
         set { if (SetProperty(ref _selectedHistory, value)) NotifyReportCommands(); }
     }
     public bool HasReportTarget => Running is not null || SelectedHistory is not null;
-    private Stocktake? ReportTarget => _running ?? SelectedHistory?.Stocktake;
+    private int? ReportTargetId => _running?.Id ?? SelectedHistory?.StocktakeId;
     private void NotifyReportCommands()
     {
         OnPropertyChanged(nameof(HasReportTarget));
@@ -226,8 +227,11 @@ public sealed class StocktakeViewModel : PageViewModel
         OnPropertyChanged(nameof(HasLastCompleted));
         OnPropertyChanged(nameof(NoLastCompleted));
 
-        _allHistory.Clear();
-        _allHistory.AddRange((await _service.ListAsync()).Select(t => new StocktakeHistoryRow(t)));
+        var keepHistoryId = _selectedHistory?.StocktakeId;
+        var historyPage = await _service.ListHistoryPageAsync(HistorySearch, HistoryPagination.CurrentPage, HistoryPagination.PageSize);
+        HistoryPagination.SetTotalItems(historyPage.TotalItems);
+        HistoryRows.Reset(historyPage.Items.Select(t => new StocktakeHistoryRow(t)));
+        SelectedHistory = HistoryRows.FirstOrDefault(x => x.StocktakeId == keepHistoryId) ?? HistoryRows.FirstOrDefault();
 
         if (overview.Running is { } running)
         {
@@ -276,9 +280,14 @@ public sealed class StocktakeViewModel : PageViewModel
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(Subtitle));
 
-        HistoryRows.Reset(_allHistory.Where(x => Input.Matches(HistorySearch, x.Number, x.StartedBy, x.Result, x.Notes)));
-        SelectedHistory = HistoryRows.FirstOrDefault(x => x.Stocktake.Id == _selectedHistory?.Stocktake.Id) ?? HistoryRows.FirstOrDefault();
         OnPropertyChanged(nameof(HistoryEmpty));
+    }
+
+    private void ApplyHistoryFilter()
+    {
+        var wasFirst = HistoryPagination.CurrentPage == 1;
+        HistoryPagination.ResetToFirstPage();
+        if (wasFirst) _ = LoadAsync();
     }
 
     private async Task StartAsync()
@@ -358,8 +367,8 @@ public sealed class StocktakeViewModel : PageViewModel
 
     private async Task ExportCoreAsync()
     {
-        if (ReportTarget is not { } target) return;
-        var doc = await _service.BuildReportAsync(target.Id);
+        if (ReportTargetId is not { } targetId) return;
+        var doc = await _service.BuildReportAsync(targetId);
         var path = Ui.Dialogs.PickSaveFile($"{doc.Title} {_clock.Today:yyyy-MM-dd}.xlsx", "ملف Excel (*.xlsx)|*.xlsx");
         if (path is null) return;
         await Ui.RunAsync(() => Task.Run(() => XlsxExporter.Save(doc, path)), "تم حفظ محضر الجرد.");
@@ -369,8 +378,8 @@ public sealed class StocktakeViewModel : PageViewModel
 
     private async Task PrintCoreAsync()
     {
-        if (ReportTarget is not { } target) return;
-        var doc = await _service.BuildReportAsync(target.Id);
+        if (ReportTargetId is not { } targetId) return;
+        var doc = await _service.BuildReportAsync(targetId);
         var shop = (await _settings.GetAsync()).ShopName;
         if (_printer.Print(doc, shop)) Ui.Succeeded("أُرسل محضر الجرد إلى الطباعة.");
     }

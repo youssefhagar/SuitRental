@@ -24,12 +24,13 @@ public sealed class DamagedItemsViewModel : PageViewModel
     private Product? _selectedProduct;
     private DamagedListRow? _selectedRow;
     private Option<DamagedItemStatus?> _filter;
-    private List<DamagedListRow> _allRows = new();
     private bool _pickerReady;
+    private int _totalCount, _awaitingCount, _returnedCount;
 
     public DamagedItemsViewModel(Ui ui, DamagedItemsService service, InventoryService inventory, IImageStore images) : base(ui)
     {
         _service = service; _inventory = inventory; _images = images;
+        Pagination.PageChanged += (_, _) => _ = LoadAsync();
         Filters = [new(null, "الكل"), new(DamagedItemStatus.AwaitingRepair, "بانتظار الإصلاح"), new(DamagedItemStatus.RepairedAndReturned, "أُعيدت للمخزون")];
         _filter = Filters[0];
         RegisterCommand = Action(RegisterAsync, () => Authorization.Allows("ManageItemStatus"));
@@ -46,8 +47,9 @@ public sealed class DamagedItemsViewModel : PageViewModel
     public ObservableCollection<DamagedListRow> Rows { get; } = new();
     public ObservableCollection<Product> Products { get; } = new();
     public Option<DamagedItemStatus?>[] Filters { get; }
-    public Option<DamagedItemStatus?> Filter { get => _filter; set { if (value is not null && SetProperty(ref _filter, value)) Apply(); } }
-    public string Search { get => _search; set { if (SetProperty(ref _search, value)) Apply(); } }
+    public Option<DamagedItemStatus?> Filter { get => _filter; set { if (value is not null && SetProperty(ref _filter, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
+    public string Search { get => _search; set { if (SetProperty(ref _search, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
+    public PaginationViewModel Pagination { get; } = new();
     public string Reason { get => _reason; set => SetProperty(ref _reason, value); }
     public string Notes { get => _notes; set => SetProperty(ref _notes, value); }
     public Product? SelectedProduct { get => _selectedProduct; set { if (SetProperty(ref _selectedProduct, value)) { OnPropertyChanged(nameof(AvailableText)); OnPropertyChanged(nameof(SelectedProductImagePath)); OnPropertyChanged(nameof(SelectedProductSpecs)); } } }
@@ -56,9 +58,9 @@ public sealed class DamagedItemsViewModel : PageViewModel
     public string? SelectedProductImagePath => _images.Resolve(SelectedProduct?.ImageFile);
     public string SelectedProductSpecs => SelectedProduct is null ? "" : string.Join(" · ", new[] { SelectedProduct.Category,
         string.IsNullOrWhiteSpace(SelectedProduct.Size) ? "" : $"مقاس {SelectedProduct.Size}", SelectedProduct.Color }.Where(x => !string.IsNullOrWhiteSpace(x)));
-    public int TotalCount => _allRows.Count;
-    public int AwaitingCount => _allRows.Count(x => x.Item.Status == DamagedItemStatus.AwaitingRepair);
-    public int ReturnedCount => _allRows.Count(x => x.Item.Status == DamagedItemStatus.RepairedAndReturned);
+    public int TotalCount => _totalCount;
+    public int AwaitingCount => _awaitingCount;
+    public int ReturnedCount => _returnedCount;
     public bool CanManage => Authorization.Allows("ManageItemStatus");
     public IAsyncRelayCommand RegisterCommand { get; }
     public IAsyncRelayCommand OpenProductPickerCommand { get; }
@@ -72,8 +74,12 @@ public sealed class DamagedItemsViewModel : PageViewModel
         Products.Reset(stock.Select(x => x.Product).Where(p => p.Kind == ProductKind.Rental && !p.IsArchived && p.Quantity > 0 && p.Care == CareState.None).OrderBy(p => p.Name));
         var selectedId = SelectedProduct?.Id;
         SelectedProduct = Products.FirstOrDefault(p => p.Id == selectedId) ?? Products.FirstOrDefault();
-        _allRows = (await _service.ListAsync()).Select(x => new DamagedListRow(x.Item)).ToList();
-        Apply();
+        var page = await _service.ListPageAsync(Search, Filter.Value, Pagination.CurrentPage, Pagination.PageSize);
+        Pagination.SetTotalItems(page.TotalItems);
+        Rows.Reset(page.Items.Select(x => new DamagedListRow(x.Item)));
+        var counts = await _service.CountsAsync();
+        _totalCount = counts.Total; _awaitingCount = counts.Awaiting; _returnedCount = counts.Returned;
+        OnPropertyChanged(nameof(TotalCount)); OnPropertyChanged(nameof(AwaitingCount)); OnPropertyChanged(nameof(ReturnedCount));
         _pickerReady = true;
         OpenProductPickerCommand.NotifyCanExecuteChanged();
     }
@@ -103,15 +109,6 @@ public sealed class DamagedItemsViewModel : PageViewModel
         }
     }
 
-    private void Apply()
-    {
-        IEnumerable<DamagedListRow> rows = _allRows;
-        if (Filter.Value is { } status) rows = rows.Where(x => x.Item.Status == status);
-        if (!string.IsNullOrWhiteSpace(Search)) rows = rows.Where(x => Input.Matches(Search, x.Product, x.Specs, x.Item.Reason, x.Item.Notes));
-        var filtered = rows.ToList();
-        Rows.Reset(filtered);
-        OnPropertyChanged(nameof(TotalCount)); OnPropertyChanged(nameof(AwaitingCount)); OnPropertyChanged(nameof(ReturnedCount));
-    }
 
     private async Task RegisterAsync()
     {

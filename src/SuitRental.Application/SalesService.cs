@@ -3,6 +3,7 @@ using SuitRental.Domain;
 namespace SuitRental.Application;
 
 public sealed record SaleLine(int ProductId, int Quantity, decimal UnitPrice);
+public sealed record SalesPeriodTotals(decimal Today, decimal Month);
 
 public sealed class SaleDraft
 {
@@ -22,6 +23,37 @@ public sealed class SalesService
     public SalesService(IDataStore store, IClock clock) { _store = store; _clock = clock; }
 
     public Task<List<Sale>> ListAsync() { Authorization.Demand("ViewSalesHistory"); return _store.ReadAsync(s => s.All<Sale>().OrderByDescending(x => x.SoldAt).ThenByDescending(x => x.Id).ToList()); }
+
+    public Task<PagedResult<Sale>> ListPageAsync(string? search, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewSalesHistory");
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return _store.ReadPageAsync(s =>
+        {
+            var query = s.Query<Sale>();
+            foreach (var term in terms)
+            {
+                var numberId = term.StartsWith("S-", StringComparison.OrdinalIgnoreCase) && int.TryParse(term.AsSpan(2), out var parsed) ? parsed : (int?)null;
+                query = query.Where(x => Input.Searchable(x.CustomerName).Contains(term) || Input.Searchable(x.Notes).Contains(term) ||
+                    x.Items.Any(i => i.Product != null && Input.Searchable(i.Product.Name).Contains(term)) || x.Id.ToString().Contains(term) ||
+                    (numberId != null && x.Id == numberId));
+            }
+            return query.OrderByDescending(x => x.SoldAt).ThenByDescending(x => x.Id);
+        }, page, pageSize);
+    }
+
+    public async Task<SalesPeriodTotals> PeriodTotalsAsync(DateOnly today)
+    {
+        Authorization.Demand("ViewSalesHistory");
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        var nextMonth = monthStart.AddMonths(1);
+        var totals = await _store.ReadPageAsync(s => s.Query<Sale>().Where(x => !x.IsVoided && x.SoldAt >= monthStart && x.SoldAt < nextMonth)
+            .GroupBy(_ => 1).Select(g => new SalesPeriodTotals(
+                g.Where(x => x.SoldAt >= today.ToDateTime(TimeOnly.MinValue) && x.SoldAt < today.AddDays(1).ToDateTime(TimeOnly.MinValue))
+                    .Select(x => Math.Max(0m, x.Items.Select(i => i.UnitPrice * i.Quantity).Sum() - x.Discount)).Sum(),
+                g.Select(x => Math.Max(0m, x.Items.Select(i => i.UnitPrice * i.Quantity).Sum() - x.Discount)).Sum())), 1, 1);
+        return totals.Items.FirstOrDefault() ?? new SalesPeriodTotals(0, 0);
+    }
 
     public Task<List<Product>> SellableAsync() { Authorization.Demand("CreateSalesInvoice"); return _store.ReadAsync(s =>
         s.All<Product>().Where(p => !p.IsArchived && p.Quantity > 0 && p.SalePrice > 0).OrderBy(p => p.Name).ThenBy(p => p.Code).ToList()); }

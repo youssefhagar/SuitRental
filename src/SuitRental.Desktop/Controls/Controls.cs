@@ -108,7 +108,6 @@ public static class Ux
     private static void OnReportChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not DataGrid grid) return;
-        grid.ItemsSource = null;
         grid.Columns.Clear();
         if (e.NewValue is not ReportTable table) return;
         for (int i = 0; i < table.Headers.Count; i++)
@@ -124,7 +123,6 @@ public static class Ux
                 ElementStyle = (Style)grid.FindResource("CellText")
             });
         }
-        grid.ItemsSource = table.Rows;
     }
 }
 

@@ -342,6 +342,7 @@
                                      c:Ux.Hint="بحث في الجردات السابقة"/>
                         </DockPanel>
 
+                        <c:PaginationControl DockPanel.Dock="Bottom" State="{Binding HistoryPagination}"/>
                         <Grid>
                             <DataGrid ItemsSource="{Binding HistoryRows}"
                                       SelectedItem="{Binding SelectedHistory}"

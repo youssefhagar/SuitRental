@@ -96,6 +96,18 @@ public sealed class EmployeeService(IDataStore store, IClock clock)
         s.Add(owner); return owner;
     });
     public Task<List<Employee>> ListAsync() { DemandOwner(); return store.ReadAsync(s => s.All<Employee>().OrderBy(e => e.IsOwner ? 0 : 1).ThenBy(e => e.FullName).ToList()); }
+    public Task<PagedResult<Employee>> ListPageAsync(string? search, int page, int pageSize = 25)
+    {
+        DemandOwner();
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return store.ReadPageAsync(s =>
+        {
+            var query = s.Query<Employee>();
+            foreach (var term in terms)
+                query = query.Where(e => Input.Searchable(e.FullName).Contains(term) || Input.Searchable(e.Username).Contains(term));
+            return query.OrderBy(e => e.IsOwner ? 0 : 1).ThenBy(e => e.FullName).ThenBy(e => e.Id);
+        }, page, pageSize);
+    }
     public Task SaveAsync(int id, string name, string username, string? password, bool active, IEnumerable<string> permissions) => store.WriteAsync(s =>
     {
         DemandOwner();

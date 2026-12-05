@@ -7,6 +7,8 @@ public interface IDataSession
 {
     /// <summary>All rows of a type, with their child collections and references loaded.</summary>
     List<T> All<T>() where T : Entity;
+    IQueryable<T> Query<T>() where T : Entity;
+    IQueryable<T> QueryWithoutIncludes<T>() where T : Entity;
     T? Find<T>(int id) where T : Entity;
     void Add<T>(T entity) where T : Entity;
     void Remove<T>(T entity) where T : Entity;
@@ -15,6 +17,10 @@ public interface IDataSession
 public interface IDataStore
 {
     Task<TResult> ReadAsync<TResult>(Func<IDataSession, TResult> query);
+    Task<int> CountAsync<TResult>(Func<IDataSession, IQueryable<TResult>> query);
+
+    /// <summary>Applies a composable read query, counts its matches, then asynchronously reads one page.</summary>
+    Task<PagedResult<TResult>> ReadPageAsync<TResult>(Func<IDataSession, IQueryable<TResult>> query, int page, int pageSize = 25);
 
     /// <summary>Runs the change and saves it atomically. Nothing is saved if it throws.
     /// Ids of new entities are filled in once the returned task completes.</summary>

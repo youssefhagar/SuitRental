@@ -8,6 +8,9 @@ public sealed record StocktakeDetail(Stocktake Stocktake, List<StocktakeLineData
 /// <summary>How many lines posting a count lowered or raised.</summary>
 public sealed record StocktakeResult(int Shortage, int Surplus);
 public sealed record StocktakeOverview(int RentalProducts, int RetailProducts, Stocktake? Running, Stocktake? LastCompleted, int CompletedCount);
+public sealed record StocktakeHistoryData(int Id, DateTime StartedAt, string StartedByName, StocktakeStatus Status,
+    DateTime? CompletedAt, DateTime? CancelledAt, string CancelReason, string Notes, int LineCount,
+    int DifferenceCount, int ShortageCount, int SurplusCount);
 
 /// <summary>
 /// A physical count of the shop. Starting one freezes what the system holds for every active
@@ -35,6 +38,45 @@ public sealed class StocktakeService
     /// <summary>Newest first. Every stocktake comes with its lines.</summary>
     public Task<List<Stocktake>> ListAsync() { Authorization.Demand("ViewStocktake"); return _store.ReadAsync(s =>
         s.All<Stocktake>().OrderByDescending(t => t.StartedAt).ThenByDescending(t => t.Id).ToList()); }
+
+    /// <summary>Searches and pages stocktake history in the database. Lines are included for the history summary and report actions.</summary>
+    public Task<PagedResult<StocktakeHistoryData>> ListHistoryPageAsync(string? search, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewStocktake");
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var numberText = Input.NormalizeDigits(search).Trim();
+        if (numberText.StartsWith("J-", StringComparison.OrdinalIgnoreCase)) numberText = numberText[2..];
+        var hasNumber = int.TryParse(numberText, out var number) && number > 0 && terms.Length == 1;
+        return _store.ReadPageAsync(s =>
+        {
+            var stocktakes = s.Query<Stocktake>();
+            foreach (var term in hasNumber ? Array.Empty<string>() : terms)
+            {
+                var shortage = term == Input.Searchable("نقص");
+                var surplus = term == Input.Searchable("زيادة");
+                var matching = term == Input.Searchable("مطابق");
+                var completed = term == Input.Searchable("مكتمل");
+                var cancelled = term == Input.Searchable("ملغي");
+                var running = term == Input.Searchable("جاري");
+                stocktakes = stocktakes.Where(t => Input.Searchable(t.StartedByName).Contains(term)
+                    || Input.Searchable(t.Notes).Contains(term) || Input.Searchable(t.CancelReason).Contains(term)
+                    || (shortage && t.Items.Any(i => i.CountedQuantity != null && i.CountedQuantity - (i.SystemQuantity - i.OutQuantity) < 0))
+                    || (surplus && t.Items.Any(i => i.CountedQuantity != null && i.CountedQuantity - (i.SystemQuantity - i.OutQuantity) > 0))
+                    || (matching && t.Status == StocktakeStatus.Completed && !t.Items.Any(i => i.CountedQuantity != null && i.CountedQuantity - (i.SystemQuantity - i.OutQuantity) != 0))
+                    || (completed && t.Status == StocktakeStatus.Completed)
+                    || (cancelled && t.Status == StocktakeStatus.Cancelled)
+                    || (running && t.Status == StocktakeStatus.InProgress));
+            }
+            if (hasNumber)
+                stocktakes = stocktakes.Where(t => t.Id == number);
+            return stocktakes.OrderByDescending(t => t.StartedAt).ThenByDescending(t => t.Id)
+                .Select(t => new StocktakeHistoryData(t.Id, t.StartedAt, t.StartedByName, t.Status, t.CompletedAt,
+                    t.CancelledAt, t.CancelReason, t.Notes, t.Items.Count,
+                    t.Items.Count(i => i.CountedQuantity != null && i.CountedQuantity - (i.SystemQuantity - i.OutQuantity) != 0),
+                    t.Items.Count(i => i.CountedQuantity != null && i.CountedQuantity - (i.SystemQuantity - i.OutQuantity) < 0),
+                    t.Items.Count(i => i.CountedQuantity != null && i.CountedQuantity - (i.SystemQuantity - i.OutQuantity) > 0)));
+        }, page, pageSize);
+    }
 
     public Task<StocktakeDetail> GetAsync(int id) { Authorization.Demand("ViewStocktake"); return _store.ReadAsync(s =>
     {

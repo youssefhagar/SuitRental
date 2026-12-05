@@ -87,6 +87,54 @@ BookingComposition SpoofedComposition(int outfitId, int productId, int component
 };
 
 Console.WriteLine("Availability");
+await Test("pagination handles empty, boundary, partial, and clamped pages", _ =>
+{
+    Equal(0, PagedResult<int>.From(Array.Empty<int>(), 1).TotalPages);
+    Equal(0, PagedResult<int>.From(Array.Empty<int>(), 1).Items.Count);
+    Equal(1, PagedResult<int>.From(Enumerable.Range(1, 25), 1).TotalPages);
+    Equal(25, PagedResult<int>.From(Enumerable.Range(1, 25), 1).Items.Count);
+    var twentySix = PagedResult<int>.From(Enumerable.Range(1, 26), 2);
+    Equal(2, twentySix.TotalPages); Equal(1, twentySix.Items.Count); Equal(26, twentySix.Items[0]);
+    var many = PagedResult<int>.From(Enumerable.Range(1, 63), 3);
+    Equal(3, many.TotalPages); Equal(13, many.Items.Count); Equal(51, many.Items[0]);
+    var clamped = PagedResult<int>.From(Enumerable.Range(1, 26), 100);
+    Equal(2, clamped.CurrentPage); Equal(26, clamped.Items[0]);
+    return Task.CompletedTask;
+});
+await Test("pagination navigation, filter reset, and delete clamp", _ =>
+{
+    var pagination = new PaginationViewModel();
+    pagination.SetTotalItems(63);
+    pagination.MoveTo(3);
+    Equal(3, pagination.CurrentPage);
+    pagination.ResetToFirstPage();
+    Equal(1, pagination.CurrentPage);
+    pagination.MoveTo(3);
+    pagination.SetTotalItems(50);
+    Equal(2, pagination.CurrentPage);
+    pagination.SetTotalItems(0);
+    Equal(1, pagination.CurrentPage);
+    Equal(0, pagination.TotalItems);
+    return Task.CompletedTask;
+});
+await Test("paged employee query filters and orders before taking the requested page", async w =>
+{
+    await w.Store.WriteAsync(s =>
+    {
+        for (var i = 0; i < 27; i++) s.Add(new Employee
+        {
+            FullName = i < 26 ? $"Match {26 - i:00}" : "Other",
+            Username = $"employee{i:00}", IsActive = true, PermissionsJson = "[]"
+        });
+        return true;
+    });
+    var service = new EmployeeService(w.Store, w.Clock);
+    var first = await service.ListPageAsync("Match", 1, 25);
+    Equal(26, first.TotalItems); Equal(25, first.Items.Count);
+    Check(first.Items[0].FullName == "Match 01" && first.Items[^1].FullName == "Match 25", "first page follows the database sort");
+    var last = await service.ListPageAsync("Match", 2, 25);
+    Equal(1, last.Items.Count); Check(last.Items[0].FullName == "Match 26", "last page contains only the remaining match");
+});
 await Test("overlapping dates on the same suit are rejected", async w =>
 {
     var (s, c) = (await w.Suit(), await w.Customer());

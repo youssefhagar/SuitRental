@@ -412,10 +412,12 @@
 
         <!-- ================= TABLE / GALLERY ================= -->
         <Grid Grid.Row="6" Grid.Column="0">
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
             <!-- Table -->
             <Border Style="{StaticResource InvCard}"
                     Padding="0"
+                    Grid.Row="0"
                     Visibility="{Binding Table, Converter={StaticResource Show}}">
 
                 <DataGrid ItemsSource="{Binding Rows}"
@@ -549,6 +551,7 @@
             <!-- Gallery -->
             <Border Style="{StaticResource InvCard}"
                     Padding="14,14,2,2"
+                    Grid.Row="0"
                     Visibility="{Binding Gallery, Converter={StaticResource Show}}">
 
                 <ListBox ItemsSource="{Binding Rows}"
@@ -618,6 +621,7 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
             </Border>
+            <c:PaginationControl Grid.Row="1" State="{Binding Pagination}"/>
 
             <!-- Empty State -->
             <Border Background="{StaticResource InvField}"

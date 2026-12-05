@@ -13,7 +13,7 @@ public sealed class OutfitDraft
     public bool IsActive { get; init; } = true;
     public IReadOnlyList<OutfitComponentInput> Components { get; init; } = [];
 }
-public sealed record OutfitRow(ReadyMadeOutfit Outfit, decimal Price, string? ImagePath);
+public sealed record OutfitRow(ReadyMadeOutfit Outfit, decimal Price, string? ImagePath, IReadOnlyList<Product>? ComponentProducts = null);
 
 public sealed class ReadyMadeOutfitService
 {
@@ -29,8 +29,48 @@ public sealed class ReadyMadeOutfitService
             (string.IsNullOrWhiteSpace(search) || o.Name.Contains(search.Trim(),StringComparison.CurrentCultureIgnoreCase)))
             .OrderBy(o=>o.Name).Select(o=>new OutfitRow(o,CalculatePrice(o,s.All<Product>()),_images.Resolve(o.ImageFile))).ToList());
     }
+
+    public async Task<PagedResult<OutfitRow>> ListPageAsync(string? search, bool? active, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewOutfits");
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var outfits = await _store.ReadPageAsync(s =>
+        {
+            var query = s.Query<ReadyMadeOutfit>();
+            if (active is { } enabled) query = query.Where(o => o.IsActive == enabled);
+            foreach (var term in terms) query = query.Where(o => Input.Searchable(o.Name).Contains(term) || Input.Searchable(o.Description).Contains(term));
+            return query.OrderBy(o => o.Name).ThenBy(o => o.Id);
+        }, page, pageSize);
+        var productIds = outfits.Items.SelectMany(o => o.Components.Select(c => c.ProductId)).Distinct().ToArray();
+        var products = productIds.Length == 0 ? Array.Empty<Product>() :
+            (await _store.ReadPageAsync(s => s.Query<Product>().Where(p => productIds.Contains(p.Id)), 1, productIds.Length)).Items.ToArray();
+        var rows = outfits.Items.Select(o => new OutfitRow(o, CalculatePrice(o, products), _images.Resolve(o.ImageFile), products)).ToArray();
+        return new PagedResult<OutfitRow>(rows, outfits.CurrentPage, outfits.PageSize, outfits.TotalItems);
+    }
     public Task<ReadyMadeOutfit> GetAsync(int id) { Authorization.Demand("ViewOutfits"); return _store.ReadAsync(s=>s.Require<ReadyMadeOutfit>(id,"الطقم غير موجود.")); }
     public Task<List<Product>> SearchProductsAsync(string search="") { Authorization.Demand("ViewInventory"); return _store.ReadAsync(s=>s.All<Product>().Where(p=>!p.IsArchived && p.Quantity>0 && (string.IsNullOrWhiteSpace(search)||$"{p.Name} {p.Code} {p.Category} {p.Size}".Contains(search.Trim(),StringComparison.CurrentCultureIgnoreCase))).OrderBy(p=>p.Category).ThenBy(p=>p.Name).ToList()); }
+    public Task<IReadOnlyList<string>> ProductPickerCategoriesAsync()
+    {
+        Authorization.Demand("ViewInventory");
+        return _store.ReadAsync<IReadOnlyList<string>>(s => s.Query<Product>().Where(p => !p.IsArchived && p.Quantity > 0)
+            .Select(p => p.Category).Distinct().OrderBy(c => c).ToList());
+    }
+
+    public Task<PagedResult<Product>> SearchProductsPageAsync(string? search, string? category, int page, int pageSize = 25)
+    {
+        Authorization.Demand("ViewInventory");
+        var terms = Input.Searchable(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return _store.ReadPageAsync(s =>
+        {
+            var products = s.Query<Product>().Where(p => !p.IsArchived && p.Quantity > 0);
+            if (!string.IsNullOrWhiteSpace(category)) products = products.Where(p => p.Category == category);
+            foreach (var term in terms)
+                products = products.Where(p => Input.Searchable(p.Name).Contains(term) || Input.Searchable(p.Code).Contains(term)
+                    || Input.Searchable(p.Category).Contains(term) || Input.Searchable(p.Model).Contains(term)
+                    || Input.Searchable(p.Size).Contains(term) || Input.Searchable(p.Color).Contains(term));
+            return products.OrderBy(p => p.Category).ThenBy(p => p.Name).ThenBy(p => p.Id);
+        }, page, pageSize);
+    }
     public async Task<int> SaveAsync(OutfitDraft d, string? newImagePath)
     {
         Authorization.Demand("ManageOutfits");
