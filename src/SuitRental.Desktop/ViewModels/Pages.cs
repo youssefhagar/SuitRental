@@ -18,9 +18,9 @@ public sealed class BookingsViewModel : PageViewModel
         Pagination.PageChanged += (_, _) => _ = LoadAsync();
         Filters = new Option<BookingListFilter>[]
         {
-            new(BookingListFilter.Active, "Ø§Ù„Ù†Ø´Ø·Ø©"), new(BookingListFilter.Today, "Ø§Ù„ÙŠÙˆÙ…"), new(BookingListFilter.Upcoming, "Ø§Ù„Ù‚Ø§Ø¯Ù…Ø©"),
-            new(BookingListFilter.Late, "Ø§Ù„Ù…ØªØ£Ø®Ø±Ø©"), new(BookingListFilter.Out, "Ø®Ø§Ø±Ø¬ Ø§Ù„Ù…Ø­Ù„"), new(BookingListFilter.Returned, "Ø§Ù„Ù…Ù†ØªÙ‡ÙŠØ©"),
-            new(BookingListFilter.Cancelled, "Ø§Ù„Ù…Ù„ØºØ§Ø©"), new(BookingListFilter.All, "Ø§Ù„ÙƒÙ„")
+            new(BookingListFilter.Active, "النشطة"), new(BookingListFilter.Today, "اليوم"), new(BookingListFilter.Upcoming, "القادمة"),
+            new(BookingListFilter.Late, "المتأخرة"), new(BookingListFilter.Out, "خارج المحل"), new(BookingListFilter.Returned, "المنتهية"),
+            new(BookingListFilter.Cancelled, "الملغاة"), new(BookingListFilter.All, "الكل")
         };
         _filter = Filters[0];
         NewCommand = Action(() => _workflow.NewAsync(), () => Authorization.Allows("CreateBooking"));
@@ -28,8 +28,8 @@ public sealed class BookingsViewModel : PageViewModel
         NextCommand = Action<BookingRow>(r => _workflow.NextStepAsync(r.Id), r => r.CanRunNextAction);
     }
 
-    public override string Title => "Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª";
-    public override string Subtitle => "Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª ÙˆÙ…ØªØ§Ø¨Ø¹Ø© Ù…ÙˆØ§Ø¹ÙŠØ¯Ù‡Ø§ ÙˆÙ…Ø¯ÙÙˆØ¹Ø§ØªÙ‡Ø§";
+    public override string Title => "الحجوزات";
+    public override string Subtitle => "إنشاء الحجوزات ومتابعة مواعيدها ومدفوعاتها";
     public Option<BookingListFilter>[] Filters { get; }
     public Option<BookingListFilter> Filter { get => _filter; set { if (value is not null && SetProperty(ref _filter, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
     public string Search { get => _search; set { if (SetProperty(ref _search, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
@@ -49,7 +49,7 @@ public sealed class BookingsViewModel : PageViewModel
         Pagination.SetTotalItems(page.TotalItems);
         var pageRows = page.Items.Select(_workflow.Row).ToList();
         Rows.Reset(pageRows);
-        Summary = $"{Pagination.TotalItems} Ø­Ø¬Ø² Â· Ø§Ù„Ù…Ø¹Ø±ÙˆØ¶ {pageRows.Count} Ø­Ø¬Ø²";
+        Summary = $"{Pagination.TotalItems} حجز · المعروض {pageRows.Count} حجز";
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
     }
@@ -60,7 +60,7 @@ public sealed record CustomerListRow(CustomerRow Data)
     public int Id => Data.Customer.Id;
     public string Name => Data.Customer.FullName;
     public string Phone => Data.Customer.Phone;
-    public string Count => $"{Data.BookingCount} Ø­Ø¬Ø²";
+    public string Count => $"{Data.BookingCount} حجز";
     public string Outstanding => Data.Outstanding > 0 ? Ar.Money(Data.Outstanding) : "";
     public bool CanViewFinancials => Authorization.Allows("ViewOutstandingBalances");
 }
@@ -97,8 +97,8 @@ public sealed class CustomersViewModel : PageViewModel
         OpenCommand = Action<BookingRow>(r => _workflow.DetailsAsync(r.Id));
     }
 
-    public override string Title => "Ø§Ù„Ø¹Ù…Ù„Ø§Ø¡ ÙˆØ§Ù„Ù…Ù‚Ø§Ø³Ø§Øª";
-    public override string Subtitle => "Ù…Ù„Ù Ù„ÙƒÙ„ Ø¹Ù…ÙŠÙ„: Ù…Ù‚Ø§Ø³Ø§ØªÙ‡ ÙˆØ­Ø¬ÙˆØ²Ø§ØªÙ‡ ÙˆÙ…Ø³ØªØ­Ù‚Ø§ØªÙ‡";
+    public override string Title => "العملاء والمقاسات";
+    public override string Subtitle => "ملف لكل عميل: مقاساته وحجوزاته ومستحقاته";
     public string Search { get => _search; set { if (SetProperty(ref _search, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
     public PaginationViewModel Pagination { get; } = new();
     public PaginationViewModel BookingHistoryPagination { get; } = new();
@@ -106,7 +106,7 @@ public sealed class CustomersViewModel : PageViewModel
     public PaginationViewModel MeasurementHistoryPagination { get; } = new();
     public ObservableCollection<CustomerListRow> Rows { get; } = new();
     public bool IsEmpty => Rows.Count == 0;
-    public string EmptyText => _all.Count == 0 ? "Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ø¹Ù…Ù„Ø§Ø¡ Ø¨Ø¹Ø¯." : "Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ø¹Ù…ÙŠÙ„ Ø¨Ù‡Ø°Ø§ Ø§Ù„Ø§Ø³Ù… Ø£Ùˆ Ø§Ù„Ø±Ù‚Ù….";
+    public string EmptyText => _all.Count == 0 ? "لا يوجد عملاء بعد." : "لا يوجد عميل بهذا الاسم أو الرقم.";
 
     public CustomerListRow? Selected
     {
@@ -132,10 +132,10 @@ public sealed class CustomersViewModel : PageViewModel
     public string Collected => Ar.Money(_profile?.Collected ?? 0);
     public string BookingCount => (_profile?.BookingCount ?? 0).ToString();
     public List<MeasureValue> MeasureValues => Measurements.Fields(_profile?.Customer.LatestMeasurement)
-        .Select(f => new MeasureValue(f.Label, f.Value is { } v ? Ar.Number(v) : "â€”")).ToList();
+        .Select(f => new MeasureValue(f.Label, f.Value is { } v ? Ar.Number(v) : "—")).ToList();
     public string MeasureCaption => _profile?.Customer.LatestMeasurement is { } m
-        ? $"Ø¢Ø®Ø± Ù‚ÙŠØ§Ø³ {Ar.Date(m.TakenAt)} (Ø¨Ø§Ù„Ø³Ù†ØªÙŠÙ…ØªØ±){(m.Notes.Length > 0 ? " â€” " + m.Notes : "")}"
-        : "Ù„Ù… ØªÙØ³Ø¬Ù„ Ù…Ù‚Ø§Ø³Ø§Øª Ø¨Ø¹Ø¯. Ø£Ø¶ÙÙ‡Ø§ Ù…Ù† Â«ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø¨ÙŠØ§Ù†Ø§ØªÂ».";
+        ? $"آخر قياس {Ar.Date(m.TakenAt)} (بالسنتيمتر){(m.Notes.Length > 0 ? " — " + m.Notes : "")}"
+        : "لم تُسجل مقاسات بعد. أضفها من «تعديل البيانات».";
     public List<HistoryLine> OlderMeasurements => _profileMeasurements;
     public bool HasOlderMeasurements => MeasurementHistoryPagination.TotalItems > 0;
     public List<BookingRow> Bookings => _profileBookings;
@@ -213,7 +213,7 @@ public sealed class CustomersViewModel : PageViewModel
         MeasurementHistoryPagination.SetTotalItems(measures.TotalItems);
         _profileBookings = bookings.Items.Select(_workflow.Row).ToList();
         _profilePurchases = sales.Items.Select(s => new HistoryLine(Ar.Date(s.SoldAt),
-            $"{s.Number}  Â·  {string.Join("ØŒ ", s.Items.Select(i => i.Product?.Name))}  Â·  {Ar.Money(s.Total)}{(s.IsVoided ? " (Ù…Ù„ØºØ§Ø©)" : "")}")).ToList();
+            $"{s.Number}  ·  {string.Join("، ", s.Items.Select(i => i.Product?.Name))}  ·  {Ar.Money(s.Total)}{(s.IsVoided ? " (ملغاة)" : "")}")).ToList();
         _profileMeasurements = measures.Items.Select(m => new HistoryLine(Ar.Date(m.TakenAt), Measurements.Summary(m))).ToList();
         OnPropertyChanged(nameof(Bookings)); OnPropertyChanged(nameof(NoBookings));
         OnPropertyChanged(nameof(Purchases)); OnPropertyChanged(nameof(HasPurchases));
@@ -225,17 +225,17 @@ public sealed class CustomersViewModel : PageViewModel
         var editor = new CustomerEditorViewModel(Ui, _service, customer);
         if (!await Ui.Dialogs.ShowAsync(editor)) return;
         _pendingId = editor.SavedId;
-        Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø¹Ù…ÙŠÙ„.");
+        Ui.Succeeded("تم حفظ بيانات العميل.");
     }
 
     private async Task DeleteAsync()
     {
         if (_profile is null) return;
         var c = _profile.Customer;
-        if (!await Ui.Dialogs.ConfirmAsync("Ø­Ø°Ù Ø§Ù„Ø¹Ù…ÙŠÙ„", $"Ø³ÙŠØªÙ… Ø­Ø°Ù Â«{c.FullName}Â» ÙˆÙ…Ù‚Ø§Ø³Ø§ØªÙ‡ Ù†Ù‡Ø§Ø¦ÙŠÙ‹Ø§.", "Ø­Ø°Ù", true)) return;
+        if (!await Ui.Dialogs.ConfirmAsync("حذف العميل", $"سيتم حذف «{c.FullName}» ومقاساته نهائيًا.", "حذف", true)) return;
         await _service.DeleteAsync(c.Id);
         _selected = null;
-        Ui.Succeeded("ØªÙ… Ø­Ø°Ù Ø§Ù„Ø¹Ù…ÙŠÙ„.");
+        Ui.Succeeded("تم حذف العميل.");
     }
 }
 
@@ -246,7 +246,7 @@ public sealed class ProductListRow
         Product = data.Product; Status = data.Status;
         ImagePath = images.Resolve(Product.ImageFile);
         BookingText = data.Booking is { } b
-            ? $"{b.Number} Â· {b.Customer?.FullName} Â· {Ar.Date(b.PickupDate)} â† {Ar.Date(b.ReturnDate)} ({Ar.Status(b, today)})" : "";
+            ? $"{b.Number} · {b.Customer?.FullName} · {Ar.Date(b.PickupDate)} ← {Ar.Date(b.ReturnDate)} ({Ar.Status(b, today)})" : "";
         BookingId = data.Booking?.Id;
     }
 
@@ -262,14 +262,14 @@ public sealed class ProductListRow
     public string Model => Product.Model;
     public string Size => Product.Size;
     public string Color => Product.Color;
-    public string StatusText => Product.Kind == ProductKind.Retail && Status == ProductStatus.Available ? "Ù…ØªÙˆÙØ±" : Ar.Status(Status);
+    public string StatusText => Product.Kind == ProductKind.Retail && Status == ProductStatus.Available ? "متوفر" : Ar.Status(Status);
     public Tone Tone => Tones.Of(Status);
-    public string Rent => Product.Kind == ProductKind.Rental ? Ar.Money(Product.RentalPrice) : "â€”";
+    public string Rent => Product.Kind == ProductKind.Rental ? Ar.Money(Product.RentalPrice) : "—";
     public decimal RentValue => Product.RentalPrice;
-    public string Sale => Product.SalePrice > 0 ? Ar.Money(Product.SalePrice) : "â€”";
+    public string Sale => Product.SalePrice > 0 ? Ar.Money(Product.SalePrice) : "—";
     public decimal SaleValue => Product.SalePrice;
     public int Quantity => Product.Quantity;
-    public string Cost => Product.PurchaseCost > 0 ? Ar.Money(Product.PurchaseCost) : "â€”";
+    public string Cost => Product.PurchaseCost > 0 ? Ar.Money(Product.PurchaseCost) : "—";
     public string Condition => Ar.Condition(Product.Condition);
     public string Care => Ar.Care(Product.Care);
     public string Kind => Ar.Kind(Product.Kind);
@@ -284,7 +284,7 @@ public sealed class ProductListRow
 
 public sealed class InventoryViewModel : PageViewModel
 {
-    private const string All = "Ø§Ù„ÙƒÙ„";
+    private const string All = "الكل";
     private readonly InventoryService _service;
     private readonly SettingsService _settings;
     private readonly BookingWorkflow _workflow;
@@ -308,8 +308,8 @@ public sealed class InventoryViewModel : PageViewModel
                 .Select(s => new Option<ProductStatus?>(s, Ar.Status(s)))).ToArray();
         Availabilities = new Option<InventoryAvailabilityFilter>[]
         {
-            new(InventoryAvailabilityFilter.Any, All), new(InventoryAvailabilityFilter.AvailableNow, "Ù…ØªØ§ØØ© Ø§Ù„Ø¢Ù†"), new(InventoryAvailabilityFilter.InUse, "Ù…Ø­Ø¬ÙˆØ²Ø© Ø£Ùˆ Ù…Ø¤Ø¬Ø±Ø©"),
-            new(InventoryAvailabilityFilter.NeedsCare, "ØªØ­ØªØ§Ø¬ Ø¹Ù†Ø§ÙŠØ©"), new(InventoryAvailabilityFilter.SoldOut, "Ù†ÙØ¯ØØª / Ù…Ø¨Ø§Ø¹ØØ©"), new(InventoryAvailabilityFilter.ForDates, "Ù…ØªØ§ØØ© ÙÙŠ ØªØ§ØØ±ÙŠØØ® Ù…Ø­ØØ¯ØØ¯")
+            new(InventoryAvailabilityFilter.Any, All), new(InventoryAvailabilityFilter.AvailableNow, "متاحة الآن"), new(InventoryAvailabilityFilter.InUse, "محجوزة أو مؤجرة"),
+            new(InventoryAvailabilityFilter.NeedsCare, "تحتاج عناية"), new(InventoryAvailabilityFilter.SoldOut, "نفدت / مباعة"), new(InventoryAvailabilityFilter.ForDates, "متاحة في تاريخ محدد")
         };
         _status = Statuses[0];
         _availability = Availabilities[0];
@@ -322,21 +322,21 @@ public sealed class InventoryViewModel : PageViewModel
         {
             if (Selected is null) return;
             await _service.RestoreAsync(Selected.Product.Id);
-            Ui.Succeeded("ØªÙ…Øª Ø§Ø³ØªØ¹Ø§Ø¯Ø© Ø§Ù„Ù‚Ø·Ø¹Ø©.");
+            Ui.Succeeded("تمت استعادة القطعة.");
         }, () => Authorization.Allows("DeleteClothing"));
         SetCareCommand = Action<Option<CareState>>(async care =>
         {
             if (Selected is null) return;
             await _service.SetCareAsync(Selected.Product.Id, care.Value);
-            Ui.Succeeded("ØªÙ… ØªØ­Ø¯ÙŠØ« Ø­Ø§Ù„Ø© Ø§Ù„Ù‚Ø·Ø¹Ø©.");
+            Ui.Succeeded("تم تحديث حالة القطعة.");
         }, _ => Authorization.Allows("ManageItemStatus"));
         BookCommand = Action(() => _workflow.NewAsync(null, Selected?.Product.Id));
         OpenBookingCommand = Action(() => Selected?.BookingId is int id ? _workflow.DetailsAsync(id) : Task.CompletedTask);
         ClearCommand = new RelayCommand(ClearFilters);
     }
 
-    public override string Title => "Ø§Ù„Ù…Ø®Ø²ÙˆÙ†";
-    public override string Subtitle => "Ø§Ù„Ø¨Ø¯Ù„ ÙˆÙ…Ù†ØªØ¬Ø§Øª Ø§Ù„Ø¨ÙŠØ¹ ÙˆØ­Ø§Ù„Ø© ÙƒÙ„ Ù‚Ø·Ø¹Ø©";
+    public override string Title => "المخزون";
+    public override string Subtitle => "البدل ومنتجات البيع وحالة كل قطعة";
 
     public ObservableCollection<ProductListRow> Rows { get; } = new();
     public ObservableCollection<string> Categories { get; } = new();
@@ -375,8 +375,8 @@ public sealed class InventoryViewModel : PageViewModel
     public bool CanManageStatus => Authorization.Allows("ManageItemStatus");
     public bool NoSelection => Selected is null;
     public bool IsEmpty => Rows.Count == 0;
-    public string EmptyText => Pagination.TotalItems == 0 ? "Ù„Ø§ ØªÙˆØ¬Ø¯ Ù†ØªØ§Ø¦Ø¬ Ù…Ø·Ø§Ø¨Ù‚Ø©." : "";
-    public string CountText => $"{Pagination.TotalItems} Ù‚Ø·Ø¹Ø©";
+    public string EmptyText => Pagination.TotalItems == 0 ? "لا توجد نتائج مطابقة." : "";
+    public string CountText => $"{Pagination.TotalItems} قطعة";
 
     public IAsyncRelayCommand AddCommand { get; }
     public IAsyncRelayCommand EditCommand { get; }
@@ -454,17 +454,17 @@ public sealed class InventoryViewModel : PageViewModel
         var editor = new ProductEditorViewModel(Ui, _service, _images, product, Categories.Where(c => c != All), code);
         if (!await Ui.Dialogs.ShowAsync(editor)) return;
         _pendingId = editor.SavedId;
-        Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø§Ù„Ù‚Ø·Ø¹Ø©.");
+        Ui.Succeeded("تم حفظ القطعة.");
     }
 
     private async Task RemoveAsync()
     {
         if (Selected is null) return;
         var p = Selected.Product;
-        if (!await Ui.Dialogs.ConfirmAsync("Ø­Ø°Ù Ø§Ù„Ù‚Ø·Ø¹Ø©",
-                $"Ø­Ø°Ù Â«{p.Name}Â» ({p.Code})ØŸ\nØ¥Ø°Ø§ ÙƒØ§Ù† Ù„Ù‡Ø§ Ø³Ø¬Ù„ Ø­Ø¬ÙˆØ²Ø§Øª Ø£Ùˆ Ù…Ø¨ÙŠØ¹Ø§Øª ÙØ³ØªÙÙ†Ù‚Ù„ Ø¥Ù„Ù‰ Ø§Ù„Ø£Ø±Ø´ÙŠÙ Ø¨Ø¯Ù„Ù‹Ø§ Ù…Ù† Ø­Ø°ÙÙ‡Ø§.", "Ø­Ø°Ù", true)) return;
+        if (!await Ui.Dialogs.ConfirmAsync("حذف القطعة",
+                $"حذف «{p.Name}» ({p.Code})؟\nإذا كان لها سجل حجوزات أو مبيعات فستُنقل إلى الأرشيف بدلًا من حذفها.", "حذف", true)) return;
         var outcome = await _service.RemoveAsync(p.Id);
-        Ui.Succeeded(outcome == RemoveOutcome.Deleted ? "ØªÙ… Ø­Ø°Ù Ø§Ù„Ù‚Ø·Ø¹Ø©." : "ØªÙ…Øª Ø£Ø±Ø´ÙØ© Ø§Ù„Ù‚Ø·Ø¹Ø© Ù„Ù„Ø­ÙØ§Ø¸ Ø¹Ù„Ù‰ Ø³Ø¬Ù„Ù‡Ø§.");
+        Ui.Succeeded(outcome == RemoveOutcome.Deleted ? "تم حذف القطعة." : "تمت أرشفة القطعة للحفاظ على سجلها.");
     }
 }
 
@@ -478,7 +478,7 @@ public sealed class CareRow
     public Product Product { get; }
     public string? ImagePath { get; }
     public string Name => Product.Name;
-    public string Details => $"{Product.Code}  Â·  Ù…Ù‚Ø§Ø³ {Product.Size}";
+    public string Details => $"{Product.Code}  ·  مقاس {Product.Size}";
     public string Care => Ar.Care(Product.Care);
 }
 
@@ -520,11 +520,11 @@ public sealed class PreparationViewModel : PageViewModel
         CareDoneCommand = Action<CareRow>(async r =>
         {
             await _inventory.SetCareAsync(r.Product.Id, CareState.None);
-            Ui.Succeeded($"Â«{r.Name}Â» Ø¬Ø§Ù‡Ø²Ø© Ø¹Ù„Ù‰ Ø§Ù„Ø±Ù.");
+            Ui.Succeeded($"«{r.Name}» جاهزة على الرف.");
         });
     }
 
-    public override string Title => "ØªØ¬Ù‡ÙŠØ² ÙˆØªØ³Ù„ÙŠÙ… Ø§Ù„Ø¨Ø¯Ù„";
+    public override string Title => "تجهيز وتسليم البدل";
     public override string Subtitle => Attention;
     public string Attention { get => _attention; private set { SetProperty(ref _attention, value); OnPropertyChanged(nameof(Subtitle)); } }
     public ObservableCollection<BoardColumn> Columns { get; } = new();
@@ -562,12 +562,12 @@ public sealed record SaleRow(Sale Sale)
     public string Number => Sale.Number;
     public DateTime SoldAt => Sale.SoldAt;
     public string Date => Ar.DateTimeText(Sale.SoldAt);
-    public string Customer => Sale.CustomerName.Length > 0 ? Sale.CustomerName : "Ø¹Ù…ÙŠÙ„ Ù†Ù‚Ø¯ÙŠ";
-    public string Items => string.Join("ØŒ ", Sale.Items.Select(i => $"{i.Product?.Name} Ã— {i.Quantity}"));
+    public string Customer => Sale.CustomerName.Length > 0 ? Sale.CustomerName : "عميل نقدي";
+    public string Items => string.Join("، ", Sale.Items.Select(i => $"{i.Product?.Name} × {i.Quantity}"));
     public string Method => Ar.Method(Sale.Method);
     public string Total => Ar.Money(Sale.Total);
     public decimal TotalValue => Sale.Total;
-    public string State => Sale.IsVoided ? "Ù…Ù„ØºØ§Ø©" : "Ù…Ø¯ÙÙˆØ¹Ø©";
+    public string State => Sale.IsVoided ? "ملغاة" : "مدفوعة";
     public Tone Tone => Sale.IsVoided ? Tone.Neutral : Tone.Success;
     public bool CanVoid => !Sale.IsVoided;
 }
@@ -587,16 +587,16 @@ public sealed class SalesViewModel : PageViewModel
         NewCommand = Action(NewAsync, () => Authorization.Allows("CreateSalesInvoice"));
         VoidCommand = Action<SaleRow>(async r =>
         {
-            if (!await Ui.Dialogs.ConfirmAsync("Ø¥Ù„ØºØ§Ø¡ Ø§Ù„ÙØ§ØªÙˆØ±Ø©",
-                    $"Ø¥Ù„ØºØ§Ø¡ {r.Number} Ø¨Ù‚ÙŠÙ…Ø© {r.Total}ØŸ\nØ³ØªØ¹ÙˆØ¯ Ø§Ù„ÙƒÙ…ÙŠØ© Ø¥Ù„Ù‰ Ø§Ù„Ù…Ø®Ø²ÙˆÙ† ÙˆÙŠÙØ®ØµÙ… Ø§Ù„Ù…Ø¨Ù„Øº Ù…Ù† Ù…Ø¨ÙŠØ¹Ø§Øª ÙŠÙˆÙ…Ù‡Ø§.", "Ø¥Ù„ØºØ§Ø¡ Ø§Ù„ÙØ§ØªÙˆØ±Ø©", true)) return;
+            if (!await Ui.Dialogs.ConfirmAsync("إلغاء الفاتورة",
+                    $"إلغاء {r.Number} بقيمة {r.Total}؟\nستعود الكمية إلى المخزون ويُخصم المبلغ من مبيعات يومها.", "إلغاء الفاتورة", true)) return;
             await _service.VoidAsync(r.Sale.Id);
-            Ui.Succeeded("ØªÙ… Ø¥Ù„ØºØ§Ø¡ Ø§Ù„ÙØ§ØªÙˆØ±Ø©.");
+            Ui.Succeeded("تم إلغاء الفاتورة.");
             await LoadAsync();
         }, _ => Authorization.Allows("VoidSale"));
     }
 
-    public override string Title => "Ø§Ù„Ù…Ø¨ÙŠØ¹Ø§Øª";
-    public override string Subtitle => "Ø¨ÙŠØ¹ Ù…Ø¨Ø§Ø´Ø± Ù…Ø¯ÙÙˆØ¹ Ø¨Ø§Ù„ÙƒØ§Ù…Ù„";
+    public override string Title => "المبيعات";
+    public override string Subtitle => "بيع مباشر مدفوع بالكامل";
     public string Search { get => _search; set { if (SetProperty(ref _search, value)) { Pagination.ResetToFirstPage(); _ = LoadAsync(); } } }
     public PaginationViewModel Pagination { get; } = new();
     public ObservableCollection<SaleRow> Rows { get; } = new();
@@ -623,7 +623,7 @@ public sealed class SalesViewModel : PageViewModel
     {
         var products = (await _service.SellableAsync()).Select(p => new SellChoice(p, _images.Resolve(p.ImageFile)));
         var editor = new SaleEditorViewModel(Ui, _service, products);
-        if (await Ui.Dialogs.ShowAsync(editor)) Ui.Succeeded("ØªÙ… ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø¨ÙŠØ¹.");
+        if (await Ui.Dialogs.ShowAsync(editor)) Ui.Succeeded("تم تسجيل البيع.");
     }
 }
 
@@ -643,8 +643,8 @@ public sealed class ReportsViewModel : PageViewModel
         Pagination.PageChanged += (_, _) => UpdateVisibleTableRows();
         Reports = new Option<ReportType>[]
         {
-            new(ReportType.Bookings, "Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª"), new(ReportType.Revenue, "Ø§Ù„Ø¥ÙŠØ±Ø§Ø¯Ø§Øª ÙˆØ§Ù„ØªØ­ØµÙŠÙ„"), new(ReportType.Demand, "Ø§Ù„Ø¨Ø¯Ù„ Ø§Ù„Ø£ÙƒØ«Ø± Ø·Ù„Ø¨Ù‹Ø§"),
-            new(ReportType.Customers, "Ø§Ù„Ø¹Ù…Ù„Ø§Ø¡ ÙˆØ³Ø¬Ù„Ù‡Ù…"), new(ReportType.Inventory, "Ø­Ø§Ù„Ø© Ø§Ù„Ø¨Ø¯Ù„ ÙˆØ§Ù„Ù…Ø®Ø²ÙˆÙ†")
+            new(ReportType.Bookings, "الحجوزات"), new(ReportType.Revenue, "الإيرادات والتحصيل"), new(ReportType.Demand, "البدل الأكثر طلبًا"),
+            new(ReportType.Customers, "العملاء وسجلهم"), new(ReportType.Inventory, "حالة البدل والمخزون")
         };
         _report = Reports[0];
         var today = _clock.Today;
@@ -660,8 +660,8 @@ public sealed class ReportsViewModel : PageViewModel
     }
 
     private DateTime Now => _clock.Now.Date;
-    public override string Title => "Ø§Ù„ØªÙ‚Ø§Ø±ÙŠØ±";
-    public override string Subtitle => "ÙƒÙ„ Ø§Ù„Ø£Ø±Ù‚Ø§Ù… Ù…Ø­Ø³ÙˆØ¨Ø© Ù…Ù† Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø­Ù„ Ø§Ù„Ù…Ø³Ø¬Ù„Ø©";
+    public override string Title => "التقارير";
+    public override string Subtitle => "كل الأرقام محسوبة من بيانات المحل المسجلة";
     public Option<ReportType>[] Reports { get; }
     public Option<ReportType> Report { get => _report; set { if (value is not null && SetProperty(ref _report, value)) { OnPropertyChanged(nameof(UsesDates)); _ = LoadAsync(); } } }
     public bool UsesDates => Report.Value != ReportType.Inventory;
@@ -729,16 +729,16 @@ public sealed class ReportsViewModel : PageViewModel
     private async Task ExportAsync()
     {
         if (Document is not { } doc) return;
-        var path = Ui.Dialogs.PickSaveFile($"{doc.Title} {_clock.Today:yyyy-MM-dd}.xlsx", "Ù…Ù„Ù Excel (*.xlsx)|*.xlsx");
+        var path = Ui.Dialogs.PickSaveFile($"{doc.Title} {_clock.Today:yyyy-MM-dd}.xlsx", "ملف Excel (*.xlsx)|*.xlsx");
         if (path is null) return;
-        await Ui.RunAsync(() => Task.Run(() => XlsxExporter.Save(doc, path)), "ØªÙ… Ø­ÙØ¸ Ù…Ù„Ù Excel.");
+        await Ui.RunAsync(() => Task.Run(() => XlsxExporter.Save(doc, path)), "تم حفظ ملف Excel.");
     }
 
     private Task PrintAsync() => Ui.RunAsync(async () =>
     {
         if (Document is not { } doc) return;
         var shop = (await _settings.GetAsync()).ShopName;
-        if (_printer.Print(doc, shop)) Ui.Succeeded("Ø£ÙØ±Ø³Ù„ Ø§Ù„ØªÙ‚Ø±ÙŠØ± Ø¥Ù„Ù‰ Ø§Ù„Ø·Ø¨Ø§Ø¹Ø©.");
+        if (_printer.Print(doc, shop)) Ui.Succeeded("أُرسل التقرير إلى الطباعة.");
     });
 }
 
@@ -770,8 +770,8 @@ public sealed class EmployeesViewModel : PageViewModel
         ToggleCommand=new AsyncRelayCommand<Employee>(ToggleAsync);
         SelectAllCommand=new RelayCommand<object>(o=> { if(o is PermissionGroup group) SelectAll(group.Section,true); });
     }
-    public override string Title => "Ø§Ù„Ù…ÙˆØ¸ÙÙˆÙ† ÙˆØ§Ù„ØµÙ„Ø§Ø­ÙŠØ§Øª";
-    public override string Subtitle => "Ø¥Ø¯Ø§Ø±Ø© Ø­Ø³Ø§Ø¨Ø§Øª Ø§Ù„Ù…ÙˆØ¸ÙÙŠÙ† ÙˆØµÙ„Ø§Ø­ÙŠØ§Øª ÙƒÙ„ Ø¹Ù…Ù„ÙŠØ©";
+    public override string Title => "الموظفون والصلاحيات";
+    public override string Subtitle => "إدارة حسابات الموظفين وصلاحيات كل عملية";
     public ObservableCollection<Employee> Rows { get; }=[];
     public PaginationViewModel Pagination { get; } = new();
     public ObservableCollection<PermissionChoice> Permissions { get; }=[];
@@ -789,7 +789,7 @@ public sealed class EmployeesViewModel : PageViewModel
     public bool IsOwner => Authorization.IsOwner;
     public bool CanManageEmployees => Authorization.Allows("ManageEmployees");
     public bool IsEditingOwner => Selected?.IsOwner == true;
-    public string EmptyText => Rows.Count==0 ? "Ù„Ø§ ØªÙˆØ¬Ø¯ Ø­Ø³Ø§Ø¨Ø§Øª Ù…ÙˆØ¸ÙÙŠÙ†." : "Ù„Ø§ ØªÙˆØ¬Ø¯ Ù†ØªØ§Ø¦Ø¬ Ù…Ø·Ø§Ø¨Ù‚Ø©.";
+    public string EmptyText => Rows.Count==0 ? "لا توجد حسابات موظفين." : "لا توجد نتائج مطابقة.";
     protected override async Task FetchAsync()
     {
         var requestedId=Selected?.Id;
@@ -826,17 +826,17 @@ public sealed class EmployeesViewModel : PageViewModel
     {
         await Ui.RunAsync(async()=>
         {
-            if(Selected?.IsOwner==true) throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ¹Ø¯ÙŠÙ„ Ø­Ø³Ø§Ø¨ Ø§Ù„Ù…Ø§Ù„Ùƒ Ù‡Ù†Ø§.");
+            if(Selected?.IsOwner==true) throw new RuleException("لا يمكن تعديل حساب المالك هنا.");
             await _service.SaveAsync(Selected?.Id??0,FullName,Username,Password,IsActive,Permissions.Where(p=>p.Selected).Select(p=>p.Key));
-            Password=""; Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…ÙˆØ¸Ù ÙˆØµÙ„Ø§Ø­ÙŠØ§ØªÙ‡."); await FetchAsync();
+            Password=""; Ui.Succeeded("تم حفظ بيانات الموظف وصلاحياته."); await FetchAsync();
         });
     }
     private async Task ToggleAsync(Employee? employee)
     {
         if(employee is null) return;
         var active=!employee.IsActive;
-        if(!active && !await Ui.Dialogs.ConfirmAsync("Ø¥ÙŠÙ‚Ø§Ù Ø­Ø³Ø§Ø¨ Ø§Ù„Ù…ÙˆØ¸Ù",$"Ø³ÙŠÙÙ…Ù†Ø¹ {employee.FullName} Ù…Ù† ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø¯Ø®ÙˆÙ„. Ù‡Ù„ ØªØ±ÙŠØ¯ Ø§Ù„Ù…ØªØ§Ø¨Ø¹Ø©ØŸ","Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø­Ø³Ø§Ø¨",true)) return;
-        await Ui.RunAsync(()=>_service.SetActiveAsync(employee.Id,active),active?"ØªÙ… ØªÙØ¹ÙŠÙ„ Ø§Ù„Ø­Ø³Ø§Ø¨.":"ØªÙ… Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø­Ø³Ø§Ø¨.");
+        if(!active && !await Ui.Dialogs.ConfirmAsync("إيقاف حساب الموظف",$"سيُمنع {employee.FullName} من تسجيل الدخول. هل تريد المتابعة؟","إيقاف الحساب",true)) return;
+        await Ui.RunAsync(()=>_service.SetActiveAsync(employee.Id,active),active?"تم تفعيل الحساب.":"تم إيقاف الحساب.");
         await FetchAsync();
     }
 }
@@ -863,19 +863,19 @@ public sealed class SettingsViewModel : PageViewModel
         AddSamplesCommand = Action(async () =>
         {
             await _samples.AddAsync();
-            Ui.Succeeded("Ø£Ø¶ÙŠÙØª Ø¨ÙŠØ§Ù†Ø§Øª ØªØ¬Ø±ÙŠØ¨ÙŠØ©. ØªØ¸Ù‡Ø± Ø£ÙƒÙˆØ§Ø¯Ù‡Ø§ Ø¨Ø§Ù„Ø¨Ø§Ø¯Ø¦Ø© DEMO.");
+            Ui.Succeeded("أضيفت بيانات تجريبية. تظهر أكوادها بالبادئة DEMO.");
         });
         RemoveSamplesCommand = Action(async () =>
         {
-            if (!await Ui.Dialogs.ConfirmAsync("Ø­Ø°Ù Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠØ©",
-                    "Ø³ØªÙØ­Ø°Ù Ø§Ù„Ø³Ø¬Ù„Ø§Øª Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠØ© ÙÙ‚Ø·. Ø£ÙŠ Ù‚Ø·Ø¹Ø© Ø£Ùˆ Ø¹Ù…ÙŠÙ„ ØªØ¬Ø±ÙŠØ¨ÙŠ Ø§Ø³ØªØ®Ø¯Ù…ØªÙ‡ ÙÙŠ Ø­Ø¬Ø² Ø­Ù‚ÙŠÙ‚ÙŠ Ø³ÙŠØ¨Ù‚Ù‰.", "Ø­Ø°Ù Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠ", true)) return;
+            if (!await Ui.Dialogs.ConfirmAsync("حذف البيانات التجريبية",
+                    "ستُحذف السجلات التجريبية فقط. أي قطعة أو عميل تجريبي استخدمته في حجز حقيقي سيبقى.", "حذف التجريبي", true)) return;
             await _samples.RemoveAsync();
-            Ui.Succeeded("Ø­ÙØ°ÙØª Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„ØªØ¬Ø±ÙŠØ¨ÙŠØ©.");
+            Ui.Succeeded("حُذفت البيانات التجريبية.");
         });
     }
 
-    public override string Title => "Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª";
-    public override string Subtitle => "Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø­Ù„ ÙˆØ§Ù„Ø£ØµÙˆØ§Øª ÙˆØ§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø­ÙÙˆØ¸Ø©";
+    public override string Title => "الإعدادات";
+    public override string Subtitle => "بيانات المحل والأصوات والبيانات المحفوظة";
     public string ShopName { get => _shopName; set => SetProperty(ref _shopName, value); }
     public string ShopPhone { get => _shopPhone; set => SetProperty(ref _shopPhone, value); }
     public string BufferDays { get => _buffer; set => SetProperty(ref _buffer, value); }
@@ -907,10 +907,10 @@ public sealed class SettingsViewModel : PageViewModel
         await _service.SaveAsync(new ShopSettings
         {
             ShopName = ShopName, ShopPhone = ShopPhone, SoundEnabled = SoundEnabled, SoundVolume = Volume,
-            CleaningBufferDays = Input.WholeNumber(BufferDays, "Ø£ÙŠØ§Ù… Ø§Ù„ØªÙ†Ø¸ÙŠÙ")
+            CleaningBufferDays = Input.WholeNumber(BufferDays, "أيام التنظيف")
         });
         Ui.Sounds.Configure(SoundEnabled, Volume);
         _shell.ShopName = ShopName.Trim();
-        Ui.Succeeded("ØªÙ… Ø­ÙØ¸ Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª.");
+        Ui.Succeeded("تم حفظ الإعدادات.");
     }
 }

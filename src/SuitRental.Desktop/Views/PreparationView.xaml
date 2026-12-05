@@ -17,8 +17,8 @@
         <Style x:Key="BookingAction" TargetType="Button" BasedOn="{StaticResource NavyButton}">
             <Setter Property="MinHeight" Value="36"/><Setter Property="Margin" Value="0,8,0,0"/>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding NextActionText}" Value="Ø¨Ø¯Ø¡ Ø§Ù„ØªØ¬Ù‡ÙŠØ²"><Setter Property="Background" Value="{StaticResource Warning}"/><Setter Property="BorderBrush" Value="{StaticResource Warning}"/></DataTrigger>
-                <DataTrigger Binding="{Binding NextActionText}" Value="Ø¬Ø§Ù‡Ø²Ø© Ù„Ù„Ø§Ø³ØªÙ„Ø§Ù…"><Setter Property="Background" Value="{StaticResource Success}"/><Setter Property="BorderBrush" Value="{StaticResource Success}"/></DataTrigger>
+                <DataTrigger Binding="{Binding NextActionText}" Value="بدء التجهيز"><Setter Property="Background" Value="{StaticResource Warning}"/><Setter Property="BorderBrush" Value="{StaticResource Warning}"/></DataTrigger>
+                <DataTrigger Binding="{Binding NextActionText}" Value="جاهزة للاستلام"><Setter Property="Background" Value="{StaticResource Success}"/><Setter Property="BorderBrush" Value="{StaticResource Success}"/></DataTrigger>
             </Style.Triggers>
         </Style>
         <DataTemplate x:Key="BookingSectionTemplate">
@@ -50,7 +50,7 @@
                             <DataTemplate>
                                 <Border Style="{StaticResource BookingCard}">
                                     <StackPanel>
-                                        <Button Style="{StaticResource DetailsLink}" ToolTip="Ø¹Ø±Ø¶ Ø§Ù„ØªÙØ§ØµÙŠÙ„"
+                                        <Button Style="{StaticResource DetailsLink}" ToolTip="عرض التفاصيل"
                                                 Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                             <StackPanel>
                                                 <DockPanel LastChildFill="True">
@@ -62,13 +62,13 @@
                                         </Button>
                                         <Grid Margin="0,10,0,0">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                            <StackPanel><TextBlock Text="Ù…ÙˆØ¹Ø¯ Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù…" Style="{StaticResource Muted}" FontSize="11.5"/><TextBlock Text="{Binding PickupRelative}" FontWeight="SemiBold" FlowDirection="LeftToRight" HorizontalAlignment="Right"/></StackPanel>
-                                            <StackPanel Grid.Column="1" Margin="10,0,0,0"><TextBlock Text="Ù…ÙˆØ¹Ø¯ Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹" Style="{StaticResource Muted}" FontSize="11.5"/><TextBlock Text="{Binding ReturnRelative}" FontWeight="SemiBold" FlowDirection="LeftToRight" HorizontalAlignment="Right"/></StackPanel>
+                                            <StackPanel><TextBlock Text="موعد الاستلام" Style="{StaticResource Muted}" FontSize="11.5"/><TextBlock Text="{Binding PickupRelative}" FontWeight="SemiBold" FlowDirection="LeftToRight" HorizontalAlignment="Right"/></StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="10,0,0,0"><TextBlock Text="موعد الإرجاع" Style="{StaticResource Muted}" FontSize="11.5"/><TextBlock Text="{Binding ReturnRelative}" FontWeight="SemiBold" FlowDirection="LeftToRight" HorizontalAlignment="Right"/></StackPanel>
                                         </Grid>
                                         <DockPanel Margin="0,8,0,0">
                                             <c:StatusChip Text="{Binding StatusText}" Tone="{Binding Tone}"/>
                                             <Border DockPanel.Dock="Left" Background="{StaticResource DangerSoft}" CornerRadius="5" Padding="7,3" Visibility="{Binding IsLate, Converter={StaticResource Show}}">
-                                                <TextBlock Text="Ù…ØªØ£Ø®Ø±" Foreground="{StaticResource Danger}" FontSize="11.5" FontWeight="Bold"/>
+                                                <TextBlock Text="متأخر" Foreground="{StaticResource Danger}" FontSize="11.5" FontWeight="Bold"/>
                                             </Border>
                                         </DockPanel>
                                         <Button Style="{StaticResource BookingAction}" Content="{Binding NextActionText}" Visibility="{Binding CanRunNextAction, Converter={StaticResource Show}}"
@@ -94,10 +94,10 @@
             <Border Style="{StaticResource Panel}" Margin="0,4,0,0" Padding="16">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">
-                        <Border DockPanel.Dock="Right" Background="{StaticResource WarningSoft}" CornerRadius="6" Padding="8,5"><TextBlock Text="Ø¹Ù†Ø§ÙŠØ©" Foreground="{StaticResource Warning}" FontSize="12" FontWeight="Bold"/></Border>
+                        <Border DockPanel.Dock="Right" Background="{StaticResource WarningSoft}" CornerRadius="6" Padding="8,5"><TextBlock Text="عناية" Foreground="{StaticResource Warning}" FontSize="12" FontWeight="Bold"/></Border>
                         <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="ØªÙ†Ø¸ÙŠÙ ÙˆØµÙŠØ§Ù†Ø© ÙˆØªØ¹Ø¯ÙŠÙ„" Style="{StaticResource H2}" Margin="0,0,0,2"/>
-                            <TextBlock Text="Ø§Ù„Ù‚Ø·Ø¹ Ø§Ù„ØªÙŠ ØªØ­ØªØ§Ø¬ Ø¥Ù„Ù‰ Ø¹Ù†Ø§ÙŠØ© Ù‚Ø¨Ù„ Ø¥Ø¹Ø§Ø¯ØªÙ‡Ø§ Ø¥Ù„Ù‰ Ø§Ù„Ø±Ù." Style="{StaticResource Muted}"/>
+                            <TextBlock Text="تنظيف وصيانة وتعديل" Style="{StaticResource H2}" Margin="0,0,0,2"/>
+                            <TextBlock Text="القطع التي تحتاج إلى عناية قبل إعادتها إلى الرف." Style="{StaticResource Muted}"/>
                         </StackPanel>
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding CareQueue}" IsTabStop="False">
@@ -112,7 +112,7 @@
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="14"/>
                                             <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}" Margin="0,3,0,0"/>
                                             <TextBlock Text="{Binding Care}" Foreground="{StaticResource Warning}" FontSize="12" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                                            <Button Style="{StaticResource SuccessButton}" Content="Ø£ØµØ¨Ø­Øª Ø¬Ø§Ù‡Ø²Ø©" MinHeight="34" Margin="0,8,0,0"
+                                            <Button Style="{StaticResource SuccessButton}" Content="أصبحت جاهزة" MinHeight="34" Margin="0,8,0,0"
                                                     Command="{Binding DataContext.CareDoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                         </StackPanel>
                                     </Grid>
@@ -121,7 +121,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <c:PaginationControl State="{Binding CarePagination}"/>
-                    <TextBlock Style="{StaticResource Empty}" Text="Ù„Ø§ ØªÙˆØ¬Ø¯ Ù‚Ø·Ø¹ ØªÙ†ØªØ¸Ø± ØªÙ†Ø¸ÙŠÙÙ‹Ø§ Ø£Ùˆ ØµÙŠØ§Ù†Ø©." Visibility="{Binding NoCare, Converter={StaticResource Show}}"/>
+                    <TextBlock Style="{StaticResource Empty}" Text="لا توجد قطع تنتظر تنظيفًا أو صيانة." Visibility="{Binding NoCare, Converter={StaticResource Show}}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

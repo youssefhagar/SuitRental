@@ -1802,6 +1802,22 @@ await Test("picker combines search and category filters and preserves hidden tem
 });
 
 Console.WriteLine("Text, input, sounds");
+await Test("source files contain no common Arabic mojibake sequences", _ =>
+{
+    var root = new DirectoryInfo(AppContext.BaseDirectory);
+    while (root is not null &&
+           (!Directory.Exists(Path.Combine(root.FullName, "src")) || !Directory.Exists(Path.Combine(root.FullName, "tests"))))
+        root = root.Parent;
+    Check(root is not null, "could not locate the solution root");
+    var suspicious = new System.Text.RegularExpressions.Regex(
+        "(?:\\u00D8[\\u00A0-\\u00FF]|\\u00D9[\\u0080-\\u00BF]|\\u00C3[\\u0080-\\u00BF\\u2122\\u203A]|\\u00C2[\\u0080-\\u00BF\\u00AB\\u00BB\\u00B7]|\\u00E2\\u20AC|\\uFFFD)");
+    var files = Directory.EnumerateFiles(Path.Combine(root!.FullName, "src"), "*", SearchOption.AllDirectories)
+        .Concat(Directory.EnumerateFiles(Path.Combine(root.FullName, "tests"), "*", SearchOption.AllDirectories))
+        .Where(path => Path.GetExtension(path) is ".cs" or ".xaml" or ".resx");
+    var hits = files.Where(path => suspicious.IsMatch(File.ReadAllText(path, System.Text.Encoding.UTF8))).ToArray();
+    Check(hits.Length == 0, "suspicious encoding sequence found in: " + string.Join(", ", hits));
+    return Task.CompletedTask;
+});
 await Test("toast replacement and dismissal clean up the active notification", w =>
 {
     var toast = new ToastService();

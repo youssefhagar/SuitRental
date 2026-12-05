@@ -31,7 +31,7 @@ public enum BookingListFilter { Active, Today, Upcoming, Late, Out, Returned, Ca
 
 public sealed class BookingService
 {
-    private const string Missing = "Ø§Ù„Ø­Ø¬Ø² ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯.";
+    private const string Missing = "الحجز غير موجود.";
     private readonly IDataStore _store;
     private readonly IClock _clock;
 
@@ -137,29 +137,29 @@ public sealed class BookingService
     {
         if (d.Id is int existingId && d.OutfitCompositions is null &&
             s.Require<Booking>(existingId, Missing).OutfitSnapshots.Count > 0)
-            throw new RuleException("Ã™Å Ã˜Â¬Ã˜Â¨ Ã˜Â¥Ã˜Â±Ã˜Â³Ã˜Â§Ã™â€ž Ã˜ÂªÃ™Æ’Ã™Ë†Ã™Å Ã™â€ Ã˜Â§Ã˜Âª Ã˜Â§Ã™â€žÃ˜Â£Ã˜Â·Ã™â€šÃ™â€¦ Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â­Ã™ÂÃ™Ë†Ã˜Â¸Ã˜Â© Ã™â€¦Ã˜Â¹ Ã˜Â§Ã™â€žÃ˜ÂªÃ˜Â¹Ã˜Â¯Ã™Å Ã™â€ž Ã™â€žÃ™â€žÃ˜Â­Ã™ÂÃ˜Â§Ã˜Â¸ Ã˜Â¹Ã™â€žÃ™â€° Ã˜Â§Ã™â€žÃ˜Â³Ã˜Â¬Ã™â€ž Ã˜Â§Ã™â€žÃ˜ÂªÃ˜Â§Ã˜Â±Ã™Å Ã˜Â®Ã™Å .");
+            throw new RuleException("يجب إرسال تكوينات الأطقم المحفوظة مع التعديل للحفاظ على السجل التاريخي.");
         if (d.OutfitCompositions is not null) return SaveWithCompositions(s, d, newCustomer);
         var today = _clock.Today;
         var existing = d.Id is int id ? s.Require<Booking>(id, Missing) : null;
         if (existing is not null && existing.Status is BookingStatus.Returned or BookingStatus.Cancelled)
-            throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ¹Ø¯ÙŠÙ„ Ø­Ø¬Ø² Ù…Ù†ØªÙ‡Ù Ø£Ùˆ Ù…Ù„ØºÙ‰.");
+            throw new RuleException("لا يمكن تعديل حجز منتهٍ أو ملغى.");
 
-        var customer = newCustomer ?? s.Require<Customer>(d.CustomerId, "Ø§Ø®ØªØ± Ø§Ù„Ø¹Ù…ÙŠÙ„ Ø£ÙˆÙ„Ù‹Ø§.");
-        if (d.Lines.Count == 0) throw new RuleException("Ø£Ø¶Ù Ø¨Ø¯Ù„Ø© ÙˆØ§Ø­Ø¯Ø© Ø¹Ù„Ù‰ Ø§Ù„Ø£Ù‚Ù„ Ø¥Ù„Ù‰ Ø§Ù„Ø­Ø¬Ø².");
+        var customer = newCustomer ?? s.Require<Customer>(d.CustomerId, "اختر العميل أولًا.");
+        if (d.Lines.Count == 0) throw new RuleException("أضف بدلة واحدة على الأقل إلى الحجز.");
         if (d.Lines.Select(l => l.ProductId).Distinct().Count() != d.Lines.Count)
-            throw new RuleException("ØªÙ…Øª Ø¥Ø¶Ø§ÙØ© Ù†ÙØ³ Ø§Ù„Ù‚Ø·Ø¹Ø© Ø£ÙƒØ«Ø± Ù…Ù† Ù…Ø±Ø©.");
-        if (d.ReturnDate < d.PickupDate) throw new RuleException("ØªØ§Ø±ÙŠØ® Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹ ÙŠØ¬Ø¨ Ø£Ù† ÙŠÙƒÙˆÙ† ÙÙŠ ÙŠÙˆÙ… Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù… Ø£Ùˆ Ø¨Ø¹Ø¯Ù‡.");
+            throw new RuleException("تمت إضافة نفس القطعة أكثر من مرة.");
+        if (d.ReturnDate < d.PickupDate) throw new RuleException("تاريخ الإرجاع يجب أن يكون في يوم الاستلام أو بعده.");
         if (d.PickupDate < today && (existing is null || existing.PickupDate != d.PickupDate))
-            throw new RuleException("Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø£Ù† ÙŠÙƒÙˆÙ† ØªØ§Ø±ÙŠØ® Ø§Ù„Ø§Ø³ØªÙ„Ø§Ù… ÙÙŠ Ø§Ù„Ù…Ø§Ø¶ÙŠ.");
+            throw new RuleException("لا يمكن أن يكون تاريخ الاستلام في الماضي.");
         if (d.Lines.Any(l => l.Price < 0 || l.Quantity < 1) || d.Discount < 0 || d.ExtraCharges < 0 || d.Deposit < 0)
-            throw new RuleException("Ø§Ù„Ù…Ø¨Ø§Ù„Øº Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø£Ù† ØªÙƒÙˆÙ† Ø³Ø§Ù„Ø¨Ø©.");
+            throw new RuleException("المبالغ لا يمكن أن تكون سالبة.");
 
         // Suits already handed to the customer cannot be swapped on paper.
         if (existing?.Status == BookingStatus.Delivered)
         {
             if (existing.PickupDate != d.PickupDate ||
                 !existing.Items.Select(i => (i.ProductId, i.Quantity)).OrderBy(x => x.ProductId).SequenceEqual(d.Lines.Select(l => (l.ProductId, l.Quantity)).OrderBy(x => x.ProductId)))
-                throw new RuleException("ØªÙ… ØªØ³Ù„ÙŠÙ… Ø§Ù„Ø¨Ø¯Ù„Ø› ÙŠÙ…ÙƒÙ† ÙÙ‚Ø· ØªØ¹Ø¯ÙŠÙ„ Ù…ÙˆØ¹Ø¯ Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹ ÙˆØ§Ù„Ø£Ø³Ø¹Ø§Ø± ÙˆØ§Ù„Ù…Ù„Ø§Ø­Ø¸Ø§Øª.");
+                throw new RuleException("تم تسليم البدل؛ يمكن فقط تعديل موعد الإرجاع والأسعار والملاحظات.");
         }
 
         var all = s.All<Booking>();
@@ -167,7 +167,7 @@ public sealed class BookingService
         var products = new List<(Product Product, BookingLine Line, decimal Price)>();
         foreach (var line in d.Lines)
         {
-            var product = s.Require<Product>(line.ProductId, "Ø¥Ø­Ø¯Ù‰ Ø§Ù„Ù‚Ø·Ø¹ Ø§Ù„Ù…Ø®ØªØ§Ø±Ø© ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯Ø©.");
+            var product = s.Require<Product>(line.ProductId, "إحدى القطع المختارة غير موجودة.");
             var price = TrustedIndependentLinePrice(existing, product, line);
             var alreadyOut = existing?.Status == BookingStatus.Delivered;
             if (alreadyOut)
@@ -175,24 +175,24 @@ public sealed class BookingService
                 // Extending a return date must not run into the next customer's booking.
                 var availability = Availability.QuantityFor(product, all, d.PickupDate, d.ReturnDate, today, buffer, existing!.Id);
                 if (availability.AvailableQuantity < line.Quantity && d.ReturnDate > existing.ReturnDate)
-                    throw new RuleException($"Ù„Ø§ ÙŠÙ…ÙƒÙ† Ù…Ø¯ Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹: Ø§Ù„ÙƒÙ…ÙŠØ© Ø§Ù„Ù…ØªØ§Ø­Ø© Ù…Ù† Â«{product.Name}Â» Ù„Ø§ ØªÙƒÙÙŠ Ø®Ù„Ø§Ù„ Ø§Ù„Ù…ÙˆØ¹Ø¯ Ø§Ù„Ø¬Ø¯ÙŠØ¯.");
+                    throw new RuleException($"لا يمكن مد الإرجاع: الكمية المتاحة من «{product.Name}» لا تكفي خلال الموعد الجديد.");
             }
             else
             {
                 var result = Availability.Check(product, all, d.PickupDate, d.ReturnDate, today, buffer, existing?.Id, line.Quantity);
-                if (!result.IsAvailable) throw new RuleException($"Â«{product.Name}Â» ({product.Code}) â€” {result.Message}");
+                if (!result.IsAvailable) throw new RuleException($"«{product.Name}» ({product.Code}) — {result.Message}");
             }
             products.Add((product, line, price));
         }
 
         var subtotal = products.Sum(x => x.Price * x.Line.Quantity);
-        if (d.Discount > subtotal + d.ExtraCharges) throw new RuleException("Ø§Ù„Ø®ØµÙ… Ø£ÙƒØ¨Ø± Ù…Ù† Ù‚ÙŠÙ…Ø© Ø§Ù„Ø­Ø¬Ø².");
+        if (d.Discount > subtotal + d.ExtraCharges) throw new RuleException("الخصم أكبر من قيمة الحجز.");
         var total = Money.Round(subtotal - d.Discount + d.ExtraCharges);
 
         if (existing is not null && total < existing.Collected)
-            throw new RuleException($"Ø§Ù„Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ø¬Ø¯ÙŠØ¯ Ø£Ù‚Ù„ Ù…Ù† Ø§Ù„Ù…Ø¨Ù„Øº Ø§Ù„Ù…Ø­ØµÙ„ ({Ar.Money(existing.Collected)}). Ø³Ø¬Ù‘Ù„ Ø±Ø¯ Ø§Ù„Ù…Ø¨Ù„Øº Ø£ÙˆÙ„Ù‹Ø§.");
+            throw new RuleException($"الإجمالي الجديد أقل من المبلغ المحصل ({Ar.Money(existing.Collected)}). سجّل رد المبلغ أولًا.");
         if (existing is null && d.Deposit > total)
-            throw new RuleException("Ø§Ù„Ø¹Ø±Ø¨ÙˆÙ† Ø£ÙƒØ¨Ø± Ù…Ù† Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ø­Ø¬Ø².");
+            throw new RuleException("العربون أكبر من إجمالي الحجز.");
 
         var booking = existing ?? new Booking { CreatedAt = _clock.Now, Status = BookingStatus.Reserved };
 
@@ -237,11 +237,11 @@ public sealed class BookingService
                 booking.Payments.Add(new Payment { PaidAt = _clock.Now, Kind = PaymentKind.Deposit, Method = d.DepositMethod, Amount = Money.Round(d.Deposit) });
             booking.IsSample = customer.IsSample && products.All(p => p.Product.IsSample);
             s.Add(booking);
-            s.Log(_clock, ActivityKind.Booking, $"Ø­Ø¬Ø² Ø¬Ø¯ÙŠØ¯ Ø¨Ø§Ø³Ù… {customer.FullName} â€” Ø§Ø³ØªÙ„Ø§Ù… {Ar.Date(d.PickupDate)}", booking.IsSample);
+            s.Log(_clock, ActivityKind.Booking, $"حجز جديد باسم {customer.FullName} — استلام {Ar.Date(d.PickupDate)}", booking.IsSample);
         }
         else
         {
-            s.Log(_clock, ActivityKind.Booking, $"ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø­Ø¬Ø² {booking.Number} ({customer.FullName})", booking.IsSample);
+            s.Log(_clock, ActivityKind.Booking, $"تعديل الحجز {booking.Number} ({customer.FullName})", booking.IsSample);
         }
         return booking;
     }
@@ -251,20 +251,20 @@ public sealed class BookingService
         var today = _clock.Today;
         var existing = d.Id is int id ? s.Require<Booking>(id, Missing) : null;
         if (existing is not null && existing.Status is BookingStatus.Returned or BookingStatus.Cancelled)
-            throw new RuleException("Ã™â€žÃ˜Â§ Ã™Å Ã™â€¦Ã™Æ’Ã™â€  Ã˜ÂªÃ˜Â¹Ã˜Â¯Ã™Å Ã™â€ž Ã˜Â­Ã˜Â¬Ã˜Â² Ã™â€¦Ã™â€ Ã˜ÂªÃ™â€¡Ã™Â Ã˜Â£Ã™Ë† Ã™â€¦Ã™â€žÃ˜ÂºÃ™â€°.");
-        var customer = newCustomer ?? s.Require<Customer>(d.CustomerId, "Ø§Ø®ØªØ± Ø§Ù„Ø¹Ù…ÙŠÙ„ Ø£ÙˆÙ„Ù‹Ø§.");
-        if (d.ReturnDate < d.PickupDate) throw new RuleException("Ã˜ÂªÃ˜Â§Ã˜Â±Ã™Å Ã˜Â® Ã˜Â§Ã™â€žÃ˜Â¥Ã˜Â±Ã˜Â¬Ã˜Â§Ã˜Â¹ Ã™Å Ã˜Â¬Ã˜Â¨ Ã˜Â£Ã™â€  Ã™Å Ã™Æ’Ã™Ë†Ã™â€  Ã™ÂÃ™Å  Ã™Å Ã™Ë†Ã™â€¦ Ã˜Â§Ã™â€žÃ˜Â§Ã˜Â³Ã˜ÂªÃ™â€žÃ˜Â§Ã™â€¦ Ã˜Â£Ã™Ë† Ã˜Â¨Ã˜Â¹Ã˜Â¯Ã™â€¡.");
+            throw new RuleException("لا يمكن تعديل حجز منتهٍ أو ملغى.");
+        var customer = newCustomer ?? s.Require<Customer>(d.CustomerId, "اختر العميل أولًا.");
+        if (d.ReturnDate < d.PickupDate) throw new RuleException("تاريخ الإرجاع يجب أن يكون في يوم الاستلام أو بعده.");
         if (d.PickupDate < today && (existing is null || existing.PickupDate != d.PickupDate))
-            throw new RuleException("Ã™â€žÃ˜Â§ Ã™Å Ã™â€¦Ã™Æ’Ã™â€  Ã˜Â£Ã™â€  Ã™Å Ã™Æ’Ã™Ë†Ã™â€  Ã˜ÂªÃ˜Â§Ã˜Â±Ã™Å Ã˜Â® Ã˜Â§Ã™â€žÃ˜Â§Ã˜Â³Ã˜ÂªÃ™â€žÃ˜Â§Ã™â€¦ Ã™ÂÃ™Å  Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â§Ã˜Â¶Ã™Å .");
+            throw new RuleException("لا يمكن أن يكون تاريخ الاستلام في الماضي.");
         if (d.Lines.Any(l => l.Price < 0 || l.Quantity < 1) || d.Discount < 0 || d.ExtraCharges < 0 || d.Deposit < 0)
-            throw new RuleException("Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â¨Ã˜Â§Ã™â€žÃ˜Âº Ã™â€žÃ˜Â§ Ã™Å Ã™â€¦Ã™Æ’Ã™â€  Ã˜Â£Ã™â€  Ã˜ÂªÃ™Æ’Ã™Ë†Ã™â€  Ã˜Â³Ã˜Â§Ã™â€žÃ˜Â¨Ã˜Â©.");
+            throw new RuleException("المبالغ لا يمكن أن تكون سالبة.");
 
         var submittedCompositions = d.OutfitCompositions ?? throw new InvalidOperationException("Composition-aware save requires an explicit outfit list.");
         // Draft composition data crosses a trust boundary. Accept only selection IDs from the
         // caller, then rebuild outfit configuration and product prices from trusted data.
         var compositions = NormalizeCompositions(s, submittedCompositions, existing);
         if (compositions.Select(c => c.OutfitId).Distinct().Count() != compositions.Count)
-            throw new RuleException("Ã™â€žÃ˜Â§ Ã™Å Ã™â€¦Ã™Æ’Ã™â€  Ã˜Â¥Ã˜Â¶Ã˜Â§Ã™ÂÃ˜Â© Ã˜Â§Ã™â€žÃ˜Â·Ã™â€šÃ™â€¦ Ã™â€ Ã™ÂÃ˜Â³Ã™â€¡ Ã˜Â£Ã™Æ’Ã˜Â«Ã˜Â± Ã™â€¦Ã™â€  Ã™â€¦Ã˜Â±Ã˜Â© Ã˜Â¥Ã™â€žÃ™â€° Ã˜Â§Ã™â€žÃ˜Â­Ã˜Â¬Ã˜Â².");
+            throw new RuleException("لا يمكن إضافة الطقم نفسه أكثر من مرة إلى الحجز.");
         var prepared = compositions.Select(c =>
         {
             var snapshot = BookingSnapshotFactory.CreateOutfitSnapshot(c);
@@ -293,43 +293,43 @@ public sealed class BookingService
                 selections.Add(new BookingSelection(addition.Product.ProductId, addition.Product.RentalPrice, "",
                     addition.Product, composition, null, true, composition.Units));
         }
-        if (selections.Count == 0) throw new RuleException("Ã˜Â£Ã˜Â¶Ã™Â Ã˜Â¨Ã˜Â¯Ã™â€žÃ˜Â© Ã™Ë†Ã˜Â§Ã˜Â­Ã˜Â¯Ã˜Â© Ã˜Â¹Ã™â€žÃ™â€° Ã˜Â§Ã™â€žÃ˜Â£Ã™â€šÃ™â€ž Ã˜Â¥Ã™â€žÃ™â€° Ã˜Â§Ã™â€žÃ˜Â­Ã˜Â¬Ã˜Â².");
+        if (selections.Count == 0) throw new RuleException("أضف بدلة واحدة على الأقل إلى الحجز.");
         if (selections.Select(x => x.ProductId).Distinct().Count() != selections.Count)
-            throw new RuleException("Ã˜ÂªÃ™â€¦Ã˜Âª Ã˜Â¥Ã˜Â¶Ã˜Â§Ã™ÂÃ˜Â© Ã™â€ Ã™ÂÃ˜Â³ Ã˜Â§Ã™â€žÃ™â€šÃ˜Â·Ã˜Â¹Ã˜Â© Ã˜Â£Ã™Æ’Ã˜Â«Ã˜Â± Ã™â€¦Ã™â€  Ã™â€¦Ã˜Â±Ã˜Â©.");
+            throw new RuleException("تمت إضافة نفس القطعة أكثر من مرة.");
 
         if (existing is { OutfitSnapshots.Count: > 0 })
         {
             if (prepared.Count != existing.OutfitSnapshots.Count ||
                 prepared.Any(p => !MatchesSnapshot(p.Composition, p.Snapshot,
                     existing.OutfitSnapshots.SingleOrDefault(x => x.OutfitIdSnapshot == p.Composition.OutfitId), existing.Items)))
-                throw new RuleException("Ã™â€žÃ˜Â§ Ã™Å Ã™â€¦Ã™Æ’Ã™â€  Ã˜ÂªÃ˜ÂºÃ™Å Ã™Å Ã˜Â± Ã˜ÂªÃ™Æ’Ã™Ë†Ã™Å Ã™â€  Ã˜Â·Ã™â€šÃ™â€¦ Ã™â€¦Ã˜Â­Ã™ÂÃ™Ë†Ã˜Â¸ Ã™ÂÃ™Å  Ã˜Â§Ã™â€žÃ˜Â­Ã˜Â¬Ã˜Â² Ã˜Â­Ã˜ÂªÃ™â€° Ã™Å Ã˜ÂªÃ™â€¦ Ã˜Â¯Ã˜Â¹Ã™â€¦ Ã˜Â­Ã™ÂÃ˜Â¸ Ã™â€ Ã˜Â³Ã˜Â® Ã˜ÂªÃ˜Â§Ã˜Â±Ã™Å Ã˜Â®Ã™Å Ã˜Â© Ã™â€žÃ™â€žÃ˜ÂªÃ˜Â¹Ã˜Â¯Ã™Å Ã™â€ž.");
+                throw new RuleException("لا يمكن تغيير تكوين طقم محفوظ في الحجز حتى يتم دعم حفظ نسخ تاريخية للتعديل.");
         }
 
         if (existing?.Status == BookingStatus.Delivered &&
             (existing.PickupDate != d.PickupDate ||
              !existing.Items.Select(i => (i.ProductId, i.Quantity)).OrderBy(x => x.ProductId).SequenceEqual(selections.Select(x => (x.ProductId, x.Quantity)).OrderBy(x => x.ProductId))))
-            throw new RuleException("Ã˜ÂªÃ™â€¦ Ã˜ÂªÃ˜Â³Ã™â€žÃ™Å Ã™â€¦ Ã˜Â§Ã™â€žÃ˜Â¨Ã˜Â¯Ã™â€žÃ˜â€º Ã™Å Ã™â€¦Ã™Æ’Ã™â€  Ã™ÂÃ™â€šÃ˜Â· Ã˜ÂªÃ˜Â¹Ã˜Â¯Ã™Å Ã™â€ž Ã™â€¦Ã™Ë†Ã˜Â¹Ã˜Â¯ Ã˜Â§Ã™â€žÃ˜Â¥Ã˜Â±Ã˜Â¬Ã˜Â§Ã˜Â¹ Ã™Ë†Ã˜Â§Ã™â€žÃ˜Â£Ã˜Â³Ã˜Â¹Ã˜Â§Ã˜Â± Ã™Ë†Ã˜Â§Ã™â€žÃ™â€¦Ã™â€žÃ˜Â§Ã˜Â­Ã˜Â¸Ã˜Â§Ã˜Âª.");
+            throw new RuleException("تم تسليم البدل؛ يمكن فقط تعديل موعد الإرجاع والأسعار والملاحظات.");
 
         var all = s.All<Booking>();
         var buffer = s.Settings().CleaningBufferDays;
         var products = new List<(Product Product, BookingSelection Selection)>();
         foreach (var selection in selections)
         {
-            var product = s.Require<Product>(selection.ProductId, "Ã˜Â¥Ã˜Â­Ã˜Â¯Ã™â€° Ã˜Â§Ã™â€žÃ™â€šÃ˜Â·Ã˜Â¹ Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â®Ã˜ÂªÃ˜Â§Ã˜Â±Ã˜Â© Ã˜ÂºÃ™Å Ã˜Â± Ã™â€¦Ã™Ë†Ã˜Â¬Ã™Ë†Ã˜Â¯Ã˜Â©.");
+            var product = s.Require<Product>(selection.ProductId, "إحدى القطع المختارة غير موجودة.");
             if (selection.ProductSnapshot is { } snapshot && snapshot.ProductId != product.Id)
-                throw new RuleException("Ã™â€¡Ã™Ë†Ã™Å Ã˜Â© Ã˜Â§Ã™â€žÃ™â€šÃ˜Â·Ã˜Â¹Ã˜Â© Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â­Ã™ÂÃ™Ë†Ã˜Â¸Ã˜Â© Ã™â€žÃ˜Â§ Ã˜ÂªÃ˜Â·Ã˜Â§Ã˜Â¨Ã™â€š Ã˜Â§Ã™â€žÃ™â€šÃ˜Â·Ã˜Â¹Ã˜Â© Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â®Ã˜ÂªÃ˜Â§Ã˜Â±Ã˜Â©.");
+                throw new RuleException("هوية القطعة المحفوظة لا تطابق القطعة المختارة.");
             if (existing?.Status == BookingStatus.Delivered)
             {
                 var requestedQuantity = selections.Where(x => x.ProductId == product.Id).Sum(x => x.Quantity);
                 var quantityAvailability = Availability.QuantityFor(product, all, d.PickupDate, d.ReturnDate, today, buffer, existing.Id);
                 if (quantityAvailability.AvailableQuantity < requestedQuantity && d.ReturnDate > existing.ReturnDate)
-                    throw new RuleException($"Ù„Ø§ ÙŠÙ…ÙƒÙ† Ù…Ø¯ Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹: Ø§Ù„ÙƒÙ…ÙŠØ© Ø§Ù„Ù…ØªØ§Ø­Ø© Ù…Ù† Â«{product.Name}Â» Ù„Ø§ ØªÙƒÙÙŠ Ø®Ù„Ø§Ù„ Ø§Ù„Ù…ÙˆØ¹Ø¯ Ø§Ù„Ø¬Ø¯ÙŠØ¯.");
+                    throw new RuleException($"لا يمكن مد الإرجاع: الكمية المتاحة من «{product.Name}» لا تكفي خلال الموعد الجديد.");
             }
             else
             {
                 var availability = Availability.Check(product, all, d.PickupDate, d.ReturnDate, today, buffer, existing?.Id, selection.Quantity);
                 if (!availability.IsAvailable)
-                    throw new RuleException($"Ã‚Â«{product.Name}Ã‚Â» ({product.Code}) Ã¢â‚¬â€ {availability.Message}");
+                    throw new RuleException($"«{product.Name}» ({product.Code}) — {availability.Message}");
             }
             products.Add((product, selection));
         }
@@ -337,11 +337,11 @@ public sealed class BookingService
         var subtotal = Money.Round(
             selections.Where(x => x.Composition is null).Sum(x => Money.Round(x.Price) * x.Quantity) +
             prepared.Sum(x => x.FinalPrice));
-        if (d.Discount > subtotal + d.ExtraCharges) throw new RuleException("Ã˜Â§Ã™â€žÃ˜Â®Ã˜ÂµÃ™â€¦ Ã˜Â£Ã™Æ’Ã˜Â¨Ã˜Â± Ã™â€¦Ã™â€  Ã™â€šÃ™Å Ã™â€¦Ã˜Â© Ã˜Â§Ã™â€žÃ˜Â­Ã˜Â¬Ã˜Â².");
+        if (d.Discount > subtotal + d.ExtraCharges) throw new RuleException("الخصم أكبر من قيمة الحجز.");
         var total = Money.Round(subtotal - d.Discount + d.ExtraCharges);
         if (existing is not null && total < existing.Collected)
-            throw new RuleException($"Ã˜Â§Ã™â€žÃ˜Â¥Ã˜Â¬Ã™â€¦Ã˜Â§Ã™â€žÃ™Å  Ã˜Â§Ã™â€žÃ˜Â¬Ã˜Â¯Ã™Å Ã˜Â¯ Ã˜Â£Ã™â€šÃ™â€ž Ã™â€¦Ã™â€  Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â¨Ã™â€žÃ˜Âº Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â­Ã˜ÂµÃ™â€ž ({Ar.Money(existing.Collected)}). Ã˜Â³Ã˜Â¬Ã™â€˜Ã™â€ž Ã˜Â±Ã˜Â¯ Ã˜Â§Ã™â€žÃ™â€¦Ã˜Â¨Ã™â€žÃ˜Âº Ã˜Â£Ã™Ë†Ã™â€žÃ™â€¹Ã˜Â§.");
-        if (existing is null && d.Deposit > total) throw new RuleException("Ã˜Â§Ã™â€žÃ˜Â¹Ã˜Â±Ã˜Â¨Ã™Ë†Ã™â€  Ã˜Â£Ã™Æ’Ã˜Â¨Ã˜Â± Ã™â€¦Ã™â€  Ã˜Â¥Ã˜Â¬Ã™â€¦Ã˜Â§Ã™â€žÃ™Å  Ã˜Â§Ã™â€žÃ˜Â­Ã˜Â¬Ã˜Â².");
+            throw new RuleException($"الإجمالي الجديد أقل من المبلغ المحصل ({Ar.Money(existing.Collected)}). سجّل رد المبلغ أولًا.");
+        if (existing is null && d.Deposit > total) throw new RuleException("العربون أكبر من إجمالي الحجز.");
 
         var booking = existing ?? new Booking { CreatedAt = _clock.Now, Status = BookingStatus.Reserved };
         if (existing is { Status: BookingStatus.Preparing or BookingStatus.Ready } &&
@@ -413,11 +413,11 @@ public sealed class BookingService
                 booking.Payments.Add(new Payment { PaidAt = _clock.Now, Kind = PaymentKind.Deposit, Method = d.DepositMethod, Amount = Money.Round(d.Deposit) });
             booking.IsSample = customer.IsSample && products.All(p => p.Product.IsSample);
             s.Add(booking);
-            s.Log(_clock, ActivityKind.Booking, $"Ã˜Â­Ã˜Â¬Ã˜Â² Ã˜Â¬Ã˜Â¯Ã™Å Ã˜Â¯ Ã˜Â¨Ã˜Â§Ã˜Â³Ã™â€¦ {customer.FullName} Ã¢â‚¬â€ Ã˜Â§Ã˜Â³Ã˜ÂªÃ™â€žÃ˜Â§Ã™â€¦ {Ar.Date(d.PickupDate)}", booking.IsSample);
+            s.Log(_clock, ActivityKind.Booking, $"حجز جديد باسم {customer.FullName} — استلام {Ar.Date(d.PickupDate)}", booking.IsSample);
         }
         else
         {
-            s.Log(_clock, ActivityKind.Booking, $"Ã˜ÂªÃ˜Â¹Ã˜Â¯Ã™Å Ã™â€ž Ã˜Â§Ã™â€žÃ˜Â­Ã˜Â¬Ã˜Â² {booking.Number} ({customer.FullName})", booking.IsSample);
+            s.Log(_clock, ActivityKind.Booking, $"تعديل الحجز {booking.Number} ({customer.FullName})", booking.IsSample);
         }
         return booking;
     }
@@ -614,18 +614,18 @@ public sealed class BookingService
         {
             var b = s.Require<Booking>(bookingId, Missing);
             amount = Money.Round(amount);
-            if (amount <= 0) throw new RuleException("Ø§ÙƒØªØ¨ Ù…Ø¨Ù„ØºÙ‹Ø§ Ø£ÙƒØ¨Ø± Ù…Ù† ØµÙØ±.");
+            if (amount <= 0) throw new RuleException("اكتب مبلغًا أكبر من صفر.");
             if (kind == PaymentKind.Refund)
             {
-                if (amount > b.Collected) throw new RuleException($"Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø±Ø¯ Ø£ÙƒØ«Ø± Ù…Ù† Ø§Ù„Ù…Ø¨Ù„Øº Ø§Ù„Ù…Ø­ØµÙ„ ({Ar.Money(b.Collected)}).");
+                if (amount > b.Collected) throw new RuleException($"لا يمكن رد أكثر من المبلغ المحصل ({Ar.Money(b.Collected)}).");
             }
             else
             {
-                if (b.Status == BookingStatus.Cancelled) throw new RuleException("Ø§Ù„Ø­Ø¬Ø² Ù…Ù„ØºÙ‰Ø› Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ­ØµÙŠÙ„ Ù…Ø¨Ø§Ù„Øº Ø¹Ù„ÙŠÙ‡.");
-                if (amount > b.Remaining) throw new RuleException($"Ø§Ù„Ù…Ø¨Ù„Øº Ø£ÙƒØ¨Ø± Ù…Ù† Ø§Ù„Ù…ØªØ¨Ù‚ÙŠ Ø¹Ù„Ù‰ Ø§Ù„Ø¹Ù…ÙŠÙ„ ({Ar.Money(b.Remaining)}).");
+                if (b.Status == BookingStatus.Cancelled) throw new RuleException("الحجز ملغى؛ لا يمكن تحصيل مبالغ عليه.");
+                if (amount > b.Remaining) throw new RuleException($"المبلغ أكبر من المتبقي على العميل ({Ar.Money(b.Remaining)}).");
             }
             b.Payments.Add(new Payment { BookingId = b.Id, PaidAt = _clock.Now, Kind = kind, Method = method, Amount = amount, Note = note.Trim() });
-            s.Log(_clock, ActivityKind.Payment, $"{Ar.Kind(kind)} {Ar.Money(amount)} â€” {b.Number} ({b.Customer?.FullName})", b.IsSample);
+            s.Log(_clock, ActivityKind.Payment, $"{Ar.Kind(kind)} {Ar.Money(amount)} — {b.Number} ({b.Customer?.FullName})", b.IsSample);
             return true;
         }); }
 
@@ -635,12 +635,12 @@ public sealed class BookingService
     {
         var b = s.Require<Booking>(id, Missing);
         Expect(b, BookingStatus.Reserved, BookingStatus.Preparing);
-        EnsureSuitsOnShelf(s, b, "ØªØ¬Ù‡ÙŠØ²");
+        EnsureSuitsOnShelf(s, b, "تجهيز");
         // "Ready" is the owner confirming that cleaning and alterations on these suits are done.
         foreach (var item in b.Items)
             if (item.Product is { Care: not CareState.None } p) p.Care = CareState.None;
         b.Status = BookingStatus.Ready;
-        s.Log(_clock, ActivityKind.Booking, $"{b.Number} Ø¬Ø§Ù‡Ø² Ù„Ù„Ø§Ø³ØªÙ„Ø§Ù… ({b.Customer?.FullName})", b.IsSample);
+        s.Log(_clock, ActivityKind.Booking, $"{b.Number} جاهز للاستلام ({b.Customer?.FullName})", b.IsSample);
         return true;
     }); }
 
@@ -649,7 +649,7 @@ public sealed class BookingService
         var b = s.Require<Booking>(id, Missing);
         Expect(b, BookingStatus.Ready);
         if (_clock.Today > b.ReturnDate)
-            throw new RuleException("Ø§Ù†ØªÙ‡Øª ÙØªØ±Ø© Ù‡Ø°Ø§ Ø§Ù„Ø­Ø¬Ø². Ø¹Ø¯Ù‘Ù„ Ù…ÙˆØ¹Ø¯ Ø§Ù„Ø¥Ø±Ø¬Ø§Ø¹ Ù‚Ø¨Ù„ Ø§Ù„ØªØ³Ù„ÙŠÙ….");
+            throw new RuleException("انتهت فترة هذا الحجز. عدّل موعد الإرجاع قبل التسليم.");
         if (_clock.Today < b.PickupDate)
         {
             // Early hand-over is fine only if nobody else has the suit in between.
@@ -657,18 +657,18 @@ public sealed class BookingService
             var all = s.All<Booking>();
             foreach (var item in b.Items)
             {
-                var product = item.Product ?? s.Require<Product>(item.ProductId, "Ø§Ù„Ù…Ù†ØªØ¬ ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯.");
+                var product = item.Product ?? s.Require<Product>(item.ProductId, "المنتج غير موجود.");
                 var remaining = Availability.QuantityFor(product, all, _clock.Today, b.ReturnDate, _clock.Today, buffer, b.Id);
                 if (remaining.AvailableQuantity < item.Quantity)
-                    throw new RuleException($"Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø§Ù„ØªØ³Ù„ÙŠÙ… Ù…Ø¨ÙƒØ±Ù‹Ø§: Ø§Ù„ÙƒÙ…ÙŠØ© Ø§Ù„Ù…ØªØ§Ø­Ø© Ù…Ù† Â«{product.Name}Â» Ù„Ø§ ØªÙƒÙÙŠ Ø®Ù„Ø§Ù„ Ù‡Ø°Ù‡ Ø§Ù„ÙØªØ±Ø©.");
+                    throw new RuleException($"لا يمكن التسليم مبكرًا: الكمية المتاحة من «{product.Name}» لا تكفي خلال هذه الفترة.");
             }
         }
-        EnsureSuitsOnShelf(s, b, "ØªØ³Ù„ÙŠÙ…");
+        EnsureSuitsOnShelf(s, b, "تسليم");
         var dirty = b.Items.Select(i => i.Product).FirstOrDefault(p => p is { Care: not CareState.None });
-        if (dirty is not null) throw new RuleException($"Â«{dirty.Name}Â» {Ar.Care(dirty.Care)}. Ø£Ù†Ù‡Ù ØªØ¬Ù‡ÙŠØ²Ù‡Ø§ Ù‚Ø¨Ù„ Ø§Ù„ØªØ³Ù„ÙŠÙ….");
+        if (dirty is not null) throw new RuleException($"«{dirty.Name}» {Ar.Care(dirty.Care)}. أنهِ تجهيزها قبل التسليم.");
         b.Status = BookingStatus.Delivered;
         b.DeliveredAt = _clock.Now;
-        s.Log(_clock, ActivityKind.Delivery, $"ØªØ³Ù„ÙŠÙ… {b.Number} Ø¥Ù„Ù‰ {b.Customer?.FullName}", b.IsSample);
+        s.Log(_clock, ActivityKind.Delivery, $"تسليم {b.Number} إلى {b.Customer?.FullName}", b.IsSample);
         return true;
     }); }
 
@@ -679,7 +679,7 @@ public sealed class BookingService
         {
             var b = s.Require<Booking>(id, Missing);
             Expect(b, BookingStatus.Delivered);
-            if (extraCharge < 0) throw new RuleException("Ø§Ù„Ù…Ø¨Ù„Øº Ø§Ù„Ø¥Ø¶Ø§ÙÙŠ Ù„Ø§ ÙŠÙ…ÙƒÙ† Ø£Ù† ÙŠÙƒÙˆÙ† Ø³Ø§Ù„Ø¨Ù‹Ø§.");
+            if (extraCharge < 0) throw new RuleException("المبلغ الإضافي لا يمكن أن يكون سالبًا.");
             var supplied = choices.GroupBy(c => c.ProductId).ToDictionary(g => g.Key, g => g.Single());
             foreach (var item in b.Items)
             {
@@ -704,12 +704,12 @@ public sealed class BookingService
             if (extraCharge > 0)
             {
                 b.ExtraCharges = Money.Round(b.ExtraCharges + extraCharge);
-                b.ExtraChargesNote = string.Join("ØŒ ", new[] { b.ExtraChargesNote, extraNote.Trim() }.Where(x => x.Length > 0));
+                b.ExtraChargesNote = string.Join("، ", new[] { b.ExtraChargesNote, extraNote.Trim() }.Where(x => x.Length > 0));
             }
             var fullyReturned = b.Items.All(i => i.ReturnedQuantity == i.Quantity);
             b.Status = fullyReturned ? BookingStatus.Returned : BookingStatus.Delivered;
             if (fullyReturned) b.ReturnedAt = _clock.Now;
-            s.Log(_clock, ActivityKind.Return, $"Ø§Ø³ØªØ±Ø¬Ø§Ø¹ {b.Number} Ù…Ù† {b.Customer?.FullName}", b.IsSample);
+            s.Log(_clock, ActivityKind.Return, $"استرجاع {b.Number} من {b.Customer?.FullName}", b.IsSample);
             return true;
         }); }
 
@@ -719,12 +719,12 @@ public sealed class BookingService
         {
             var b = s.Require<Booking>(id, Missing);
             Expect(b, BookingStatus.Reserved, BookingStatus.Preparing, BookingStatus.Ready);
-            if (string.IsNullOrWhiteSpace(reason)) throw new RuleException("Ø§ÙƒØªØ¨ Ø³Ø¨Ø¨ Ø§Ù„Ø¥Ù„ØºØ§Ø¡.");
+            if (string.IsNullOrWhiteSpace(reason)) throw new RuleException("اكتب سبب الإلغاء.");
             refund = Money.Round(refund);
             if (refund < 0 || refund > b.Collected)
-                throw new RuleException($"Ø§Ù„Ù…Ø¨Ù„Øº Ø§Ù„Ù…Ø±Ø¯ÙˆØ¯ ÙŠØ¬Ø¨ Ø£Ù† ÙŠÙƒÙˆÙ† Ø¨ÙŠÙ† ØµÙØ± Ùˆ{Ar.Money(b.Collected)}.");
+                throw new RuleException($"المبلغ المردود يجب أن يكون بين صفر و{Ar.Money(b.Collected)}.");
             if (refund > 0)
-                b.Payments.Add(new Payment { BookingId = b.Id, PaidAt = _clock.Now, Kind = PaymentKind.Refund, Method = refundMethod, Amount = refund, Note = "Ø±Ø¯ Ø¹Ù†Ø¯ Ø§Ù„Ø¥Ù„ØºØ§Ø¡" });
+                b.Payments.Add(new Payment { BookingId = b.Id, PaidAt = _clock.Now, Kind = PaymentKind.Refund, Method = refundMethod, Amount = refund, Note = "رد عند الإلغاء" });
             if (b.StockDeducted)
             {
                 foreach (var item in b.Items)
@@ -734,7 +734,7 @@ public sealed class BookingService
             b.Status = BookingStatus.Cancelled;
             b.CancelReason = reason.Trim();
             b.CancelledAt = _clock.Now;
-            s.Log(_clock, ActivityKind.Cancellation, $"Ø¥Ù„ØºØ§Ø¡ {b.Number} ({b.Customer?.FullName}): {b.CancelReason}", b.IsSample);
+            s.Log(_clock, ActivityKind.Cancellation, $"إلغاء {b.Number} ({b.Customer?.FullName}): {b.CancelReason}", b.IsSample);
             return true;
         }); }
 
@@ -750,7 +750,7 @@ public sealed class BookingService
     private static void Expect(Booking b, params BookingStatus[] allowed)
     {
         if (!allowed.Contains(b.Status))
-            throw new RuleException($"Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªÙ†ÙÙŠØ° Ù‡Ø°Ù‡ Ø§Ù„Ø®Ø·ÙˆØ© ÙˆØ§Ù„Ø­Ø¬Ø² ÙÙŠ Ø­Ø§Ù„Ø© Â«{Ar.Status(b.Status)}Â».");
+            throw new RuleException($"لا يمكن تنفيذ هذه الخطوة والحجز في حالة «{Ar.Status(b.Status)}».");
     }
 
     private static void EnsureSuitsOnShelf(IDataSession s, Booking b, string action)
@@ -760,7 +760,7 @@ public sealed class BookingService
         {
             var holder = all.FirstOrDefault(o => o.Id != b.Id && o.Status == BookingStatus.Delivered && o.Items.Any(i => i.ProductId == item.ProductId));
             if (holder is not null)
-                throw new RuleException($"Ù„Ø§ ÙŠÙ…ÙƒÙ† {action} Ø§Ù„Ø­Ø¬Ø²: Â«{item.Product?.Name}Â» Ù…Ø§ Ø²Ø§Ù„Øª Ù…Ø¹ {holder.Customer?.FullName} ({holder.Number}).");
+                throw new RuleException($"لا يمكن {action} الحجز: «{item.Product?.Name}» ما زالت مع {holder.Customer?.FullName} ({holder.Number}).");
         }
     }
 }

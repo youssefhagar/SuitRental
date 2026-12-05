@@ -73,7 +73,7 @@ try
         var zeroSales = await salesService.PeriodTotalsAsync(today);
         Check(zeroSales.Today == 0m && zeroSales.Month == 0m, "sales period aggregate query handles empty data");
 
-        suit = await inventory.SaveAsync(new Product { Code = "T-1", Name = "Ø¨Ø¯Ù„Ø© Ø§Ø®ØªØ¨Ø§Ø±", Category = "ÙƒÙ„Ø§Ø³ÙŠÙƒ", RentalPrice = 500.25m }, picture);
+        suit = await inventory.SaveAsync(new Product { Code = "T-1", Name = "بدلة اختبار", Category = "كلاسيك", RentalPrice = 500.25m }, picture);
         Check(suit > 0, "product saved with an id");
         var outfits = app.GetRequiredService<ReadyMadeOutfitService>();
         await outfits.SaveAsync(new OutfitDraft { Name = "Pagination outfit", PricingMode = OutfitPricingMode.SumOfComponents,
@@ -118,7 +118,7 @@ try
             InventoryAvailabilityFilter.ForDates, today, today.AddDays(1), 1, today, 1, 25);
         Check(availableOnDates.TotalItems == 1 && availableOnDates.Items.Single().Product.Id == suit,
             "inventory date availability is filtered before pagination in SQLite");
-        customer = await customers.SaveAsync(new Customer { FullName = "Ø¹Ù…ÙŠÙ„ Ø§Ø®ØªØ¨Ø§Ø±", Phone = "01099999999" }, new Measurement { Chest = 101.5m });
+        customer = await customers.SaveAsync(new Customer { FullName = "عميل اختبار", Phone = "01099999999" }, new Measurement { Chest = 101.5m });
         var customersPage = await customers.ListPageAsync("01099999999", 1, 25);
         Check(customersPage.TotalItems == 1 && customersPage.Items.Single().Customer.Id == customer, "customer SQL filter, aggregate projection, and paging work");
         await customers.SaveAsync(new Customer { FullName = "أحمد اختبار", Phone = "01099999998" });
@@ -149,7 +149,7 @@ try
         var customerBookings = await customers.BookingHistoryPageAsync(customer, 1, 25);
         Check(customerBookings.TotalItems == 1 && customerBookings.Items.Single().Id == booking,
             "customer booking history is retrieved as a database page");
-        await customers.SaveAsync(new Customer { Id = customer, FullName = "Ø¹Ù…ÙŠÙ„ Ø§Ø®ØªØ¨Ø§Ø±", Phone = "01099999999" },
+        await customers.SaveAsync(new Customer { Id = customer, FullName = "عميل اختبار", Phone = "01099999999" },
             new Measurement { Chest = 102.5m });
         var oldMeasurements = await customers.MeasurementHistoryPageAsync(customer, 1, 25);
         Check(oldMeasurements.TotalItems == 1 && oldMeasurements.Items.Single().Chest == 101.5m,
@@ -163,8 +163,8 @@ try
     {
         var bookings = app.GetRequiredService<BookingService>();
         var b = await bookings.GetAsync(booking);
-        Check(b.Customer?.FullName == "Ø¹Ù…ÙŠÙ„ Ø§Ø®ØªØ¨Ø§Ø±" && b.Items.Single().Product?.Code == "T-1" &&
-              b.Items.Single().ProductNameSnapshot == "Ø¨Ø¯Ù„Ø© Ø§Ø®ØªØ¨Ø§Ø±" && b.Items.Single().ProductCodeSnapshot == "T-1" &&
+        Check(b.Customer?.FullName == "عميل اختبار" && b.Items.Single().Product?.Code == "T-1" &&
+              b.Items.Single().ProductNameSnapshot == "بدلة اختبار" && b.Items.Single().ProductCodeSnapshot == "T-1" &&
               b.Items.Single().RentalPriceSnapshot == 500.25m && !b.Items.Single().IsAdditionalProductSnapshot,
             "booking relations and individual product snapshots survive a restart");
         Check(b.Total == 500.25m && b.Collected == 150m && b.Remaining == 350.25m, "decimal amounts survive a restart");
@@ -364,7 +364,7 @@ try
         await bookings.SaveAsync(new BookingDraft { CustomerId = saved.CustomerId, PickupDate = today.AddDays(30), ReturnDate = today.AddDays(31), Lines = [new BookingLine(productId, 120m)] });
         Check((await customers.ListAsync()).Count == 1, "booking reuses an existing customer without duplication");
         var duplicateRejected = false;
-        try { await bookings.SaveAsync(new BookingDraft { NewCustomer = new BookingCustomerDraft("Duplicate", "Ù Ù¡Ù Ù¡Ù¢Ù£Ù¤Ù¤Ù£Ù¢Ù¡", ""), PickupDate = today.AddDays(20), ReturnDate = today.AddDays(21), Lines = [new BookingLine(productId, 120m)] }); }
+        try { await bookings.SaveAsync(new BookingDraft { NewCustomer = new BookingCustomerDraft("Duplicate", "٠١٠١٢٣٤٤٣٢١", ""), PickupDate = today.AddDays(20), ReturnDate = today.AddDays(21), Lines = [new BookingLine(productId, 120m)] }); }
         catch (RuleException) { duplicateRejected = true; }
         Check(duplicateRejected && (await customers.ListAsync()).Count == 1, "normalized duplicate phone cannot create another customer");
     }
@@ -386,9 +386,9 @@ try
     {
         var inventory = app.GetRequiredService<InventoryService>();
         var stocktake = app.GetRequiredService<StocktakeService>();
-        var productId = await inventory.SaveAsync(new Product { Code = "STK-1", Name = "Ø¬Ø±Ø¯ Ø­Ù‚ÙŠÙ‚ÙŠ", Category = "Test", RentalPrice = 60m, Quantity = 3 });
-        var id = await stocktake.StartAsync("Ø¬Ø±Ø¯ Ø­Ù‚ÙŠÙ‚ÙŠ");
-        await stocktake.SetCountedAsync(id, productId, 2, "Ù†Ù‚Øµ");
+        var productId = await inventory.SaveAsync(new Product { Code = "STK-1", Name = "جرد حقيقي", Category = "Test", RentalPrice = 60m, Quantity = 3 });
+        var id = await stocktake.StartAsync("جرد حقيقي");
+        await stocktake.SetCountedAsync(id, productId, 2, "نقص");
         var result = await stocktake.CompleteAsync(id, false);
         Check(result.Shortage == 1 && result.Surplus == 0, "shortage posted once");
         Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 2, "posted quantity is stored");
@@ -399,7 +399,7 @@ try
         catch (RuleException) { refused = true; }
         Check(refused, "a product inside an open count cannot be removed");
         await stocktake.SetCountedAsync(second, productId, 1, "");
-        await stocktake.CancelAsync(second, "Ø®Ø·Ø£ ÙÙŠ Ø§Ù„Ø¹Ø¯");
+        await stocktake.CancelAsync(second, "خطأ في العد");
         Check((await inventory.ListAsync()).Single(x => x.Product.Id == productId).Product.Quantity == 2, "cancelled count leaves stock untouched");
     }
     await using (var app = await Start())
